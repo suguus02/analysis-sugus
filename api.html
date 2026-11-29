@@ -2590,7 +2590,8 @@ function filterLabel(){return !statMaps.length?'all maps':statMaps.length===1?st
 const allTeams=()=>SELECTED?[...new Set([...SELECTED,...M.D.off.filter(t=>SELECTED.includes(t)||(typeof rsVT==='function'&&rsVT().some(v=>v.name===t)))])]:[...new Set([...LCQ,...WORLDS,...M.D.off])];
 function curOne(){const off=M.D.off;selRestore();// rev152: a team missing for a moment (data still loading, another period…) no longer replaces the chosen team with TEAM HERETICS / the first team
   const T=allTeams();if(oneTeam&&T.includes(oneTeam))return oneTeam;
-  return (oneTeam&&off.includes(oneTeam))?oneTeam:T.includes(sel.a)?sel.a:T.includes('TRIBE GAMING')?'TRIBE GAMING':(T[0]||off[0])}
+  // rev276: no default team: if nothing valid is chosen, Team Stats asks you to choose one
+  return (oneTeam&&off.includes(oneTeam))?oneTeam:''}
 const wrBar=p=>{p=Math.max(0,Math.min(1,+p||0));const c=p>=.6?'#4ade80':p>=.53?'#86efac':p>.47?'#facc15':p>.4?'#fca5a5':'#f87171';return `<span class="wrb"><i style="width:${Math.round(100*p)}%;background:${c}"></i></span>`};
 // rev162: kills / deaths / damage per brawler and per duo, from the game stats of the API (only sets that have them)
 let SHOWKD=store.get('tvt:showkd')!=='0';
@@ -5091,7 +5092,7 @@ document.addEventListener('input',e=>{if(typeof tab==='undefined'||tab!=='scout'
     else if(view==='stats'&&tab==='prep'&&typeof P3!=='undefined'){P.push(chip('','MAP',E(P3.map),'none'));P.push(chip(P3.riv?'rv':'','PAGE',P3.riv?lg(P3.riv)+'vs '+E(P3.riv):'General','none'))}
     else if(view==='pred'&&sel&&sel.a){P.push(chip('team','TEAMS',lg(sel.a)+E(sel.a)+' vs '+lg(sel.b)+E(sel.b),'none'))}
     else if(view==='stats'&&tab!=='tier'){
-      if(scope==='one'){var t=curOne();P.push(chip('team','TEAM',lg(t)+E(t),'team1'))}
+      if(scope==='one'){var t=curOne();P.push(chip('team','TEAM',t?lg(t)+E(t):'Choose a team','team1'))}
       else if(scope==='pool'){P.push(chip('team','TEAMS',(poolTeams||[]).length+' together','panel'))}
       else if(sel&&sel.a){P.push(chip('team','TEAM',lg(sel.a)+E(sel.a),'panel'));P.push(chip('rv','VS',lg(sel.b)+E(sel.b),'panel','vs'));rm++}}
     var per=(q('#sbPer')||{}).textContent||'';if(per)P.push(chip('','PERIOD',E(per),'period'));
@@ -5304,7 +5305,7 @@ function rsTrioStats(e){if(typeof FULL==='undefined'||!FULL)return;
   const V=rsVT().filter(v=>v.name!==name&&v.tags.join()!==tags.join());V.unshift({name,tags,reg:e.reg||''});rsVTsave(V.slice(0,8));
   if(e.reg)REGION[name]=e.reg;
   if(!FULL.official[name]){FULL.official[name]=tags.slice();Engine.relabel(FULL,DB)}
-  rsGoStats(name);build(FULL,custom)}
+  build(FULL,custom);rsGoStats(name)}
 function rsVTclear(only){const V0=rsVT(),V=only?V0.filter(v=>v.name===only):V0;rsVTsave(only?V0.filter(v=>v.name!==only):[]);if(typeof FULL!=='undefined'&&FULL&&FULL.official){let ch=false;for(const v of V)if(FULL.official[v.name]){delete FULL.official[v.name];ch=true}if(ch){Engine.relabel(FULL,DB);build(FULL,custom)}}
   try{ppSbPaint()}catch(e){}}
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
@@ -6501,7 +6502,7 @@ let _fwT=null,_fwV='';
 function uxFollow(){try{
   const TS=['stats','players','drafts','card','group'],off=allTeams();
   const get=()=>tab==='match'?(msTeam&&!String(msTeam).startsWith('trio:')?msTeam:''):tab==='scout'?(NM.riv||''):TS.includes(tab)&&scope==='one'?curOne():'';
-  const put=t=>{if(!t||!off.includes(t))return;if(tab==='match'){msTeam=t;msTeamLbl=''}else if(tab==='scout'){if(t!==p3Our()){NM.riv=t;nmSave()}}else if(TS.includes(tab)&&scope==='one'){setSelTeams([t])}};
+  const put=t=>{if(!t||!off.includes(t)||rsVT().some(v=>v.name===t))return;if(tab==='match'){msTeam=t;msTeamLbl=''}else if(tab==='scout'){if(t!==p3Our()){NM.riv=t;nmSave()}}else if(TS.includes(tab)&&scope==='one'){setSelTeams([t])}};
   if(tab!==_fwT){const L=store.get('tvt:follow')||'';if(_fwT!==null&&L&&L!==get())put(L);_fwT=tab}
   const v=get();if(v&&v!==_fwV)store.set('tvt:follow',v);_fwV=v}catch(e){}}
 function renderDetail(){
@@ -6510,7 +6511,8 @@ function renderDetail(){
   document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));
   $('statsscope').innerHTML=(tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
   const nd=tab!=='roster'&&tab!=='plab'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
-  $('detail').innerHTML=nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
+  const noT=nd&&scope==='one'&&!curOne();
+  $('detail').innerHTML=noT?'<div class="nodata">CHOOSE A TEAM<small>No team is selected. Pick one in the panel on the left or with the button below.</small><button type="button" class="btn" style="margin-top:14px" data-cx="team1" onclick="tpOpen(\'one\')">Choose a team</button></div>':nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
   applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();selPersist();
 }
 $('statsscope').addEventListener('click',e=>{
