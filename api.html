@@ -5309,6 +5309,9 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
 // rev232: "See stats" for a trio. A trio that is not a Picks team becomes a temporary team (only on this browser) so Team Stats works for it.
 function rsVT(){try{return JSON.parse(localStorage.getItem('tvt:vteams')||'[]')||[]}catch(e){return []}}
 function rsVTsave(V){try{localStorage.setItem('tvt:vteams',JSON.stringify(V))}catch(e){}}
+window.__dbgVT2=()=>{try{const V=rsVT(),v=V[0],O=FULL.official[v.name],k=(v.tags||[]).map(tagCanon).sort().join(',');const m=FULL.matches.find(m=>[m.ta,m.tb].some(t=>t&&t.map(tagCanon).sort().join(',')===k));
+  let err=null;try{rsVTinject(FULL)}catch(e){err=String(e.stack).slice(0,300)}const t=[m.ta,m.tb].find(t=>t&&t.map(tagCanon).sort().join(',')===k);const tm=Engine.tagMap?null:null;
+  return {O,raw:t,a:m.a,b:m.b,err,after:FULL.matches.filter(x=>x.a===v.name||x.b===v.name).length,offKeys:Object.keys(FULL.official).length}}catch(e){return 'ERR '+e.stack}};
 window.__dbgVT=()=>{try{const V=rsVT();return V.map(v=>{const k=(v.tags||[]).map(tagCanon).sort().join(','),eq=t=>(t||[]).map(tagCanon).sort().join(',')===k,L=FULL.matches,ex=L.filter(m=>eq(m.ta)||eq(m.tb));
   return {n:v.name,k,ex:ex.length,exLab:ex.slice(0,4).map(m=>[m.a,m.b,m.d,m.s]),lab:L.filter(m=>m.a===v.name||m.b===v.name).length,ds:ds.matches.filter(m=>m.a===v.name||m.b===v.name).length,same:ds===FULL,off:!!FULL.official[v.name],offDs:!!(ds.official||{})[v.name],md:M.D.off.includes(v.name),n2:L.length,pp:!!FULL.pickPlayers}})}catch(e){return 'ERR '+e.message}};
 function rsVTinject(d){const V=rsVT();if(!d||!d.official||!V.length)return;let ch=false;
