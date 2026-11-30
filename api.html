@@ -3802,7 +3802,7 @@ function mxModal(e){if(!e)return;const L=e.sets,nm=g=>sheetName(g,(ds.names||{})
   ov.classList.add('on')}
 // all matches (sets vs the same rival) on a day; listed team on the left (the chosen team when there is one)
 const MX_GAP=90;
-function mxMatches(d,team){const T=new Set(allTeams()),G={},nm=g=>sheetName(g,(ds.names||{})[g])||g,isTr=!!team&&String(team).startsWith('trio:');
+function mxMatches(d,team){const T=new Set(allTeams().filter(t=>!rsVT().some(v=>v.name===t))),G={},nm=g=>sheetName(g,(ds.names||{})[g])||g,isTr=!!team&&String(team).startsWith('trio:');
   for(const m of ds.matches){if(m.d!==d)continue;const ia=T.has(m.a),ib=T.has(m.b);if(!ia&&!ib&&!MXS.all)continue;// rev189: single games too
     if(team&&(isTr?mxTrioKey(m.ta)!==team&&mxTrioKey(m.tb)!==team:m.a!==team&&m.b!==team))continue;
     const ka=ia?m.a:mxTrioKey(m.ta),kb=ib?m.b:mxTrioKey(m.tb);
@@ -5294,7 +5294,8 @@ async function nombLoad(){if(NOMB||NOMBt)return;NOMBt=1;
     NOMB=o;if(typeof FULL!=='undefined'&&FULL&&FULL.names){nmApply(FULL);_pnSrc=null;renderDetail()}}catch(e){NOMB={}}}
 (function w(){try{if(typeof FULL!=='undefined'&&FULL&&FULL.matches){nombLoad();return}}catch(e){}setTimeout(w,1500)})();
 {const _b=build;build=function(d,c){try{rsVTinject(d)}catch(e){}try{nmApply(d)}catch(e){}return _b(d,c)}}
-function rsGoStats(name){scope='one';oneTeam=name;try{store.set('tvt:selT',JSON.stringify([name]))}catch(e){}
+function rsGoStats(name){scope='one';oneTeam=name;try{store.set('tvt:selT',JSON.stringify([name]));store.set('tvt:follow',name)}catch(e){}
+  if(tab==='stats'&&view==='stats'){renderDetail();window.scrollTo(0,0);return}
   const b=[...document.querySelectorAll('#sheetbar [data-sb]')].find(x=>x.textContent.trim()==='Team Stats');if(b)b.click();else{tab='stats';renderDetail()}}
 function rsSeeStats(k){const C=_rsC,e=C&&C.TR[k];if(!e)return;rsTrioStats(e)}
 function rsTrioStats(e){if(typeof FULL==='undefined'||!FULL)return;
@@ -6503,7 +6504,7 @@ function uxFollow(){try{
   const TS=['stats','players','drafts','card','group'],off=allTeams();
   const get=()=>tab==='match'?(msTeam&&!String(msTeam).startsWith('trio:')?msTeam:''):tab==='scout'?(NM.riv||''):TS.includes(tab)&&scope==='one'?curOne():'';
   const put=t=>{if(!t||!off.includes(t)||rsVT().some(v=>v.name===t))return;if(tab==='match'){msTeam=t;msTeamLbl=''}else if(tab==='scout'){if(t!==p3Our()){NM.riv=t;nmSave()}}else if(TS.includes(tab)&&scope==='one'){setSelTeams([t])}};
-  if(tab!==_fwT){const L=store.get('tvt:follow')||'';if(_fwT!==null&&L&&L!==get())put(L);_fwT=tab}
+  if(tab!==_fwT){const L=store.get('tvt:follow')||'',vtOn=TS.includes(tab)&&scope==='one'&&oneTeam&&rsVT().some(v=>v.name===oneTeam);if(_fwT!==null&&L&&L!==get()&&!vtOn)put(L);_fwT=tab}
   const v=get();if(v&&v!==_fwV)store.set('tvt:follow',v);_fwV=v}catch(e){}}
 function renderDetail(){
   if(tab==='ideas')tab='prep';uxFollow();
@@ -6511,8 +6512,8 @@ function renderDetail(){
   document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));
   $('statsscope').innerHTML=(tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
   const nd=tab!=='roster'&&tab!=='plab'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
-  const noT=nd&&scope==='one'&&!curOne();
-  $('detail').innerHTML=noT?'<div class="nodata">CHOOSE A TEAM<small>No team is selected. Pick one in the panel on the left or with the button below.</small><button type="button" class="btn" style="margin-top:14px" data-cx="team1" onclick="tpOpen(\'one\')">Choose a team</button></div>':nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
+  const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&(!M.D.off.includes(oneTeam)||!(ds.matches||[]).some(m=>(m.a===oneTeam||m.b===oneTeam)&&!m.s));
+  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?'<div class="nodata">CHOOSE A TEAM<small>No team is selected. Pick one in the panel on the left or with the button below.</small><button type="button" class="btn" style="margin-top:14px" data-cx="team1" onclick="tpOpen(\'one\')">Choose a team</button></div>':nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
   applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();selPersist();
 }
 $('statsscope').addEventListener('click',e=>{
