@@ -2375,6 +2375,8 @@ async function poolLoad(){try{const rows=await gviz('sheet=MAPAS&headers=1&tq='+
     if(!P.length)return;const sig=JSON.stringify(P);if(sig===JSON.stringify(POOL))return;store.set('tvt:pool',sig);poolSet(P);
     if(typeof FULL!=='undefined'&&FULL&&!busy){build(Object.assign({},FULL,{matches:(FULL._all||FULL.matches).filter(m=>!m.sh),_m18:0}),custom)}}catch(e){}}
 setTimeout(function w(){if(typeof FULL!=='undefined'&&FULL)poolLoad();else setTimeout(w,1500)},1500);
+// rev290: the maps of the rotation in the period (MAPAS tab), for the map tops: never the old maps
+function rotKeys(){const L=(MODELIST||[]).flatMap(x=>x[1]||[]);return L.length?new Set(L.map(mkey)):new Set(['Out in the Open',"Belle's Rock",'Goldarm Gulch','Hard Rock Mine','Crystal Arcade','Deathcap Trap','Dry Season','Hideout','Layer Cake','Pinhole Punt','Beach Ball','Triple Dribble','Kaboom Canyon','Safe Zone','Hot Potato','Dueling Beetles','Ring of Fire','Open Business'].map(mkey))}
 function allMapsKeys(){if(!ALLMAPS||typeof FULL==='undefined'||!FULL)return;for(const m of (FULL._all||FULL.matches||[]))if(m.m)MAP18.add(mkey(m.m))}
 function allMapsSet(on){ALLMAPS=!!on;store.set('tvt:allmaps',on?'1':'0');if(POOL)poolSet(POOL);else MAP18=new Set(['Out in the Open',"Belle's Rock",'Goldarm Gulch','Hard Rock Mine','Crystal Arcade','Deathcap Trap','Dry Season','Hideout','Layer Cake','Pinhole Punt','Beach Ball','Triple Dribble','Kaboom Canyon','Safe Zone','Hot Potato','Dueling Beetles','Ring of Fire','Open Business'].map(mkey));allMapsKeys();
   if(typeof FULL!=='undefined'&&FULL&&!busy)build(Object.assign({},FULL,{matches:(FULL._all||FULL.matches).filter(m=>!m.sh),_m18:0}),custom);mountAllMaps(true)}
@@ -5968,7 +5970,7 @@ function groupTab(){
     mp[x.m.m]=(mp[x.m.m]||0)+1}
   const ptab=(obj,lab)=>{const top=Object.entries(obj).sort((a,b)=>b[1].n-a[1].n||b[1].w-a[1].w).slice(0,20);
     return `<table class="rank"><thead><tr><th class="rk"></th><th>${lab}</th><th class="num">Picks</th><th class="num">Pick rate</th><th class="num">Wins</th><th class="num">Win rate</th></tr></thead><tbody>${top.map(([k,e],i)=>`<tr><td class="rk">${i+1}</td><td>${k.split(' + ').length===2?duoH(k.split(' + ')):`<span class="bnc">${bimg(k,'bi')}<span class="bnm">${esc(k)}</span></span>`}</td><td class="num">${e.n}</td><td class="num">${pc(e.n,NS)}</td><td class="num">${e.w}</td><td class="num heat" style="${wrHeat(e.w/e.n)}">${Math.round(100*e.w/e.n)}%${wrBar(e.w/e.n)}</td></tr>`).join('')}</tbody></table>`};
-  const maps=[...MAP18].map(k=>{const nm=Object.keys(mp).find(m=>mkey(m)===k)||[...PICKMAPS].find(m=>mkey(m)===k)||k;return [nm,mp[nm]||0]}).sort((a,b)=>b[1]-a[1]);
+  const maps=[...rotKeys()].map(k=>{const nm=Object.keys(mp).find(m=>mkey(m)===k)||[...PICKMAPS].find(m=>mkey(m)===k)||k;return [nm,mp[nm]||0]}).sort((a,b)=>b[1]-a[1]);
   const mapsH=`<table class="rank gt-maps"><thead><tr><th class="rk"></th><th>Map</th><th class="num">Sets</th></tr></thead><tbody>${maps.map(([m,n],i)=>{return `<tr><td class="rk">${i+1}</td><td><span class="gt-tn">${mimg(m,'gt-mi')}${IMGS['mode'+mkey(modeOfMap(m))]?`<img class="gt-mo" src="${IMGS['mode'+mkey(modeOfMap(m))]}" alt="" title="${esc(modeOfMap(m))}">`:''}<b>${esc(m)}</b></span></td><td class="num">${n}</td></tr>`}).join('')}</tbody></table>`;
   const pmH=sec('Picks and maps of the selected teams together',`<div class="gt-pm">${[['Top 20 picks · '+NS+' team-sets',ptab(pk,'Brawler')],['Top 20 duos (same team)',ptab(du,'Duo')],['Maps · most played first',mapsH]].map(([h,t])=>`<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">${h}</div></div><div class="scroll pds">${t}</div></div>`).join('')}</div>`,
     'Picks: sets of the selected teams where the brawler (or the duo) was used, each team counted on its own. Pick rate = % of those sets. Maps: sets played on each of the 18 rotation maps, with the icon of their mode.');
@@ -8264,7 +8266,7 @@ function scoutHTML(){
   const mapTbl=`<div class="tablewrap"><table class="rank tiny sc-mt"><thead><tr><th>Map</th><th class="num">${esc(R)}</th><th class="num">${esc(U)}</th><th class="num" title="Model: chance that ${esc(U)} wins this map">Model: us</th><th class="num" title="Estimated chance that ${esc(R)} picks it">They pick</th><th></th></tr></thead><tbody>${mapRows.slice(0,14).map(mrow).join('')}</tbody></table></div>`;
   // rev153: map draft — a harder verdict (model + real sets of both teams), the likely draft (Team A picks 1 & 3, Team B 2 & 4, decider = mode nobody picked) and the best groups of 5 maps (one per mode)
   const mdOK=D.off.includes(U)&&U!==R&&Object.keys(pU).length>0;
-  const mdHTML=()=>{const K=6,pool=D.maps.filter(m=>MAP18.has(mkey(m))&&modeOfMap(m));
+  const mdHTML=()=>{const K=6,pool=D.maps.filter(m=>rotKeys().has(mkey(m))&&modeOfMap(m));
     const rows=pool.map(m=>{const r=byR[m]||{n:0,w:0},u=byU[m]||{n:0,w:0},pu=pU[m]!=null?pU[m]:.5,pp=predP[m]||0;
       const our=(u.w+K*pu)/(u.n+K),riv=(r.w+K*(1-pu))/(r.n+K),f=.6*our+.4*(1-riv),wr=u.n?u.w/u.n:null,rec=`${u.w}–${u.n-u.w}`;let v,why;
       if(f>=.56&&u.n>=5&&wr<.45){v='Even';why=`they are weak here, but we are only ${rec}`}
