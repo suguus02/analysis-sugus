@@ -3563,7 +3563,9 @@ function scrimHTML(r,team){
     <table class="rank tiny"><thead><tr><th></th><th></th><th>Map</th><th class="num">Sets</th><th class="num">Wins</th><th class="num">WR</th></tr></thead><tbody>${mrows}</tbody></table></div>
     <div class="sptwrap"><div class="teamblk"><div class="sptc"><span class="tbox2">${esc(team)}</span></div><div class="splg">${plyTbl(sets,0)}</div></div><div class="teamblk"><div class="sptc"><span class="tbox2">${r.named?esc(nm):r.players.map(esc).join(' · ')}</span></div><div class="splg">${plyTbl(sets,1)}</div></div></div></div>`;
 }
-let msTeam=null,msTeamLbl='',_msK='',_msV=null;
+// rev279: Match Selector keeps its own last search (team + day), not linked to Team Stats
+const _msSv=(()=>{try{return JSON.parse(store.get('tvt:mssv')||'null')||{}}catch(e){return {}}})();
+let msTeam=_msSv.t||null,msTeamLbl=_msSv.l||'',_msK='',_msV=null;
 // every date with sets of listed teams: date -> team -> {n sets, rivals}
 // rev248: Match Selector options: region, and Picks teams only or every trio
 const MXS=(()=>{let o={};try{o=JSON.parse(store.get('tvt:mxs')||'{}')||{}}catch(e){}return Object.assign({reg:'*',all:false},o)})();
@@ -3844,10 +3846,12 @@ document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('[
 function datesTab(){
   const IX=msIndex(),dates=Object.keys(IX).sort().reverse().map(d=>({d,n:Object.keys(IX[d]).length,rivals:0}));
   if(!dates.length)return '<p class="msg" style="margin-top:12px">There are no sets in the data for this period.</p>';
+  if(!dateSel&&_msSv.d&&IX[_msSv.d]){dateSel=_msSv.d;calMonth=dateSel.slice(0,7)}
   if(!dateSel||!IX[dateSel]){dateSel=dates[0].d;calMonth=dateSel.slice(0,7);mxOpen=0}
   const dayT=Object.entries(IX[dateSel]).map(([n,e])=>({n:n,sets:e.n,riv:Object.keys(e.riv)})).sort((a,b)=>b.sets-a.sets||(a.n<b.n?-1:1));
   // rev253: a trio of the day table can be the filter too (msTeam = 'trio:tag,tag,tag')
   if(msTeam&&(String(msTeam).startsWith('trio:')?!mxMatches(dateSel,msTeam).length:!IX[dateSel][msTeam]))msTeam='';
+  try{store.set('tvt:mssv',JSON.stringify({t:msTeam||'',l:msTeamLbl||'',d:dateSel||''}))}catch(e){}
   const team=msTeam||'',isTr=team.startsWith('trio:'),tName=isTr?(msTeamLbl||'Trio'):team,played=new Set(dates.map(x=>x.d)),L=mxMatches(dateSel,team);MXL=L;
   const tcards=`<button type="button" class="mtc${!team?' on':''}" data-mt=""><span class="mtn"><b>All teams</b></span><small>${plural(L.length&&!team?L.length:mxMatches(dateSel,'').length,'match')} this day</small></button>`+dayT.map(e=>{const rv=e.riv.filter(Boolean),nrv=e.riv.length-rv.length;return `<button type="button" class="mtc${e.n===team?' on':''}" data-mt="${esc(e.n)}" style="--tc:${tcol(e.n)}"><span class="mtn">${logo(e.n,'l28')}<b>${esc(e.n)}</b>${tdot(e.n)}</span><small>${plural(e.sets,'set')}${rv.length||nrv?' · vs '+esc(rv.concat(nrv?['other']:[]).join(', ')):''}</small></button>`}).join('');
   const tn=e=>e.b?`${logo(e.b,'l28')}<b>${esc(e.b)}</b>`:`<span class="mx-pp">${esc([...e.bp].slice(0,3).join(' · ')||'Rival')}</span>`;
@@ -6500,7 +6504,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest)return;con
 window.__uxState=()=>{let tm='';try{if(view==='stats'){if(tab==='report')tm=RP.team;else if(tab==='stats'||tab==='card'||tab==='scout'){if(scope==='one')tm=curOne();else if(poolTeams&&poolTeams.length)tm=poolTeams.slice(0,4).join(' + ')}}}catch(e){}return {view,tab,team:tm||''}};
 // rev254: the last team you looked at follows you between Team Stats (and its sub-tabs), Match Selector and Next match
 let _fwT=null,_fwV='';
-function uxFollow(){try{
+function uxFollow(){try{if(tab==='match')return;
   const TS=['stats','players','drafts','card','group'],off=allTeams();
   const get=()=>tab==='match'?(msTeam&&!String(msTeam).startsWith('trio:')?msTeam:''):tab==='scout'?(NM.riv||''):TS.includes(tab)&&scope==='one'?curOne():'';
   const put=t=>{if(!t||!off.includes(t)||rsVT().some(v=>v.name===t))return;if(tab==='match'){msTeam=t;msTeamLbl=''}else if(tab==='scout'){if(t!==p3Our()){NM.riv=t;nmSave()}}else if(TS.includes(tab)&&scope==='one'){setSelTeams([t])}};
