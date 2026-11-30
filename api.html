@@ -3737,9 +3737,9 @@ function cdBanSum(picks,rows){if(!CDL.length)return rows?[]:'';const C=[{},{}],W
   const row=i=>{const E=Object.entries(C[i]).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));return `<div class="cd-bs"><div class="cd-bt">${tn(i)}<small>${picks?'picks':'bans'} · ${n} sets</small></div><div class="cd-bl">${E.map(([b,c],k)=>picks?`<span class="cd-bi cdpk${k>=10?' cdmore':''}" title="${esc(b)} · picked in ${c} of ${n} sets · won ${W[i][b]||0}"><span class="cd-pk">${bimg(b,'mx-bni')}</span><small>${c}× · <i style="color:${(W[i][b]||0)/c>=.55?'#4ade80':(W[i][b]||0)/c>=.45?'#facc15':'#f87171'}">${Math.round(100*(W[i][b]||0)/c)}% WR</i></small></span>`:`<span class="cd-bi" title="${esc(b)} · banned in ${c} of ${n} sets"><span class="bz-b">${bimg(b,'mx-bni')}</span><small>${c}×</small></span>`).join('')||`<span class="msg">no ${picks?'picks':'bans'}</span>`}${picks&&E.length>10?`<button type="button" class="cd-mb" data-cdmore>+${E.length-10} more</button>`:''}</div></div>`};
   if(rows)return [row(0),row(1)];return `<div class="cd-bsum${picks?' cdpk':''}">${row(0)}${row(1)}</div>`}
 // one box per team: its bans, then its picks
-function cdTeamSum(){const B=cdBanSum(false,true),P=cdBanSum(true,true);if(!B.length&&!P.length)return '';const off=store.get('tvt:cdsum')==='0';
+function cdTeamSum(){const B=cdBanSum(false,true),P=cdBanSum(true,true);if(!B.length&&!P.length)return '';const off=store.get('tvt:cdsum')!=='1';
   return `<button type="button" class="cd-sumtg" data-cdsumtg aria-expanded="${!off}"><span>${off?'▸':'▾'}</span> Picks &amp; bans summary <small>${off?'click to show':'click to hide'}</small></button>${off?'':`<div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B[i]||''}${P[i]||''}</div>`).join('')}</div>`}`}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cdsumtg]');if(!b)return;const w=b.closest('.cd-wrap');store.set('tvt:cdsum',store.get('tvt:cdsum')==='0'?'1':'0');if(w&&w.dataset.cdo==null)w.innerHTML=cdGrid()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cdsumtg]');if(!b)return;const w=b.closest('.cd-wrap');store.set('tvt:cdsum',store.get('tvt:cdsum')==='1'?'0':'1');if(w&&w.dataset.cdo==null)w.innerHTML=cdGrid()});
 function cdGrid(){return cdTeamSum()+`<div class="gm-sub">${(()=>{const n=CDL.filter(x=>!x.m.s).length,o=CDL.length-n;return n+' '+(n===1?'set':'sets')+(o?' + '+o+' single game'+(o>1?'s':'')+' (not counted)':'')})()} · click a set to see it big and to set who had the 1st pick and the order of the picks</div><div class="cd-grid mbox">${CDL.map((x,i)=>mxCard(x.m,x.L,i)).join('')}</div>`}
 function cdBody(list){CDL=list;return `<div class="cd-wrap">${cdGrid()}</div>`}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const w=t.closest('.cd-wrap');if(!w)return;
@@ -3838,14 +3838,13 @@ function mxDayTable(d,team){let AL=[];try{AL=mxMatches(d,'')}catch(e){return ''}
   const R=Object.values(T).sort(by==='sets'?(a,b)=>nS(b)-nS(a)||sc(b)-sc(a):(a,b)=>sc(b)-sc(a)||nS(b)-nS(a));
   const sh=(k,t)=>`<th class="num mxd-s${by===k?' on':''}" data-mxdsort="${k}" title="Sort by ${k==='sets'?'sets played':'win rate'}">${t}${by===k?' ↓':''}</th>`;if(!R.length)return '';
   const pc=(w,n)=>n?Math.round(100*w/n)+'%':'–',cl=(w,n)=>{const v=n?w/n:.5;return v>=.6?'#4ade80':v>=.53?'#86efac':v>.47?'#facc15':v>.4?'#fca5a5':'#f87171'};
-  const open=store.get('tvt:mxd')!=='0',PGd=pgSlice('mxd:'+d+':'+(MXS.all?1:0)+':'+MXS.reg+':'+(store.get('tvt:mxdsort')||''),R);
+  const open=store.get('tvt:mxd')==='1',PGd=pgSlice('mxd:'+d+':'+(MXS.all?1:0)+':'+MXS.reg+':'+(store.get('tvt:mxdsort')||''),R);
   const nT=R.filter(e=>e.t).length,nR=R.length-nT,cnt=plural(nT,'team')+(nR?' · '+plural(nR,'trio'):'');
-  if(!open)return `<div class="mxd-wrap"><button type="button" class="mxd-tg" data-mxdtg>▸ Win rate on ${fmtDate(d)} · ${cnt}</button></div>`;
-  return `<div class="mxd-wrap"><button type="button" class="mxd-tg on" data-mxdtg>▾ Win rate on ${fmtDate(d)} · ${cnt}</button><table class="mxd"><thead><tr><th></th><th>Team</th>${sh('sets','Sets')}<th class="num">W–L</th>${sh('wr','Win rate')}<th class="num">Tournament</th><th>Played against</th></tr></thead><tbody>${PGd.items.map((e,i0)=>{const i=PGd.off+i0,n=e.w+e.l,tn=e.tw+e.tl;
+  return `<div class="mxd-wrap"><button type="button" class="mxd-tg${open?' on':''}" data-mxdtg><span class="mxd-ar">${open?'▾':'▸'}</span> Win rate on ${fmtDate(d)} · ${cnt}</button><div class="mxd-body"${open?'':' hidden'}><table class="mxd"><thead><tr><th></th><th>Team</th>${sh('sets','Sets')}<th class="num">W–L</th>${sh('wr','Win rate')}<th class="num">Tournament</th><th>Played against</th></tr></thead><tbody>${PGd.items.map((e,i0)=>{const i=PGd.off+i0,n=e.w+e.l,tn=e.tw+e.tl;
     if(!e.t)return `<tr class="mxd-trio${e.k===team?' on':''}${n<3?' lo':''}" data-mt="${e.k===team?'':esc(e.k)}" data-mtl="${esc(e.pp.join(' · ')||'Trio')}" title="${e.k===team?'Show all the matches again':'Show only the matches of this trio'}"><td class="rk">${i+1}</td><td><span class="mxd-t"><span class="mx-pp">${esc(e.pp.join(' · ')||'Trio')}</span><small class="mxd-tag">TRIO</small></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`;
-    return `<tr class="${e.t===team?'on':''}${n<3?' lo':''}" data-mt="${e.t===team?'':esc(e.t)}" title="${e.t===team?'Show all the matches again':'Show only the matches of '+esc(e.t)}"><td class="rk">${i+1}</td><td><span class="mxd-t">${logo(e.t,'l28')}<b>${esc(e.t)}</b></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`}).join('')}</tbody></table>${PGd.ctl}</div>`}
+    return `<tr class="${e.t===team?'on':''}${n<3?' lo':''}" data-mt="${e.t===team?'':esc(e.t)}" title="${e.t===team?'Show all the matches again':'Show only the matches of '+esc(e.t)}"><td class="rk">${i+1}</td><td><span class="mxd-t">${logo(e.t,'l28')}<b>${esc(e.t)}</b></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`}).join('')}</tbody></table>${PGd.ctl}</div></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdsort]');if(!b)return;store.set('tvt:mxdsort',b.dataset.mxdsort);renderDetail()});
-document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('[data-mxdtg]'))return;store.set('tvt:mxd',store.get('tvt:mxd')==='0'?'1':'0');renderDetail()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdtg]');if(!b)return;const on=store.get('tvt:mxd')!=='1';store.set('tvt:mxd',on?'1':'0');const w=b.closest('.mxd-wrap'),bd=w&&w.querySelector('.mxd-body');if(!bd){renderDetail();return}bd.hidden=!on;b.classList.toggle('on',on);const a=b.querySelector('.mxd-ar');if(a)a.textContent=on?'▾':'▸'});
 function datesTab(){
   const IX=msIndex(),dates=Object.keys(IX).sort().reverse().map(d=>({d,n:Object.keys(IX[d]).length,rivals:0}));
   if(!dates.length)return '<p class="msg" style="margin-top:12px">There are no sets in the data for this period.</p>';
@@ -6556,7 +6555,7 @@ function renderDetail(){
   const nd=tab!=='roster'&&tab!=='plab'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
   const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
   $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?'<div class="nodata">CHOOSE A TEAM<small>No team is selected. Pick one in the panel on the left or with the button below.</small><button type="button" class="btn" style="margin-top:14px" data-cx="team1" onclick="tpOpen(\'one\')">Choose a team</button></div>':nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
-  applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();selPersist();
+  applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();try{uxFold()}catch(e){}selPersist();
 }
 $('statsscope').addEventListener('click',e=>{
   const rs=()=>{clrF();renderDetail()};
@@ -6573,6 +6572,27 @@ $('detailpanel').addEventListener('click',e=>{
   if(msPop&&(e.target.closest('.mspop [data-mt]')||e.target.closest('.mspop [data-ri]')||e.target.closest('[data-calopen]')))msPop='';
 },true);
 document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')){msPop='';if(!msPaintPops())renderDetail()}});
+
+// rev289: every section can be folded from its title bar (remembered); in each tab the secondary sections start folded and go to the end
+// order of every tab: filters · summary in numbers · main sections (open) · more (folded)
+const UXF_DEF={stats:/^(MAPS WEEK BY WEEK|BEST DUOS)/i,scout:/^(THEIR GLOBAL BANS|WHAT CHANGED LATELY|STAFF NOTES)/i,roster:/^ROSTER CHANGES/i};
+function uxfGet(){try{return JSON.parse(localStorage.getItem('tvt:fold')||'{}')||{}}catch(e){return {}}}
+function uxfTitle(h){let t='';for(const n of h.childNodes){if(n.nodeType===3)t+=n.textContent;else if(n.nodeType===1&&/^(SPAN|B|STRONG)$/.test(n.tagName)&&!t.trim())t+=n.textContent;if(t.trim().length>2&&n.nodeType===1)break}return t.replace(/\s+/g,' ').trim().toUpperCase()}
+function uxFold(){const d=document.getElementById('detail');if(!d||view!=='stats')return;const F=uxfGet(),def=UXF_DEF[tab];
+  const secs=[...d.querySelectorAll('section.u-panel,section.nmbox,div.rs-box')].filter(s=>!s.closest('.ux-fold-skip'));
+  const moved=[];
+  for(const s of secs){const h=s.firstElementChild;if(!h||!/^(HEADER|H2|H3)$/.test(h.tagName)&&!h.classList.contains('rs-h'))continue;
+    const t=uxfTitle(h);if(!t)continue;const key=tab+'|'+t;s.dataset.uxf=key;h.classList.add('uxf-h');
+    if(!h.querySelector(':scope>.uxf-ar')){h.insertAdjacentHTML('afterbegin','<span class="uxf-ar" aria-hidden="true"></span>');h.insertAdjacentHTML('beforeend','<span class="uxf-hint"></span>')}
+    const fold=key in F?!!F[key]:!!(def&&def.test(t));uxfSet(s,fold);if(fold&&def&&def.test(t))moved.push(s)}
+  // folded ones (by default) at the end, in their own block
+  if(moved.length){let box=d.querySelector(':scope .ux-more');if(!box){box=document.createElement('div');box.className='ux-more';d.appendChild(box)}
+    for(const s of moved){const p=s.parentElement;box.appendChild(s);if(p&&p!==box&&p!==d&&p.children.length===1&&/grid|flex/.test(getComputedStyle(p).display)){p.style.setProperty('grid-template-columns','1fr','important');p.style.setProperty('display','block','important')}}}
+  // the "Team fingerprint / key findings" buttons go to the end too
+  if(tab==='stats'){const nx=d.querySelector('.nx-sum~.nx-mores');const box=d.querySelector('.ux-more');if(nx&&box)box.appendChild(nx)}}
+function uxfSet(s,fold){s.classList.toggle('uxf-off',fold);const h=s.firstElementChild,a=h&&h.querySelector(':scope>.uxf-ar'),hi=h&&h.querySelector(':scope>.uxf-hint');if(a)a.textContent=fold?'▸':'▾';if(hi)hi.textContent=fold?'click to open':'click to fold';if(h)h.setAttribute('aria-expanded',String(!fold))}
+document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('.uxf-h');if(!h)return;if(e.target.closest('a,button,input,select,textarea,label,[data-info],.ix-i')&&!e.target.closest('.uxf-ar,.uxf-hint'))return;
+  const s=h.parentElement;if(!s||!s.dataset.uxf)return;const F=uxfGet(),fold=!s.classList.contains('uxf-off');F[s.dataset.uxf]=fold;try{localStorage.setItem('tvt:fold',JSON.stringify(F))}catch(x){}uxfSet(s,fold);if(!fold)window.dispatchEvent(new Event('resize'))});
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p)p.hidden=!on});
@@ -13140,6 +13160,18 @@ body:not(#_){background:#0b0a12}
 #detail .u-sub button:is([aria-selected=true],.on):not(#_){background:#5b8cff;color:#fff}
 #detail .nx-sum:not(#_){background:#1a2233;border:1px solid #2c3d63;border-left:3px solid #facc15}
 #detail section.u-panel table tr:nth-child(even) td{background:rgba(255,255,255,.025)}
+/* rev289: fold sections */
+.uxf-h{cursor:pointer;user-select:none}
+#detail .uxf-h:not(#_){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#detail .rs-h.uxf-h:not(#_){justify-content:flex-start;text-align:left}#detail .rs-h.uxf-h small{flex:1 1 auto}
+.uxf-ar{color:#5b8cff;font-size:12px;width:12px;flex:none}
+.uxf-hint{margin-left:auto;color:#8d88a3;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;white-space:nowrap}
+.uxf-off>:not(.uxf-h){display:none!important}
+#detail .uxf-off:not(#_){min-height:0}
+.ux-more{display:grid;grid-template-columns:1fr;gap:8px;margin-top:26px}
+#detail .ux-more>section:not(#_),#detail .ux-more>.rs-box:not(#_){margin-top:0}
+.ux-more>.nx-mores{margin:0}
+.mxd-body[hidden]{display:none!important}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
