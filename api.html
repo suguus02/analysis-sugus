@@ -3843,7 +3843,7 @@ function mxDayTable(d,team){let AL=[];try{AL=mxMatches(d,'')}catch(e){return ''}
   const open=store.get('tvt:mxd')==='1',PGd=pgSlice('mxd:'+d+':'+(MXS.all?1:0)+':'+MXS.reg+':'+(store.get('tvt:mxdsort')||''),R);
   const nT=R.filter(e=>e.t).length,nR=R.length-nT,cnt=plural(nT,'team')+(nR?' · '+plural(nR,'trio'):'');
   return `<div class="mxd-wrap"><button type="button" class="mxd-tg${open?' on':''}" data-mxdtg><span class="mxd-ar">${open?'▾':'▸'}</span> Win rate on ${fmtDate(d)} · ${cnt}</button><div class="mxd-body"${open?'':' hidden'}><table class="mxd"><thead><tr><th></th><th>Team</th>${sh('sets','Sets')}<th class="num">W–L</th>${sh('wr','Win rate')}<th class="num">Tournament</th><th>Played against</th></tr></thead><tbody>${PGd.items.map((e,i0)=>{const i=PGd.off+i0,n=e.w+e.l,tn=e.tw+e.tl;
-    if(!e.t)return `<tr class="mxd-trio${e.k===team?' on':''}${n<3?' lo':''}" data-mt="${e.k===team?'':esc(e.k)}" data-mtl="${esc(e.pp.join(' · ')||'Trio')}" title="${e.k===team?'Show all the matches again':'Show only the matches of this trio'}"><td class="rk">${i+1}</td><td><span class="mxd-t"><span class="mx-pp">${esc(e.pp.join(' · ')||'Trio')}</span><small class="mxd-tag">TRIO</small></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`;
+    if(!e.t)return `<tr class="mxd-trio${e.k===team?' on':''}${n<3?' lo':''}" data-mt="${e.k===team?'':esc(e.k)}" data-mtl="${esc(e.pp.join(' · ')||'Trio')}" title="${e.k===team?'Show all the matches again':'Show only the matches of this trio'}"><td class="rk">${i+1}</td><td><span class="mxd-t"><span class="mx-pp">${e.pp.length?ppH(e.pp):'Trio'}</span><small class="mxd-tag">TRIO</small></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`;
     return `<tr class="${e.t===team?'on':''}${n<3?' lo':''}" data-mt="${e.t===team?'':esc(e.t)}" title="${e.t===team?'Show all the matches again':'Show only the matches of '+esc(e.t)}"><td class="rk">${i+1}</td><td><span class="mxd-t">${logo(e.t,'l28')}<b>${esc(e.t)}</b></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`}).join('')}</tbody></table>${PGd.ctl}</div></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdsort]');if(!b)return;store.set('tvt:mxdsort',b.dataset.mxdsort);renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdtg]');if(!b)return;const on=store.get('tvt:mxd')!=='1';store.set('tvt:mxd',on?'1':'0');const w=b.closest('.mxd-wrap'),bd=w&&w.querySelector('.mxd-body');if(!bd){renderDetail();return}bd.hidden=!on;b.classList.toggle('on',on);const a=b.querySelector('.mxd-ar');if(a)a.textContent=on?'▾':'▸'});
@@ -3861,13 +3861,15 @@ function datesTab(){
   const tcards=(()=>{const AL=mxMatches(dateSel,''),T={};
     for(const e of AL){const x=e.sets[0];for(const sd of [0,1]){const nm0=sd?e.b:e.a,tg=(sd?x.L:!x.L)?x.m.tb:x.m.ta,k=nm0||mxTrioKey(tg);
       if(MXS.reg!=='*'&&mxRegOf(nm0||'',nm0?null:tg)!==MXS.reg)continue;
-      const r=T[k]||(T[k]={k,t:nm0,lb:nm0||[...(sd?e.bp:e.ap)].slice(0,3).join(' · ')||'Trio',n:0,w:0,l:0});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l}}
-    const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1));
-    return `<button type="button" class="mtc${!team?' on':''}" data-mt=""><span class="mtn"><b>All teams</b></span><small>${AL.length} ${AL.length===1?'match':'matches'} this day</small></button>`+R.map(r=>`<button type="button" class="mtc${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}"${r.t?` style="--tc:${tcol(r.t)}"`:''}><span class="mtn">${logo(r.t||'','l28')}<b>${esc(r.lb)}</b>${r.t?tdot(r.t):''}</span><small>${r.n} ${r.n===1?'set':'sets'} · ${r.w}–${r.l}</small></button>`).join('')})();
-  const tn=e=>e.b?`${logo(e.b,'l28')}<b>${esc(e.b)}</b>`:`<span class="mx-pp">${esc([...e.bp].slice(0,3).join(' · ')||'Rival')}</span>`;
+      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l}}
+    const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1)),TT=R.filter(r=>r.t),TR=R.filter(r=>!r.t);
+    const c2=(w,l)=>w>l?'v':w<l?'d':'';
+    const row=r=>`<button type="button" class="msl-r${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}" data-q="${esc((r.lb+' '+(r.pp||[]).join(' ')).toLowerCase())}">${logo(r.t||'','l20')}<span class="msl-n">${r.t?`<b>${esc(r.t)}</b>`:ppH(r.pp)}</span><span class="msl-s">${r.n} ${r.n===1?'set':'sets'}</span><span class="msl-wl ${c2(r.w,r.l)}">${r.w}–${r.l}</span></button>`;
+    return `<div class="msl"><div class="msl-hd">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l"><button type="button" class="msl-r msl-all${!team?' on':''}" data-mt="" data-q="all teams"><span></span><span class="msl-n"><b>ALL TEAMS</b></span><span class="msl-s">${AL.length} ${AL.length===1?'match':'matches'} this day</span><span></span></button>${TT.length?`<div class="msl-g">TEAMS · ${TT.length}</div>`+TT.map(row).join(''):''}${TR.length?`<div class="msl-g">TRIOS · ${TR.length}</div>`+TR.map(row).join(''):''}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div>`})();
+  const tn=e=>e.b?`${logo(e.b,'l28')}<b>${esc(e.b)}</b>`:`<span class="mx-pp">${(e.bp&&e.bp.size)?ppH([...e.bp].slice(0,3)):'Rival'}</span>`;
   const rows=L.map((e,i)=>{const op=false;
     const modes=[...new Set(e.sets.map(x=>modeOfMap(x.m.m)))].map(md=>{const mi=IMGS['mode'+mkey(md)];return mi?`<img class="mx-mm" src="${mi}" title="${esc(md)}" alt="">`:''}).join('');
-    return `<tr class="mx-tr${op?' on':''}${e.tour?' tour':''}" data-mxo="${i}"><td class="mx-time">${mxHM(e.t0)}–${mxHM(e.t1)}${e.tour?'<em class="mx-tt">Tournament</em>':''}</td><td class="mx-ta">${e.a?`${logo(e.a,'l28')}<b>${esc(e.a)}</b>`:`<span class="mx-pp">${esc([...(e.ap||[])].slice(0,3).join(' · ')||'Rival')}</span>`}${mxStBtn(i,'a')}</td>
+    return `<tr class="mx-tr${op?' on':''}${e.tour?' tour':''}" data-mxo="${i}"><td class="mx-time">${mxHM(e.t0)}–${mxHM(e.t1)}${e.tour?'<em class="mx-tt">Tournament</em>':''}</td><td class="mx-ta">${e.a?`${logo(e.a,'l28')}<b>${esc(e.a)}</b>`:`<span class="mx-pp">${(e.ap&&e.ap.size)?ppH([...e.ap].slice(0,3)):'Rival'}</span>`}${mxStBtn(i,'a')}</td>
       <td class="mx-sc"><b class="${e.w>e.l?'w':e.w<e.l?'l':''}">${e.w}</b>–<b class="${e.l>e.w?'w':e.l<e.w?'l':''}">${e.l}</b></td><td class="mx-tb">${tn(e)}${mxStBtn(i,'b')}</td><td class="num">${e.sets.filter(x=>!x.m.s).length}</td><td class="mx-mds">${modes}</td><td class="mx-cc">↗</td></tr>
 `}).join('');
   const di=dates.findIndex(x=>x.d===dateSel),dOld=dates[di+1],dNew=dates[di-1];
@@ -3881,15 +3883,18 @@ function datesTab(){
   const nA=e=>e.a||[...(e.ap||[])].slice(0,3).join(' · ')||'Trio',nB=e=>e.b||[...(e.bp||[])].slice(0,3).join(' · ')||'Rival',F=fl(S);
   const sc=(x,y)=>x>y?'v':x<y?'d':'';
   const chip=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msm-c${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" title="${esc(nA(e))} ${e.w}–${e.l} ${esc(nB(e))} · ${mxHM(e.t0)}–${mxHM(e.t1)}">${logo(e.a||'','l28')}<span class="msm-n">${esc(nA(e))}</span><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b><span class="msm-n">${esc(nB(e))}</span>${logo(e.b||'','l28')}${e.tour?'<em>T</em>':''}</button>`};
-  const tLbl=isTr?esc(tName):team?esc(team):F?esc(nA(F)):'All teams';
+  const pA=e=>e.a?null:[...(e.ap||[])].slice(0,3),pB=e=>e.b?null:[...(e.bp||[])].slice(0,3);
+  const sideH=(nm,pp,dflt)=>nm?`<b>${esc(nm)}</b>`:pp&&pp.length?ppH(pp):`<b>${dflt}</b>`;
+  const mrow=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msl-r msl-m${i===si?' on':''}" data-mxpick="${i}" data-q="${esc((nA(e)+' '+nB(e)).toLowerCase())}">${logo(e.a||'','l20')}<span class="msl-n">${sideH(e.a,pA(e),'Trio')}</span><span class="msl-sc"><b class="${sc(e.w,e.l)}">${e.w}</b>–<b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msl-n msl-nr">${sideH(e.b,pB(e),'Rival')}</span>${logo(e.b||'','l20')}<span class="msl-s">${mxHM(e.t0)}${e.tour?' · <em class="msl-t">T</em>':''}</span></button>`};
+  const tLbl=isTr?ppH(String(tName).split(' · ')):team?`<b>${esc(team)}</b>`:F?sideH(F.a,pA(F),'Trio'):'<b>All teams</b>';
   return `<div class="msbw"><div class="msbar" data-noexport="1">
     <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
-    <div class="msb-c msb-pop msb-dd msb-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><b>${tLbl}</b><small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}><div class="lbl">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="mtcs">${tcards}</div></div></div>
+    <div class="msb-c msb-pop msb-dd msb-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}">${tLbl}<small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
     <div class="msb-c msb-lg">${F?logo(F.a||'','msb-l'):''}</div>
     <div class="msb-c msb-n ${F?sc(F.w,F.l):''}">${F?F.w:'–'}</div>
     <div class="msb-c msb-n ${F?sc(F.l,F.w):''}">${F?F.l:'–'}</div>
     <div class="msb-c msb-lg">${F?logo(F.b||'','msb-l'):''}</div>
-    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><b>${F?esc(nB(F)):'—'}</b><small>${L.length>1?L.length+' matches · click to change':'rival'}</small><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="lbl">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msm-l">${L.map(chip).join('')}</div></div></div>
+    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}>${F?sideH(F.b,pB(F),'Rival'):'<b>—</b>'}<small>${L.length>1?L.length+' matches · click to change':'rival'}</small><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="msl"><div class="msl-hd">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l">${L.map(mrow).join('')}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div></div></div>
     <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
   </div></div>
   ${mxOptsHTML()}
@@ -6595,9 +6600,23 @@ function uxFold(){const d=document.getElementById('detail');if(!d||view!=='stats
 function uxfSet(s,fold){s.classList.toggle('uxf-off',fold);const h=s.firstElementChild,a=h&&h.querySelector(':scope>.uxf-ar'),hi=h&&h.querySelector(':scope>.uxf-hint');if(a)a.textContent=fold?'▸':'▾';if(hi)hi.textContent=fold?'click to open':'click to fold';if(h)h.setAttribute('aria-expanded',String(!fold))}
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('.uxf-h');if(!h)return;if(e.target.closest('a,button,input,select,textarea,label,[data-info],.ix-i')&&!e.target.closest('.uxf-ar,.uxf-hint'))return;
   const s=h.parentElement;if(!s||!s.dataset.uxf)return;const F=uxfGet(),fold=!s.classList.contains('uxf-off');F[s.dataset.uxf]=fold;try{localStorage.setItem('tvt:fold',JSON.stringify(F))}catch(x){}uxfSet(s,fold);if(!fold)window.dispatchEvent(new Event('resize'))});
+// rev292: player names of a trio, each in its own small box (the dot between names was hard to see)
+function ppH(L){L=(L||[]).filter(Boolean);return `<span class="pps">${L.map(n=>`<span class="pp">${esc(n)}</span>`).join('')}</span>`}
+// rev292: Match Selector lists: search box, ↑ ↓ and Enter, Esc to close
+function mslFilter(box,q){if(!box)return;q=String(q||'').trim().toLowerCase();let g=null,gn=0,n=0;
+  for(const r of box.querySelectorAll('.msl-l>*')){if(r.classList.contains('msl-none'))continue;if(r.classList.contains('msl-g')){if(g)g.hidden=!gn;g=r;gn=0;continue}
+    const ok=!q||(r.dataset.q||'').includes(q);r.hidden=!ok;if(ok){gn++;n++}}
+  if(g)g.hidden=!gn;const no=box.querySelector('.msl-none');if(no)no.hidden=!!n;box.querySelectorAll('.msl-r.act').forEach(x=>x.classList.remove('act'));if(q){const f=box.querySelector('.msl-r:not([hidden])');if(f)f.classList.add('act')}}
+function mslAct(box,d){const V=[...box.querySelectorAll('.msl-r:not([hidden])')];if(!V.length)return;let i=V.findIndex(x=>x.classList.contains('act'));if(i<0)i=V.findIndex(x=>x.classList.contains('on'));
+  i=i<0?(d>0?0:V.length-1):Math.max(0,Math.min(V.length-1,i+d));V.forEach(x=>x.classList.remove('act'));V[i].classList.add('act');V[i].scrollIntoView({block:'nearest'})}
+document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('.msl-in');if(i)mslFilter(i.closest('.msl'),i.value)});
+document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.closest('.msl-in');if(!i)return;const box=i.closest('.msl');
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();mslAct(box,e.key==='ArrowDown'?1:-1)}
+  else if(e.key==='Enter'){e.preventDefault();const a=box.querySelector('.msl-r.act:not([hidden])')||box.querySelector('.msl-r:not([hidden])');if(a)a.click()}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();msPop='';msPaintPops()}});
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
-  b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p)p.hidden=!on});
+  b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
   const c=b.querySelector('[data-calopen]');if(c){c.classList.toggle('open',calOpen);c.setAttribute('aria-expanded',String(calOpen));const p=c.parentElement.querySelector(':scope>.calpop');if(p)p.hidden=!calOpen}
   return true}
 $('detailpanel').addEventListener('click',e=>{
@@ -13179,6 +13198,25 @@ body:not(#_){background:#0b0a12}
 .mspop .mtc:not(#_){border-radius:0}
 .mspop .mtc:hover:not(#_){border-color:#7c78a0}
 .mspop .mtc.on:not(#_){border-color:#5b8cff;box-shadow:inset 0 0 0 1px #5b8cff}
+/* rev292: lists in the Match Selector bar */
+.msbar .msb-dd>.calpop.mspop:not(#_){padding:0;width:min(620px,92vw);max-width:none;border:1px solid #3b82f6;background:#16151f;top:100%;margin-top:4px}
+.msbar .msb-team>.calpop.mspop:not(#_){left:0;right:auto}.msbar .msb-dd:not(.msb-team)>.calpop.mspop:not(#_){right:0;left:auto}
+.msl-hd{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;padding:10px 14px 0;font-weight:800}
+.msl-q{padding:8px 12px 10px;border-bottom:1px solid #2a2840}
+.msl-in{width:100%;box-sizing:border-box;background:#0f0e18;border:1px solid #3a3852;color:#e8e6f0;font:inherit;font-size:13px;padding:8px 10px;border-radius:0;outline:none}.msl-in:focus{border-color:#5b8cff}
+.msl-l{max-height:min(420px,60vh);overflow:auto}
+.msl-g{font-size:10.5px;letter-spacing:.1em;color:#8d88a3;padding:10px 14px 5px;font-weight:800}
+.msl-r{display:grid;grid-template-columns:22px minmax(0,1fr) auto 52px;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 14px;border:0;border-top:1px solid #24233a;background:transparent;color:#e8e6f0;font:inherit;font-size:13px;text-align:left;cursor:pointer;border-radius:0}
+.msl-r:hover{background:#201f30}.msl-r.act{background:#262439;box-shadow:inset 3px 0 0 #7c78a0}.msl-r.on{background:#1a2236;box-shadow:inset 3px 0 0 #5b8cff}
+.msl-r img{width:20px;height:20px;object-fit:contain}.msl-n{min-width:0;overflow:hidden}.msl-n b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.msl-s{font-size:11.5px;color:#a9a4bd;white-space:nowrap}.msl-wl{text-align:right;font-weight:800}.msl-wl.v,.msl-sc .v{color:#4ade80}.msl-wl.d,.msl-sc .d{color:#f87171}
+.msl-m{grid-template-columns:20px minmax(0,1fr) auto minmax(0,1fr) 20px auto}.msl-nr{text-align:right}.msl-nr .pps{justify-content:flex-end}
+.msl-sc{font-weight:800;white-space:nowrap}.msl-t{font-style:normal;color:#facc15;font-weight:800}
+.msl-none{padding:14px;color:#8d88a3;margin:0}.msl-ft{font-size:11px;color:#8d88a3;padding:8px 14px;border-top:1px solid #2a2840}
+.msl-r[hidden],.msl-g[hidden],.msl-none[hidden]{display:none!important}
+.pps{display:inline-flex;flex-wrap:wrap;gap:3px;align-items:center;min-width:0;max-width:100%;vertical-align:middle}
+.pp{border:1px solid #3a3852;background:#232236;padding:0 6px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.92em;line-height:1.6;text-transform:none;letter-spacing:0;color:#e8e6f0}
+.msb-btn .pps{justify-content:center;margin-bottom:2px}.msb-btn .pp{font-size:12px}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
@@ -13194,7 +13232,7 @@ body:not(#_){background:#0b0a12}
 .msb-dd .msb-btn{position:relative}.msb-dd .dcar{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#8d88a3;font-size:11px}
 .msb-lg .msb-l{width:40px;height:40px;object-fit:contain}
 .msb-n{font-size:26px;font-weight:800}.msb-n.v{color:#4ade80}.msb-n.d{color:#f87171}
-.msbar{position:relative}.msbar .msb-c.msb-dd{position:static}.msbar .msb-dd>.calpop.mspop:not(#_){left:0;right:0;width:auto;max-width:none}
+.msbar{position:relative}.msbar .msb-c.msb-dd{position:relative}
 .msb-rpop{max-width:min(620px,92vw)!important}.msm-l{display:flex;flex-direction:column;gap:4px}
 .msstrip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:8px 0 4px}
 .msm-lb{font-size:11px;color:#8d88a3;letter-spacing:.08em;text-transform:uppercase;margin-right:8px}
