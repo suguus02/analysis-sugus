@@ -3822,7 +3822,8 @@ function mxMatches(d,team){const T=new Set(allTeams().filter(t=>!rsVT().some(v=>
       cur.sets.push(x);const y=x.L?x.m.y:1-x.m.y;if(!x.m.s){if(y===1)cur.w++;else if(y===0)cur.l++}end=Math.max(end,x.m.last||x.m.t)}}
   // the team that won the match always on the left
   // a draw: alphabetical order from left to right (A–Z); a rival that is not on the list stays on the right
-  for(const e of GG)if(e.l>e.w||(e.l===e.w&&e.a&&e.b&&e.b.localeCompare(e.a)<0)){const ap=e.ap;e.ap=e.bp;e.bp=ap||new Set();const at=e.at;e.at=e.bt;e.bt=at;const a=e.a;e.a=e.b;e.b=a;const w=e.w;e.w=e.l;e.l=w;for(const x of e.sets)x.L=!x.L}
+  // rev283: with a team chosen, that team always stays on the left (sets and score from its side)
+  for(const e of GG)if(!team&&(e.l>e.w||(e.l===e.w&&e.a&&e.b&&e.b.localeCompare(e.a)<0))){const ap=e.ap;e.ap=e.bp;e.bp=ap||new Set();const at=e.at;e.at=e.bt;e.bt=at;const a=e.a;e.a=e.b;e.b=a;const w=e.w;e.w=e.l;e.l=w;for(const x of e.sets)x.L=!x.L}
   return GG.map(e=>{e.sets.sort((p,q)=>p.m.t-q.m.t);e.t0=e.sets[0].m.t;e.t1=Math.max(...e.sets.map(x=>x.m.last||x.m.t));return e}).sort((p,q)=>p.t0-q.t0)}
 // rev159: win rate of every team on the chosen day (sets), above the list of matches
 function mxDayTable(d,team){let AL=[];try{AL=mxMatches(d,'')}catch(e){return ''}const T={},off=M.D.off;
@@ -13112,7 +13113,20 @@ setInterval(function(){var c=document.getElementById('ctxbar');if(c&&!c._mo){c._
 MQ.addEventListener?MQ.addEventListener('change',tick):MQ.addListener(tick);addEventListener('resize',function(){close();tick()});
 })();
 </script>
-<style id="uxguide">/* rev280: Match Selector bar */
+<style id="uxguide">/* rev283: three tones so every section stands apart (page darkest, section box lighter, title bar lightest) */
+body:not(#_){background:#0b0a12}
+#detailpanel:not(#_){background:#0f0e18;border-color:#1f1e2c}
+#detail :is(section.u-panel,section.panel,.nmbox,.rs-box,.tcard):not(#_){background:#191827;border:1px solid #2a2940;border-radius:0}
+#detail section.u-panel:not(#_){margin-top:22px}
+#detail .u-hero:not(#_){background:linear-gradient(180deg,#1f1d33,#191827);border:1px solid #2f2d47}
+#detail :is(section.u-panel,section.panel)>header:not(#_){background:#262439;border-bottom:1px solid #35334d;border-left:3px solid #5b8cff;padding:12px 16px;margin:0}
+#detail :is(section.u-panel,.u-hero)::before,#detail :is(section.u-panel,.u-hero)::after{display:none!important}
+#detail .u-sub:not(#_){background:#191827;border:1px solid #2a2940;padding:6px;gap:4px;display:flex;flex-wrap:wrap}
+#detail .u-sub button:not(#_){border:0;background:transparent}
+#detail .u-sub button:is([aria-selected=true],.on):not(#_){background:#5b8cff;color:#fff}
+#detail .nx-sum:not(#_){background:#1a2233;border:1px solid #2c3d63;border-left:3px solid #facc15}
+#detail section.u-panel table tr:nth-child(even) td{background:rgba(255,255,255,.025)}
+/* rev280: Match Selector bar */
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
 .cd-sumtg small{font-weight:500;color:#8d88a3;text-transform:none;letter-spacing:0}.cd-sumtg:hover{border-color:#4a4660}
 
