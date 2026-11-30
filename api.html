@@ -13080,7 +13080,11 @@ setInterval(function(){var c=document.getElementById('ctxbar');if(c&&!c._mo){c._
 MQ.addEventListener?MQ.addEventListener('change',tick):MQ.addListener(tick);addEventListener('resize',function(){close();tick()});
 })();
 </script>
-<style id="uxguide">
+<style id="uxguide">/* rev278: player panels (3 side by side): the name column no longer collapses under the numbers */
+.u-pc .u-pbr .u-row:not(#_){grid-template-columns:20px 30px minmax(48px,1fr) auto auto 50px!important;gap:8px!important;padding:0 10px!important}
+.u-pc .u-pbr .u-row:not(#_) .u-ic{width:30px;height:30px}.u-pc .u-pbr .u-nm:not(#_){min-width:0;overflow:hidden}
+.u-pc .u-pbr .u-nm:not(#_) b,.u-pc .u-pbr .u-nm:not(#_) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
+
 /* rev262 · style guide: one look for every tab
    titles: uppercase 12.5px/800 spaced · buttons: one secondary style · percentages: coloured text only · few sets: faded */
 html body .u-panel>header{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#e5e3f0}
