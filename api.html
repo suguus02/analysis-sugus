@@ -3882,13 +3882,13 @@ function datesTab(){
   const chip=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msm-c${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" title="${esc(nA(e))} ${e.w}–${e.l} ${esc(nB(e))} · ${mxHM(e.t0)}–${mxHM(e.t1)}">${logo(e.a||'','l28')}<span class="msm-n">${esc(nA(e))}</span><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b><span class="msm-n">${esc(nB(e))}</span>${logo(e.b||'','l28')}${e.tour?'<em>T</em>':''}</button>`};
   const tLbl=isTr?esc(tName):team?esc(team):F?esc(nA(F)):'All teams';
   return `<div class="msbw"><div class="msbar" data-noexport="1">
-    <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}${calOpen?`<div class="calpop">${calendarHTML(played,dates)}</div>`:''}</div>
-    <div class="msb-c msb-pop msb-dd msb-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><b>${tLbl}</b><small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button>${msPop==='team'?`<div class="calpop mspop"><div class="lbl">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="mtcs">${tcards}</div></div>`:''}</div>
+    <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
+    <div class="msb-c msb-pop msb-dd msb-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><b>${tLbl}</b><small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}><div class="lbl">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="mtcs">${tcards}</div></div></div>
     <div class="msb-c msb-lg">${F?logo(F.a||'','msb-l'):''}</div>
     <div class="msb-c msb-n ${F?sc(F.w,F.l):''}">${F?F.w:'–'}</div>
     <div class="msb-c msb-n ${F?sc(F.l,F.w):''}">${F?F.l:'–'}</div>
     <div class="msb-c msb-lg">${F?logo(F.b||'','msb-l'):''}</div>
-    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><b>${F?esc(nB(F)):'—'}</b><small>${L.length>1?L.length+' matches · click to change':'rival'}</small><span class="dcar">▾</span></button>${msPop==='riv'?`<div class="calpop mspop msb-rpop"><div class="lbl">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msm-l">${L.map(chip).join('')}</div></div>`:''}</div>
+    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><b>${F?esc(nB(F)):'—'}</b><small>${L.length>1?L.length+' matches · click to change':'rival'}</small><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="lbl">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msm-l">${L.map(chip).join('')}</div></div></div>
     <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
   </div></div>
   ${mxOptsHTML()}
@@ -5707,7 +5707,7 @@ function mgbCtx(list){if(!list||!list.length){MGB=null;return}
   const ids=[mgbSide(m0,L0),mgbSide(m0,!L0)],names=[mgbName(m0,L0),mgbName(m0,!L0)],ty=S.some(x=>x.m.ty==='tournament')?'T':'F';
   const t0=m0.t||0,t1=Math.max(...S.map(x=>x.m.last||x.m.t||0));
   MGB={pre:m0.d+'|'+ids.slice().sort().join(' v ')+'|'+ty,key:m0.d+'|'+ids.slice().sort().join(' v ')+'|'+ty+'|'+mxHM(t0),d:m0.d,ids,names,t0,t1,tour:ty==='T',pop:-1,q:''};
-  mgbLoad();setTimeout(mgbPaint,0)}
+  mgbLoad();(window.queueMicrotask||setTimeout)(mgbPaint)}
 // the saved entry of this match: same day, same teams, same type and its start inside this match
 function mgbFind(){if(!MGB)return null;if(MGBD.rows[MGB.key])return MGB.key;
   for(const k in MGBD.rows){if(!k.startsWith(MGB.pre+'|'))continue;const r=MGBD.rows[k];if(r.t0!=null&&r.t0>=MGB.t0-3600&&r.t0<=MGB.t1+600)return k}return null}
@@ -6566,13 +6566,18 @@ $('statsscope').addEventListener('click',e=>{
   if(e.target.closest('[data-pall]')){poolTeams=visTeams();rs();return}
   if(e.target.closest('[data-pnone]')){poolTeams=[];rs()}
 });
-document.addEventListener('click',e=>{if(calOpen&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')&&!e.target.closest('[data-calopen]')){calOpen=false;renderDetail();return}
+document.addEventListener('click',e=>{if(calOpen&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')&&!e.target.closest('[data-calopen]')){calOpen=false;if(!msPaintPops())renderDetail();return}
   if(!e.target.isConnected)return;document.querySelectorAll('details.bpick[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 $('detailpanel').addEventListener('click',e=>{
-  const mp=e.target.closest('[data-mspop]');if(mp){e.stopPropagation();const k=mp.dataset.mspop;msPop=msPop===k?'':k;calOpen=false;renderDetail();return}
+  const mp=e.target.closest('[data-mspop]');if(mp){e.stopPropagation();const k=mp.dataset.mspop;msPop=msPop===k?'':k;calOpen=false;if(mp.closest('.msbar')&&msPaintPops())return;renderDetail();return}
   if(msPop&&(e.target.closest('.mspop [data-mt]')||e.target.closest('.mspop [data-ri]')||e.target.closest('[data-calopen]')))msPop='';
 },true);
-document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')){msPop='';renderDetail()}});
+document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')){msPop='';if(!msPaintPops())renderDetail()}});
+// rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
+function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
+  b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p)p.hidden=!on});
+  const c=b.querySelector('[data-calopen]');if(c){c.classList.toggle('open',calOpen);c.setAttribute('aria-expanded',String(calOpen));const p=c.parentElement.querySelector(':scope>.calpop');if(p)p.hidden=!calOpen}
+  return true}
 $('detailpanel').addEventListener('click',e=>{
   const tb=e.target.closest('.tabbtn');if(tb){tab=tb.dataset.tab;renderDetail();return}
   const sm=e.target.closest('[data-sm]');if(sm){const m=sm.dataset.sm;if(!m)statMaps=[];else{const i=statMaps.indexOf(m);if(i>=0)statMaps.splice(i,1);else statMaps.push(m)}renderDetail();return}
@@ -6599,7 +6604,7 @@ $('detailpanel').addEventListener('click',e=>{
   const dt=e.target.closest('[data-dt]');if(dt){dateTeam=dt.dataset.dt;dateSel=null;rivalSel=0;calMonth=null;renderDetail();return}
   const ri=e.target.closest('[data-ri]');if(ri){rivalSel=+ri.dataset.ri;renderDetail();const t=document.querySelector('.mviewrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
   const dy=e.target.closest('[data-day]');if(dy){dateSel=dy.dataset.day;rivalSel=+(dy.dataset.lri||0);calMonth=dateSel.slice(0,7);calOpen=false;const fromList=!!dy.closest('.recent');renderDetail();if(fromList){const t=document.querySelector('.mpickrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}return}
-  const co=e.target.closest('[data-calopen]');if(co){calOpen=!calOpen;renderDetail();return}
+  const co=e.target.closest('[data-calopen]');if(co){calOpen=!calOpen;if(co.closest('.msbar')){msPop='';if(msPaintPops())return}renderDetail();return}
   const cl=e.target.closest('[data-cal]');if(cl&&!cl.disabled){const [y,m]=calMonth.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(+cl.dataset.cal),1));calMonth=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');renderDetail();return}
 });
 $('detailpanel').addEventListener('change',e=>{
@@ -13136,6 +13141,7 @@ body:not(#_){background:#0b0a12}
 #detail .nx-sum:not(#_){background:#1a2233;border:1px solid #2c3d63;border-left:3px solid #facc15}
 #detail section.u-panel table tr:nth-child(even) td{background:rgba(255,255,255,.025)}
 /* rev280: Match Selector bar */
+.msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
 .cd-sumtg small{font-weight:500;color:#8d88a3;text-transform:none;letter-spacing:0}.cd-sumtg:hover{border-color:#4a4660}
 
