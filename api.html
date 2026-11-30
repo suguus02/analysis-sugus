@@ -3733,11 +3733,13 @@ function cdBanSum(picks,rows){if(!CDL.length)return rows?[]:'';const C=[{},{}],W
   for(const x of CDL){if(x.m.s)continue;let A_,B_;if(picks){A_=x.m.ba;B_=x.m.bb}else{const B=setBans(x.m);if(!B.src)continue;A_=B.a;B_=B.b}n++;const ya=x.L?x.m.y:1-x.m.y;
     [x.L?A_:B_,x.L?B_:A_].forEach((L,i)=>{for(const b of L||[])if(b){C[i][b]=(C[i][b]||0)+1;W[i][b]=(W[i][b]||0)+((i===0?ya:1-ya)===1?1:0)}})}
   if(!n)return rows?[]:'';const m0=CDL[0].m,L0=CDL[0].L,nm=g=>sheetName(g,(ds.names||{})[g])||g;
-  const tn=i=>{const t=i===0?(L0?m0.a:m0.b):(L0?m0.b:m0.a);return t?logo(t,'l20')+`<b>${esc(t)}</b>`:`<b>${esc(((i===0)===L0?m0.ta:m0.tb||[]).map(nm).slice(0,3).join(' / ')||'Rival')}</b>`};
+  const tn=i=>{const t=i===0?(L0?m0.a:m0.b):(L0?m0.b:m0.a);return t?logo(t,'l20')+`<b>${esc(t)}</b>`:logo('','l20')+`<b>${esc(((i===0)===L0?m0.ta:m0.tb||[]).map(nm).slice(0,3).join(' / ')||'Rival')}</b>`};
   const row=i=>{const E=Object.entries(C[i]).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));return `<div class="cd-bs"><div class="cd-bt">${tn(i)}<small>${picks?'picks':'bans'} · ${n} sets</small></div><div class="cd-bl">${E.map(([b,c],k)=>picks?`<span class="cd-bi cdpk${k>=10?' cdmore':''}" title="${esc(b)} · picked in ${c} of ${n} sets · won ${W[i][b]||0}"><span class="cd-pk">${bimg(b,'mx-bni')}</span><small>${c}× · <i style="color:${(W[i][b]||0)/c>=.55?'#4ade80':(W[i][b]||0)/c>=.45?'#facc15':'#f87171'}">${Math.round(100*(W[i][b]||0)/c)}% WR</i></small></span>`:`<span class="cd-bi" title="${esc(b)} · banned in ${c} of ${n} sets"><span class="bz-b">${bimg(b,'mx-bni')}</span><small>${c}×</small></span>`).join('')||`<span class="msg">no ${picks?'picks':'bans'}</span>`}${picks&&E.length>10?`<button type="button" class="cd-mb" data-cdmore>+${E.length-10} more</button>`:''}</div></div>`};
   if(rows)return [row(0),row(1)];return `<div class="cd-bsum${picks?' cdpk':''}">${row(0)}${row(1)}</div>`}
 // one box per team: its bans, then its picks
-function cdTeamSum(){const B=cdBanSum(false,true),P=cdBanSum(true,true);if(!B.length&&!P.length)return '';return `<div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B[i]||''}${P[i]||''}</div>`).join('')}</div>`}
+function cdTeamSum(){const B=cdBanSum(false,true),P=cdBanSum(true,true);if(!B.length&&!P.length)return '';const off=store.get('tvt:cdsum')==='0';
+  return `<button type="button" class="cd-sumtg" data-cdsumtg aria-expanded="${!off}"><span>${off?'▸':'▾'}</span> Picks &amp; bans summary <small>${off?'click to show':'click to hide'}</small></button>${off?'':`<div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B[i]||''}${P[i]||''}</div>`).join('')}</div>`}`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cdsumtg]');if(!b)return;const w=b.closest('.cd-wrap');store.set('tvt:cdsum',store.get('tvt:cdsum')==='0'?'1':'0');if(w&&w.dataset.cdo==null)w.innerHTML=cdGrid()});
 function cdGrid(){return cdTeamSum()+`<div class="gm-sub">${(()=>{const n=CDL.filter(x=>!x.m.s).length,o=CDL.length-n;return n+' '+(n===1?'set':'sets')+(o?' + '+o+' single game'+(o>1?'s':'')+' (not counted)':'')})()} · click a set to see it big and to set who had the 1st pick and the order of the picks</div><div class="cd-grid mbox">${CDL.map((x,i)=>mxCard(x.m,x.L,i)).join('')}</div>`}
 function cdBody(list){CDL=list;return `<div class="cd-wrap">${cdGrid()}</div>`}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const w=t.closest('.cd-wrap');if(!w)return;
@@ -3853,7 +3855,13 @@ function datesTab(){
   if(msTeam&&(String(msTeam).startsWith('trio:')?!mxMatches(dateSel,msTeam).length:!IX[dateSel][msTeam]))msTeam='';
   try{store.set('tvt:mssv',JSON.stringify({t:msTeam||'',l:msTeamLbl||'',d:dateSel||''}))}catch(e){}
   const team=msTeam||'',isTr=team.startsWith('trio:'),tName=isTr?(msTeamLbl||'Trio'):team,played=new Set(dates.map(x=>x.d)),L=mxMatches(dateSel,team);MXL=L;
-  const tcards=`<button type="button" class="mtc${!team?' on':''}" data-mt=""><span class="mtn"><b>All teams</b></span><small>${plural(L.length&&!team?L.length:mxMatches(dateSel,'').length,'match')} this day</small></button>`+dayT.map(e=>{const rv=e.riv.filter(Boolean),nrv=e.riv.length-rv.length;return `<button type="button" class="mtc${e.n===team?' on':''}" data-mt="${esc(e.n)}" style="--tc:${tcol(e.n)}"><span class="mtn">${logo(e.n,'l28')}<b>${esc(e.n)}</b>${tdot(e.n)}</span><small>${plural(e.sets,'set')}${rv.length||nrv?' · vs '+esc(rv.concat(nrv?['other']:[]).join(', ')):''}</small></button>`}).join('');
+  // rev281: the team list = every side that played this day with the filters on (region, Picks teams / all trios); trios too
+  const tcards=(()=>{const AL=mxMatches(dateSel,''),T={};
+    for(const e of AL){const x=e.sets[0];for(const sd of [0,1]){const nm0=sd?e.b:e.a,tg=(sd?x.L:!x.L)?x.m.tb:x.m.ta,k=nm0||mxTrioKey(tg);
+      if(MXS.reg!=='*'&&mxRegOf(nm0||'',nm0?null:tg)!==MXS.reg)continue;
+      const r=T[k]||(T[k]={k,t:nm0,lb:nm0||[...(sd?e.bp:e.ap)].slice(0,3).join(' · ')||'Trio',n:0,w:0,l:0});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l}}
+    const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1));
+    return `<button type="button" class="mtc${!team?' on':''}" data-mt=""><span class="mtn"><b>All teams</b></span><small>${AL.length} ${AL.length===1?'match':'matches'} this day</small></button>`+R.map(r=>`<button type="button" class="mtc${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}"${r.t?` style="--tc:${tcol(r.t)}"`:''}><span class="mtn">${logo(r.t||'','l28')}<b>${esc(r.lb)}</b>${r.t?tdot(r.t):''}</span><small>${r.n} ${r.n===1?'set':'sets'} · ${r.w}–${r.l}</small></button>`).join('')})();
   const tn=e=>e.b?`${logo(e.b,'l28')}<b>${esc(e.b)}</b>`:`<span class="mx-pp">${esc([...e.bp].slice(0,3).join(' · ')||'Rival')}</span>`;
   const rows=L.map((e,i)=>{const op=false;
     const modes=[...new Set(e.sets.map(x=>modeOfMap(x.m.m)))].map(md=>{const mi=IMGS['mode'+mkey(md)];return mi?`<img class="mx-mm" src="${mi}" title="${esc(md)}" alt="">`:''}).join('');
@@ -3870,19 +3878,18 @@ function datesTab(){
   const fl=e=>{if(!e)return e;const sw=team&&!isTr&&e.a!==team&&e.b===team;return sw?{...e,a:e.b,b:e.a,ap:e.bp,bp:e.ap,w:e.l,l:e.w}:e};
   const nA=e=>e.a||[...(e.ap||[])].slice(0,3).join(' · ')||'Trio',nB=e=>e.b||[...(e.bp||[])].slice(0,3).join(' · ')||'Rival',F=fl(S);
   const sc=(x,y)=>x>y?'v':x<y?'d':'';
-  const chip=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msm-c${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" title="${esc(nA(e))} ${e.w}–${e.l} ${esc(nB(e))} · ${mxHM(e.t0)}–${mxHM(e.t1)}">${e.a?logo(e.a,'l28'):''}<span class="msm-n">${esc(nA(e))}</span><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b><span class="msm-n">${esc(nB(e))}</span>${e.b?logo(e.b,'l28'):''}${e.tour?'<em>T</em>':''}</button>`};
+  const chip=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msm-c${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" title="${esc(nA(e))} ${e.w}–${e.l} ${esc(nB(e))} · ${mxHM(e.t0)}–${mxHM(e.t1)}">${logo(e.a||'','l28')}<span class="msm-n">${esc(nA(e))}</span><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b><span class="msm-n">${esc(nB(e))}</span>${logo(e.b||'','l28')}${e.tour?'<em>T</em>':''}</button>`};
   const tLbl=isTr?esc(tName):team?esc(team):F?esc(nA(F)):'All teams';
   return `<div class="msbar" data-noexport="1">
-    <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
     <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}${calOpen?`<div class="calpop">${calendarHTML(played,dates)}</div>`:''}</div>
-    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><b>${tLbl}</b><small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button>${msPop==='team'?`<div class="calpop mspop"><div class="lbl">Teams that played on ${fmtDate(dateSel)} · ${dayT.length}</div><div class="mtcs">${tcards}</div></div>`:''}</div>
-    <div class="msb-c msb-lg">${F&&F.a?logo(F.a,'msb-l'):''}</div>
+    <div class="msb-c msb-pop msb-dd msb-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><b>${tLbl}</b><small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button>${msPop==='team'?`<div class="calpop mspop"><div class="lbl">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="mtcs">${tcards}</div></div>`:''}</div>
+    <div class="msb-c msb-lg">${F?logo(F.a||'','msb-l'):''}</div>
     <div class="msb-c msb-n ${F?sc(F.w,F.l):''}">${F?F.w:'–'}</div>
     <div class="msb-c msb-n ${F?sc(F.l,F.w):''}">${F?F.l:'–'}</div>
-    <div class="msb-c msb-lg">${F&&F.b?logo(F.b,'msb-l'):''}</div>
+    <div class="msb-c msb-lg">${F?logo(F.b||'','msb-l'):''}</div>
     <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><b>${F?esc(nB(F)):'—'}</b><small>${L.length>1?L.length+' matches · click to change':'rival'}</small><span class="dcar">▾</span></button>${msPop==='riv'?`<div class="calpop mspop msb-rpop"><div class="lbl">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msm-l">${L.map(chip).join('')}</div></div>`:''}</div>
+    <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
   </div>
-  <div class="msstrip"><span class="msm-lb">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</span>${L.map(chip).join('')}</div>
   ${mxOptsHTML()}
   ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
   ${mxDayTable(dateSel,team)}
@@ -12925,8 +12932,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>byHead(/^Maps week by week/i,'#detail'),t:'Maps week by week',d:'Set win rate on every map, week by week, with the trend. Next to it, our 3 weakest maps with a link to prepare them in Draft prep.'},
       {el:()=>$('.pi-box'),t:'Patch impact',d:'How the last patch changed things for this team: the changed brawlers we play, what the rivals do against us and the maps that changed most.'}],
     'Match Selector':[
-      {el:()=>$('.msbar'),t:'Choose the match',d:'Pick the day with the arrows (or the ← → keys), the team and the rival. The score in the middle counts sets.'},
-      {el:()=>$('.msstrip'),t:'Matches of the day',d:'Every match of that day: click one to open it below.'},
+      {el:()=>$('.msbar'),t:'Choose the match',d:'Pick the day with the arrows (or the ← → keys), the team and the rival (the rival list has every match of the day). The score in the middle counts sets.'},
       {el:()=>$('.msm'),t:'The match',d:'Bans and picks of both teams and every set with players and stats. Click a set to see it big.'}],
     'Draft prep':[
       {el:()=>$('#ppSb'),t:'Maps by mode',d:'Our notebook, one page per map. The dot shows if a map is already prepared. Choose a map here.'},
@@ -13107,7 +13113,10 @@ MQ.addEventListener?MQ.addEventListener('change',tick):MQ.addListener(tick);addE
 })();
 </script>
 <style id="uxguide">/* rev280: Match Selector bar */
-.msbar{display:grid;grid-template-columns:120px 210px minmax(0,1fr) 56px 56px 56px 56px minmax(0,1fr);gap:4px;margin-top:14px}
+.cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
+.cd-sumtg small{font-weight:500;color:#8d88a3;text-transform:none;letter-spacing:0}.cd-sumtg:hover{border-color:#4a4660}
+
+.msbar{display:grid;grid-template-columns:200px minmax(0,1fr) 56px 56px 56px 56px minmax(0,1fr) 200px;gap:4px;margin-top:14px}
 .msb-c{background:#1d1b28;min-height:60px;display:flex;align-items:center;justify-content:center;position:relative;min-width:0}
 .msb-tm{flex-direction:column;gap:2px}.msb-tm b{font-size:13px}.msb-tm small,.msb-btn small{font-size:10.5px;color:#8d88a3;font-weight:500}
 .msb-dt{gap:4px}.msb-dt .mxday{background:none;border:0;color:#a9a4bd;font-size:20px;width:30px;height:100%;cursor:pointer}.msb-dt .mxday:disabled{opacity:.25;cursor:default}
@@ -13117,7 +13126,7 @@ MQ.addEventListener?MQ.addEventListener('change',tick):MQ.addListener(tick);addE
 .msb-dd .dcar{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#8d88a3;font-size:11px}
 .msb-lg .msb-l{width:40px;height:40px;object-fit:contain}
 .msb-n{font-size:26px;font-weight:800}.msb-n.v{color:#4ade80}.msb-n.d{color:#f87171}
-.msb-dd>.calpop{left:auto;right:0}.msb-dd:nth-child(3)>.calpop{left:0;right:auto}
+.msbar{position:relative}.msbar .msb-c.msb-dd{position:static}.msbar .msb-dd>.calpop.mspop:not(#_){left:0;right:0;width:auto;max-width:none}
 .msb-rpop{max-width:min(620px,92vw)!important}.msm-l{display:flex;flex-direction:column;gap:4px}
 .msstrip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:8px 0 4px}
 .msm-lb{font-size:11px;color:#8d88a3;letter-spacing:.08em;text-transform:uppercase;margin-right:8px}
