@@ -5309,6 +5309,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
 // rev232: "See stats" for a trio. A trio that is not a Picks team becomes a temporary team (only on this browser) so Team Stats works for it.
 function rsVT(){try{return JSON.parse(localStorage.getItem('tvt:vteams')||'[]')||[]}catch(e){return []}}
 function rsVTsave(V){try{localStorage.setItem('tvt:vteams',JSON.stringify(V))}catch(e){}}
+window.__ev=c=>{try{return JSON.stringify(eval(c))}catch(e){return 'ERR '+e.message}};
 window.__dbgVT2=()=>{try{const V=rsVT(),v=V[0],O=FULL.official[v.name],k=(v.tags||[]).map(tagCanon).sort().join(',');const m=FULL.matches.find(m=>[m.ta,m.tb].some(t=>t&&t.map(tagCanon).sort().join(',')===k));
   let err=null;const fz=Object.isFrozen(m),desc=JSON.stringify(Object.getOwnPropertyDescriptor(m,'a'));let e2=null;try{Engine.relabel(FULL,DB)}catch(e){e2=String(e.stack).slice(0,300)}const a2=m.a;try{rsVTinject(FULL)}catch(e){err=String(e.stack).slice(0,300)}const t=[m.ta,m.tb].find(t=>t&&t.map(tagCanon).sort().join(',')===k);const tm=Engine.tagMap?null:null;
   return {fz,desc,e2,a2,typeDB:typeof DB,O,raw:t,a:m.a,b:m.b,err,after:FULL.matches.filter(x=>x.a===v.name||x.b===v.name).length,offKeys:Object.keys(FULL.official).length}}catch(e){return 'ERR '+e.stack}};
