@@ -3862,19 +3862,40 @@ function datesTab(){
 `}).join('');
   const di=dates.findIndex(x=>x.d===dateSel),dOld=dates[di+1],dNew=dates[di-1];
   const arr=(x,c,t)=>`<button type="button" class="mxday" data-mxday="${x?x.d:''}"${x?'':' disabled'} title="${x?t+' · '+fmtDate(x.d):'No more days with matches'}">${c}</button>`;
-  return `<div class="mpickrow msrow" style="margin-top:14px">${arr(dOld,'‹','Previous day with matches')}<div class="dbox msdate"><button type="button" class="dbtn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><span class="dl">Date</span><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small><span class="dcar">▾</span></button>${calOpen?`<div class="calpop">${calendarHTML(played,dates)}</div>`:''}</div>${arr(dNew,'›','Next day with matches')}
-    <div class="dbox msteam"><button type="button" class="dbtn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="dl">Team</span><b class="msb">${isTr?`<span>${esc(tName)}</span>`:team?logo(team,'l28')+`<span>${esc(team)}</span>`:'<span>All teams</span>'}</b><small>optional filter · click to change</small><span class="dcar">▾</span></button>${msPop==='team'?`<div class="calpop mspop"><div class="lbl">Teams that played on ${fmtDate(dateSel)} · ${dayT.length}</div><div class="mtcs">${tcards}</div></div>`:''}</div></div>
-    ${mxOptsHTML()}${mxDayTable(dateSel,team)}
-    <div class="mx-wrap">${L.length?`<div class="lbl mx-lbl">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div>
-    <table class="mx-t"><thead><tr><th>Time</th><th>Team</th><th>Score</th><th>Rival</th><th class="num">Sets</th><th>Modes</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="msg" style="font-size:11.5px;margin-top:8px">Click a match to open it · click a set to see the players and the map · a set with only one game found is shown (marked “1 game only”) but never counted</p>`:'<p class="msg">No matches this day.</p>'}</div>
+  // rev280: selector bar (day · team · score · rival) like the Results sheet; the chosen match is shown on the page (same design as the old window)
+  const mk=e=>(e.a||(e.at||[]).join(','))+'|'+(e.b||(e.bt||[]).join(','))+'|'+e.t0;
+  let si=L.findIndex(e=>mk(e)===mxSelK);if(si<0&&L.length)si=0;const S=si>=0?L[si]:null;
+  if(S){mxSelK=mk(S);try{mgbCtx(S.sets.map(x=>({m:x.m,L:x.L})))}catch(er){}}
+  // the chosen team always on the left of the bar and of the list
+  const fl=e=>{if(!e)return e;const sw=team&&!isTr&&e.a!==team&&e.b===team;return sw?{...e,a:e.b,b:e.a,ap:e.bp,bp:e.ap,w:e.l,l:e.w}:e};
+  const nA=e=>e.a||[...(e.ap||[])].slice(0,3).join(' · ')||'Trio',nB=e=>e.b||[...(e.bp||[])].slice(0,3).join(' · ')||'Rival',F=fl(S);
+  const sc=(x,y)=>x>y?'v':x<y?'d':'';
+  const chip=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msm-c${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" title="${esc(nA(e))} ${e.w}–${e.l} ${esc(nB(e))} · ${mxHM(e.t0)}–${mxHM(e.t1)}">${e.a?logo(e.a,'l28'):''}<span class="msm-n">${esc(nA(e))}</span><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b><span class="msm-n">${esc(nB(e))}</span>${e.b?logo(e.b,'l28'):''}${e.tour?'<em>T</em>':''}</button>`};
+  const tLbl=isTr?esc(tName):team?esc(team):F?esc(nA(F)):'All teams';
+  return `<div class="msbar" data-noexport="1">
+    <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
+    <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}${calOpen?`<div class="calpop">${calendarHTML(played,dates)}</div>`:''}</div>
+    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><b>${tLbl}</b><small>${team?'team filter on':'all teams · click to choose one'}</small><span class="dcar">▾</span></button>${msPop==='team'?`<div class="calpop mspop"><div class="lbl">Teams that played on ${fmtDate(dateSel)} · ${dayT.length}</div><div class="mtcs">${tcards}</div></div>`:''}</div>
+    <div class="msb-c msb-lg">${F&&F.a?logo(F.a,'msb-l'):''}</div>
+    <div class="msb-c msb-n ${F?sc(F.w,F.l):''}">${F?F.w:'–'}</div>
+    <div class="msb-c msb-n ${F?sc(F.l,F.w):''}">${F?F.l:'–'}</div>
+    <div class="msb-c msb-lg">${F&&F.b?logo(F.b,'msb-l'):''}</div>
+    <div class="msb-c msb-pop msb-dd"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><b>${F?esc(nB(F)):'—'}</b><small>${L.length>1?L.length+' matches · click to change':'rival'}</small><span class="dcar">▾</span></button>${msPop==='riv'?`<div class="calpop mspop msb-rpop"><div class="lbl">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msm-l">${L.map(chip).join('')}</div></div>`:''}</div>
+  </div>
+  <div class="msstrip"><span class="msm-lb">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</span>${L.map(chip).join('')}</div>
+  ${mxOptsHTML()}
+  ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
+  ${mxDayTable(dateSel,team)}
     ${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}`;
 }
+let mxSelK='';
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxpick]');if(!b)return;const x=MXL[+b.dataset.mxpick];if(!x)return;
+  mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;msPop='';calOpen=false;renderDetail()});
 // rev254: ‹ › go to the previous / next day with matches (also the ← → keys in Match Selector)
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxday]');if(!b||!b.dataset.mxday)return;dateSel=b.dataset.mxday;calMonth=dateSel.slice(0,7);calOpen=false;msPop='';mxOpen=0;renderDetail()});
 document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='stats'||tab!=='match'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
   const a=document.activeElement;if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))return;const ov=document.getElementById('gmOv');if(ov&&ov.classList.contains('on'))return;
-  const B=document.querySelectorAll('.mxday');const b=B[e.key==='ArrowLeft'?0:1];if(b&&!b.disabled){e.preventDefault();b.click()}});
+  if([...document.querySelectorAll('.cd-wrap')].some(x=>x.dataset.cdo!=null&&x.offsetParent))return;const B=document.querySelectorAll('.mxday');const b=B[e.key==='ArrowLeft'?0:1];if(b&&!b.disabled){e.preventDefault();b.click()}});
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const s=t.closest('[data-mxs]');if(s){const it=s.parentNode,on=it.classList.contains('open'),box=it.closest('.mx-list');if(box)box.querySelectorAll('.mx-s.open').forEach(x=>x.classList.remove('open'));if(!on)it.classList.add('open');return}
   const o=t.closest('[data-mxo]');if(o){mxModal(MXL[+o.dataset.mxo])}});
@@ -6528,13 +6549,13 @@ $('statsscope').addEventListener('click',e=>{
   if(e.target.closest('[data-pall]')){poolTeams=visTeams();rs();return}
   if(e.target.closest('[data-pnone]')){poolTeams=[];rs()}
 });
-document.addEventListener('click',e=>{if(calOpen&&e.target.isConnected&&!e.target.closest('.dbox')&&!e.target.closest('[data-calopen]')){calOpen=false;renderDetail();return}
+document.addEventListener('click',e=>{if(calOpen&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')&&!e.target.closest('[data-calopen]')){calOpen=false;renderDetail();return}
   if(!e.target.isConnected)return;document.querySelectorAll('details.bpick[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 $('detailpanel').addEventListener('click',e=>{
   const mp=e.target.closest('[data-mspop]');if(mp){e.stopPropagation();const k=mp.dataset.mspop;msPop=msPop===k?'':k;calOpen=false;renderDetail();return}
   if(msPop&&(e.target.closest('.mspop [data-mt]')||e.target.closest('.mspop [data-ri]')||e.target.closest('[data-calopen]')))msPop='';
 },true);
-document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.closest('.dbox')){msPop='';renderDetail()}});
+document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')){msPop='';renderDetail()}});
 $('detailpanel').addEventListener('click',e=>{
   const tb=e.target.closest('.tabbtn');if(tb){tab=tb.dataset.tab;renderDetail();return}
   const sm=e.target.closest('[data-sm]');if(sm){const m=sm.dataset.sm;if(!m)statMaps=[];else{const i=statMaps.indexOf(m);if(i>=0)statMaps.splice(i,1);else statMaps.push(m)}renderDetail();return}
@@ -12904,8 +12925,9 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>byHead(/^Maps week by week/i,'#detail'),t:'Maps week by week',d:'Set win rate on every map, week by week, with the trend. Next to it, our 3 weakest maps with a link to prepare them in Draft prep.'},
       {el:()=>$('.pi-box'),t:'Patch impact',d:'How the last patch changed things for this team: the changed brawlers we play, what the rivals do against us and the maps that changed most.'}],
     'Match Selector':[
-      {el:()=>$('#detail'),t:'Every set, one by one',d:'All the sets of the chosen team in the period, with bans, picks, result and player stats. Click a set to open it.'},
-      {el:()=>$('#statsscope'),t:'Filters',d:'Use the left panel to narrow by rival, map or type of game.'}],
+      {el:()=>$('.msbar'),t:'Choose the match',d:'Pick the day with the arrows (or the ← → keys), the team and the rival. The score in the middle counts sets.'},
+      {el:()=>$('.msstrip'),t:'Matches of the day',d:'Every match of that day: click one to open it below.'},
+      {el:()=>$('.msm'),t:'The match',d:'Bans and picks of both teams and every set with players and stats. Click a set to see it big.'}],
     'Draft prep':[
       {el:()=>$('#ppSb'),t:'Maps by mode',d:'Our notebook, one page per map. The dot shows if a map is already prepared. Choose a map here.'},
       {el:()=>$('.p3pages'),t:'General page or one per rival',d:'<b>General</b> holds what is true against everyone. Create a page for a rival when you prepare a match against them.'},
@@ -13084,7 +13106,32 @@ setInterval(function(){var c=document.getElementById('ctxbar');if(c&&!c._mo){c._
 MQ.addEventListener?MQ.addEventListener('change',tick):MQ.addListener(tick);addEventListener('resize',function(){close();tick()});
 })();
 </script>
-<style id="uxguide">/* rev278: player panels (3 side by side): the name column no longer collapses under the numbers */
+<style id="uxguide">/* rev280: Match Selector bar */
+.msbar{display:grid;grid-template-columns:120px 210px minmax(0,1fr) 56px 56px 56px 56px minmax(0,1fr);gap:4px;margin-top:14px}
+.msb-c{background:#1d1b28;min-height:60px;display:flex;align-items:center;justify-content:center;position:relative;min-width:0}
+.msb-tm{flex-direction:column;gap:2px}.msb-tm b{font-size:13px}.msb-tm small,.msb-btn small{font-size:10.5px;color:#8d88a3;font-weight:500}
+.msb-dt{gap:4px}.msb-dt .mxday{background:none;border:0;color:#a9a4bd;font-size:20px;width:30px;height:100%;cursor:pointer}.msb-dt .mxday:disabled{opacity:.25;cursor:default}
+.msb-btn{background:none;border:0;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;min-height:60px;padding:6px 22px 6px 10px;text-align:center;min-width:0;font:inherit}
+.msb-btn b{font-size:13.5px;font-weight:800;max-width:100%;overflow:hidden;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;word-break:break-word}
+.msb-btn:hover,.msb-btn.open{background:#262436}.msb-btn:disabled{cursor:default;background:none}
+.msb-dd .dcar{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#8d88a3;font-size:11px}
+.msb-lg .msb-l{width:40px;height:40px;object-fit:contain}
+.msb-n{font-size:26px;font-weight:800}.msb-n.v{color:#4ade80}.msb-n.d{color:#f87171}
+.msb-dd>.calpop{left:auto;right:0}.msb-dd:nth-child(3)>.calpop{left:0;right:auto}
+.msb-rpop{max-width:min(620px,92vw)!important}.msm-l{display:flex;flex-direction:column;gap:4px}
+.msstrip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:8px 0 4px}
+.msm-lb{font-size:11px;color:#8d88a3;letter-spacing:.08em;text-transform:uppercase;margin-right:8px}
+.msm-c{display:flex;align-items:center;gap:6px;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;padding:5px 10px;font-size:12px;cursor:pointer;max-width:100%;min-width:0;font:inherit;font-size:12px}
+.msm-c:hover{border-color:#4a4660}.msm-c.on{border-color:#3b82f6;background:#1a2236}
+.msm-c .msm-n{max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msm-c b{font-weight:800}.msm-c b.v{color:#4ade80}.msm-c b.d{color:#f87171}.msm-c i{font-style:normal;color:#8d88a3}
+.msm-c em{font-style:normal;font-size:9.5px;font-weight:800;color:#facc15;border:1px solid #6b5a1a;padding:0 4px}.msm-c img{width:20px;height:20px;object-fit:contain}
+.msm-l .msm-c{justify-content:flex-start}.msm-l .msm-c .msm-n{max-width:220px}
+.gm.cdw.msm:not(#_){width:100%!important;max-height:none!important;box-shadow:none!important;margin-top:10px;border-radius:0!important}
+.gm.cdw.msm.tour:not(#_){border-color:#6b5a1a!important}
+.gm.cdw.msm{container-type:inline-size}
+@container (max-width:1150px){.msm .cd-grid.mbox:not(#_){grid-template-columns:1fr}}
+@media (max-width:900px){.msbar:not(#_){grid-template-columns:1fr 64px 64px 1fr}.msbar .msb-tm,.msbar .msb-dt,.msbar .msb-dd{grid-column:1/-1}.msbar .msb-tm{min-height:40px;flex-direction:row;gap:10px}.msbar .msb-dd>.calpop{left:0;right:auto}}
+/* rev278: player panels (3 side by side): the name column no longer collapses under the numbers */
 .u-pc .u-pbr .u-row:not(#_){grid-template-columns:20px 30px minmax(48px,1fr) auto auto 50px!important;gap:8px!important;padding:0 10px!important}
 .u-pc .u-pbr .u-row:not(#_) .u-ic{width:30px;height:30px}.u-pc .u-pbr .u-nm:not(#_){min-width:0;overflow:hidden}
 .u-pc .u-pbr .u-nm:not(#_) b,.u-pc .u-pbr .u-nm:not(#_) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
