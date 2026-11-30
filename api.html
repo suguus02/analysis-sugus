@@ -5311,6 +5311,9 @@ function rsVT(){try{return JSON.parse(localStorage.getItem('tvt:vteams')||'[]')|
 function rsVTsave(V){try{localStorage.setItem('tvt:vteams',JSON.stringify(V))}catch(e){}}
 function rsVTinject(d){const V=rsVT();if(!d||!d.official||!V.length)return;let ch=false;
   for(const v of V){if(v.reg)REGION[v.name]=v.reg;if(!d.official[v.name]){d.official[v.name]=v.tags.slice();ch=true}}
+  // rev284: also when the data was re-read / relabelled without the trio (after a reload its sets showed 0)
+  if(!ch&&d.matches){const K=V.map(v=>[v.name,(v.tags||[]).map(tagCanon).sort().join(',')]),eq=(t,k)=>(t||[]).map(tagCanon).sort().join(',')===k;
+    ch=d.matches.some(m=>K.some(([n,k])=>(eq(m.ta,k)&&m.a!==n)||(eq(m.tb,k)&&m.b!==n)))}
   if(ch)Engine.relabel(d,DB)}
 // rev268: player names everywhere = the name written in the sheet (Picks first, then SEGUIMIENTO), else the in-game name.
 // The in-game names are kept apart (_rawNames) because team detection uses them.
