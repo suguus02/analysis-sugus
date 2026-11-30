@@ -5316,6 +5316,9 @@ function rsVTinject(d){const V=rsVT();if(!d||!d.official||!V.length)return;let c
   // rev284: also when the data was re-read / relabelled without the trio (after a reload its sets showed 0)
   if(!ch&&d.matches){const K=V.map(v=>[v.name,(v.tags||[]).map(tagCanon).sort().join(',')]),eq=(t,k)=>(t||[]).map(tagCanon).sort().join(',')===k;
     ch=d.matches.some(m=>K.some(([n,k])=>(eq(m.ta,k)&&m.a!==n)||(eq(m.tb,k)&&m.b!==n)))}
+  // the data can write a tag differently from the trio (another account of the same player): add the spellings found in the sets
+  if(ch&&d.matches){for(const v of V){const k=(v.tags||[]).map(tagCanon).sort().join(','),O=d.official[v.name];if(!O)continue;
+    for(const m of d.matches)for(const t of [m.ta,m.tb])if(t&&t.map(tagCanon).sort().join(',')===k)for(const g of t)if(!O.includes(g))O.push(g)}}
   if(ch)Engine.relabel(d,DB)}
 // rev268: player names everywhere = the name written in the sheet (Picks first, then SEGUIMIENTO), else the in-game name.
 // The in-game names are kept apart (_rawNames) because team detection uses them.
