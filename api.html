@@ -1615,7 +1615,7 @@ td.pkd{font-family:var(--mono,monospace);font-size:12px;color:#cfcce0}
       <button type="button" class="tabbtn" role="tab" data-tab="card" aria-selected="false">Card</button>
       <button type="button" class="tabbtn" role="tab" data-tab="scout" aria-selected="false">Scouting</button>
       <button type="button" class="tabbtn" role="tab" data-tab="report" aria-selected="false">Report</button>
-      <button type="button" class="tabbtn" role="tab" data-tab="group" aria-selected="false">Results</button>
+      <button type="button" class="tabbtn" role="tab" data-tab="group" aria-selected="false" hidden>Results</button>
       <button type="button" class="tabbtn" role="tab" data-tab="tier" aria-selected="false">Tier List</button>
       <button type="button" class="tabbtn" role="tab" data-tab="prep" aria-selected="false">Draft prep</button>
       <button type="button" class="tabbtn" role="tab" data-tab="roster" aria-selected="false">Rosters</button>
@@ -2392,7 +2392,7 @@ function setup(){
   // rev145: if the saved teams are not in this data yet (data still loading, a team renamed in Picks…), keep them saved and do not overwrite them with other teams
   const miss=(saved.a&&!D.off.includes(saved.a))||(saved.b&&!D.off.includes(saved.b));SEL_KEEP=miss?{a:saved.a,b:saved.b,maps:saved.maps}:null;
   let selT=[];try{selT=(JSON.parse(store.get('tvt:selT')||'[]')||[]).filter(t=>D.off.includes(t))}catch(e){}
-  const pickA=()=>saved.a&&D.off.includes(saved.a)?idx(saved.a):selT[0]?idx(selT[0]):(idx('TRIBE GAMING')>=0?idx('TRIBE GAMING'):0);
+  const pickA=()=>saved.a&&D.off.includes(saved.a)?idx(saved.a):selT[0]?idx(selT[0]):0;
   let a=pickA();
   let b=saved.b!=null&&D.off.includes(saved.b)?idx(saved.b):selT[1]&&selT[1]!==D.off[a]?idx(selT[1]):(a===0?Math.min(1,D.off.length-1):0);
   if(a===b)b=(a+1)%D.off.length;
@@ -2584,7 +2584,7 @@ const ALL='__all__',SEL='__sel__';
 function cleanName(n){return String(n==null?'':n).replace(/[\u2600-\u27BF\u2B00-\u2BFF\u{1F000}-\u{1FAFF}\uFE0F\u200D]/gu,'').replace(/\s{2,}/g,' ').trim()||String(n||'')}
 function teamLabel(r,cls,size){ // named rival (with logo) or 'Mixed lineup' with its 3 players
   if(r.named)return `<span class="teamrow">${logo(r.name,size||'l28')}<b>${esc(r.name)}</b></span>`;
-  return `<span class="stack mixl"><b>Mixed lineup</b><small>${r.players.map(p=>esc(cleanName(p))).join(' · ')}</small></span>`;
+  return `<span class="stack mixl">${ppH(r.players.map(p=>cleanName(p)))}</span>`; // rev293: only the players' names
 }
 function mapsFilter(){return statMaps.length?statMaps.slice():null}
 function filterLabel(){return !statMaps.length?'all maps':statMaps.length===1?statMaps[0]:plural(statMaps.length,'selected map')}
@@ -2900,7 +2900,7 @@ function deepDive(){
 }
 // ===== Team Stats of one team: hero + sub tabs (Overview, Brawlers, Bans, Players, Comps, Drafts)
 let TSS='overview';try{TSS=store.get('tvt:tss')||'overview'}catch(e){}
-const TSS_L=[['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['drafts','Drafts']];
+const TSS_L=[['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['results','Results'],['drafts','Drafts']];
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-tss]');if(!t)return;TSS=t.dataset.tss;try{store.set('tvt:tss',TSS)}catch(x){}renderDetail();const h=document.querySelector('.u-sub');if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:'start'})});
 // lineups of the team as chips (click = tick / untick, like before)
 function luHero(team,D){const LU=D.LU;if(!LU||!LU.list||!LU.list.length)return '';const L=LU.list,sel=LU.sel,on=e=>!sel||sel.has(e.k),fk=LU.key||'';
@@ -2985,6 +2985,7 @@ function tsOne(team,cls,D,o){
     <div class="u-cf"><div class="u-cfg2">${D.selects('Our brawlers','Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div>
       <div class="u-cfb">${resSeg()}${D.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${D.nSingles})</label>`:''}<span class="u-cfs">${D.summary}</span></div></div>
     ${compRows(D.log,team)}</section>`;
+  else if(TSS==='results')body=`<div class="u-blk uxres">${groupTab()}</div>`; // rev293: Results lives inside Team Stats
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
   return `${o.one?'':'<div class="segs" style="justify-content:center">'+o.teamSeg+'</div>'}<div class="u-ts">${rivBanner()}${hero}${sub}${body}
     <p class="foot" style="margin-top:4px">Picks and wins count sets (single games and draws excluded). Win rate = wins / picks. With few sets the percentages swing a lot.</p></div>`}
@@ -3063,7 +3064,7 @@ function tsWeekMaps(items,team){const its=(items||[]).filter(x=>!x.s&&x.win!==.5
   const wk=weak.map(([m,e])=>{let l=0;try{l=p3Level(p3Get(P3K(m,'')))}catch(er){}return `<div class="wsp">${mimg(m,'wsi')}<div><b>${esc(m)} · <span style="color:${bg(e.w/e.n)}">${Math.round(100*e.w/e.n)}%</span></b><span>${esc(modeOfMap(m)||'')} · ${e.n} sets</span></div><div class="wss s${l}">● ${lvT[l]}<button type="button" data-wsprep="${esc(m)}">Open in Draft prep →</button></div></div>`}).join('');
   return `<div class="u-grid2 wm2"><section class="u-panel"><header><span class="u-hd">Maps week by week</span><small>set win rate per week (weeks start on Monday) · small number = sets · faded = fewer than 3 sets</small></header>
     <div class="hmw"><table class="hmt2"><tr><th>MAP</th>${W.map(w=>`<th>Wk ${fmtDate(w).replace(/ \d{4}$/,'')}</th>`).join('')}<th>TREND</th></tr>${body}</table></div></section>
-    <section class="u-panel"><header><span class="u-hd">Our weak spots</span><small>our 3 lowest maps in the period (4+ sets)</small></header>${wk||'<p class="msg">Not enough sets.</p>'}</section></div>`}
+    <section class="u-panel"><header><span class="u-hd">Weak maps</span><small>3 lowest maps · 4+ sets</small></header>${wk||'<p class="msg">Not enough sets.</p>'}</section></div>`}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const b=t.closest('[data-dwm]');if(b){DWM=b.dataset.dwm;store.set('tvt:dwm',DWM);renderDetail();return}
   const w=t.closest('[data-wsprep]');if(w){try{P3.map=w.dataset.wsprep;P3.riv='';p3SaveUI()}catch(er){}const pb=document.querySelector('.tabbtn[data-tab="prep"]');if(pb)pb.click()}});
 function tsTiles(C,small){const {pc,col}=tsU,{N,W,L,gw,gl,mp,fav}=C;const RK=small?null:tsRank(curOne());
@@ -3096,7 +3097,7 @@ function tsPair(){const A=ddBuild(sel.a,'a','A',false),B=ddBuild(sel.b,'b','B',f
   const both=new Set(Object.keys(CA.B).filter(k=>CB.B[k]));
   const half=(D,C)=>`<div class="u-half">${tsHead(D.team,`<small>${REGION[D.team]?esc(REGION[D.team])+' · ':''}${plural(C.N,'set')}${D.luAct?' · lineup filter on':''}</small>`)}${tsTiles(C,1)}${luHero(D.team,D)}</div>`;
   const hero=`<section class="u-hero u-hero2">${half(A,CA)}<div class="u-vs">VS</div>${half(B,CB)}</section>`;
-  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['drafts','Drafts']]);
+  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['results','Results'],['drafts','Drafts']]);
   let body='';
   if(k==='overview'){
     const two=f=>`<div class="u-grid2">${DD.map((D,i)=>f(D,CC[i])).join('')}</div>`;
@@ -3118,6 +3119,7 @@ function tsPair(){const A=ddBuild(sel.a,'a','A',false),B=ddBuild(sel.b,'b','B',f
   else if(k==='players')body=DD.map(D=>tsHead(D.team)+plCards(D.team,D.key)).join('');
   else if(k==='comps')body=`<div class="u-tg">${resSeg()}${A.nSingles+B.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${A.nSingles+B.nSingles})</label>`:''}</div>`
     +DD.map(D=>`<section class="u-panel"><header><span class="u-hd">${logo(D.team,'l20')} ${esc(D.team)}</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header><div class="u-cf"><div class="u-cfg2">${D.selects('Our brawlers','Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div><div class="u-cfb"><span class="u-cfs">${D.summary}</span></div></div>${compRows(D.log,D.team)}</section>`).join('');
+  else if(k==='results')body=`<div class="u-blk uxres">${groupTab()}</div>`;
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
   return `<div class="u-ts">${rivBanner()}${hero}${sub}${body}<p class="foot">Picks and wins count sets (single games and draws excluded). Win rate = wins / picks. With few sets the percentages swing a lot.</p></div>`}
 function luHeroPool(D){const P=D.LU&&D.LU.pool;if(!P||!P.n)return '';const on=e=>!P.sel||P.sel.has(e.k),reg=LUREG2.P||new Set(),regOn=!!P.sel&&reg.size>0&&LUK.P.every(k=>reg.has(k)===P.sel.has(k));
@@ -3127,7 +3129,7 @@ function luHeroPool(D){const P=D.LU&&D.LU.pool;if(!P||!P.n)return '';const on=e=
 function tsPool(pt,label,cls,D,o){const C=tsAgg(D.items0),{pc,col,bar,top,row,none}=tsU;
   const logos=pt.map(t=>`<span title="${esc(t)}">${logo(t,'l28')}</span>`).join('');
   const hero=`<section class="u-hero"><div class="u-plogos">${logos}</div><div class="u-ht"><h1>${esc(label)} together</h1><p>${plural(C.N,'set')} in the period${D.luAct?' · lineup filter on':''} · each team counts its own sets</p></div>${tsTiles(C)}${luHeroPool(D)}</section>`;
-  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['drafts','Drafts']]);
+  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['results','Results'],['drafts','Drafts']]);
   const bnSum=(own,trio)=>{const S={T:{},F:{},Lc:{},ns:0,ndr:0,nf:0,nl:0,tot:0,mf:mapsFilter()};for(const t of pt){const r=bnCalc(t,{items0:(D.items0||[]).filter(x=>x.team===t)},own,trio);for(const q of ['T','F','Lc'])for(const b in r[q])S[q][b]=(S[q][b]||0)+r[q][b];for(const q of ['ns','ndr','nf','nl','tot'])S[q]+=r[q]}return S};
   let body='';
   if(k==='overview'){
@@ -3150,6 +3152,7 @@ function tsPool(pt,label,cls,D,o){const C=tsAgg(D.items0),{pc,col,bar,top,row,no
   else if(k==='comps')body=`<section class="u-panel"><header><span class="u-hd">Comps</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header>
     <div class="u-cf"><div class="u-cfg2">${D.selects('Their brawlers'.replace('Their','Our'),'Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div>
       <div class="u-cfb">${resSeg()}${D.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${D.nSingles})</label>`:''}<span class="u-cfs">${D.summary}</span></div></div>${compRows(D.log,null)}</section>`;
+  else if(k==='results')body=`<div class="u-blk uxres">${groupTab()}</div>`;
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
   return `<div class="u-ts">${rivBanner()}${hero}${sub}${body}<p class="foot">Picks and wins count sets (single games and draws excluded). Win rate = wins / picks. With few sets the percentages swing a lot.</p></div>`}
 // ===== rev135: team fingerprint, key findings, comebacks, results timeline, brawler matchups
@@ -3208,9 +3211,9 @@ const NXT={fp:false,nf:false,st:store.get('tvt:nxst')!=='0'};try{NXT.fp=store.ge
 function nxTop(teams,itemsOf){try{return nxTop0(teams,itemsOf)}catch(e){console.error('nxTop',e);return ''}}
 function nxTop0(teams,itemsOf){
   if(teams.length===1){const t=teams[0],F=nxFind(t,itemsOf(t));
-    const sum=F.length?`<div class="nx-sum"><span class="k">In short</span><span>${F.slice(0,2).map(f=>f.t).join(' · ')}</span></div>`:'';
+    const sum=''; // rev293: no 'In short' line
     const btn=(k,l)=>`<button type="button" class="nx-more${NXT[k]?' on':''}" data-nxt="${k}">${NXT[k]?'▾':'▸'} ${l}</button>`;
-    return `${sum}<div class="nx-mores">${btn('fp','Team fingerprint')}${F.length?btn('nf',`All key findings (${F.length})`):''}</div>${NXT.fp?`<div class="fp-wrap">${nxFpHTML(t,itemsOf(t))}</div>`:''}${NXT.nf?nxFindHTML(t,itemsOf(t)):''}`}
+    return `${sum}<div class="nx-blk"><div class="nx-mores">${btn('fp','Team fingerprint')}${F.length?btn('nf',`All key findings (${F.length})`):''}</div>${NXT.fp?`<div class="fp-wrap">${nxFpHTML(t,itemsOf(t))}</div>`:''}${NXT.nf?nxFindHTML(t,itemsOf(t)):''}</div>`}
   // rev150: one button opens / closes the rows of every team at once
   const strips=NXT.st?teams.slice(0,16).map(t=>nxFpHTML(t,itemsOf(t))).join(''):'';
   const finds=NXT.st&&teams.length===2?`<div class="u-grid2 nf-2">${teams.map(t=>nxFindHTML(t,itemsOf(t),1)).join('')}</div>`:'';
@@ -3285,7 +3288,7 @@ function dwChart(items,team,small){const its=(items||[]).filter(x=>!x.s&&x.win!=
       <title>${wk?'Week of ':''}${fmtDate(e.d)} · ${e.w}W ${e.n-e.w}L (${Math.round(100*p)}%)${wk?'':' · click to open this day in Match Selector'}</title></g>`}).join('');
   const PT=dwPatches(),pat=PT.filter(d=>L.length&&d>=L[0].d&&d<=(wk?addDays(L[L.length-1].d,6):L[L.length-1].d)).map(d=>{let i=L.findIndex(e=>e.d>=(wk?dwMon(d):d));if(i<0)i=L.length-1;const x=pl+cw*i+(wk?cw/2:2);return `<line x1="${x}" x2="${x}" y1="${pt-14}" y2="${H-pb}" stroke="#c9a6ff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/><text x="${x+4}" y="${pt-4}" fill="#c9a6ff" font-size="10.5" font-weight="700">patch ${fmtDate(d).replace(/ \d{4}$/,'')}</text>`}).join('');
   const pts=L.map((e,i)=>(pl+cw*i+cw/2)+','+y(e.w/e.n)).join(' ');
-  return `<section class="u-panel dw"><header><span class="u-hd">${small&&team?logo(team,'l20')+' ':''}Win rate by ${wk?'week':'day'}</span><small>average ${Math.round(100*avg)}% · dashed line = 50%${PT.length?' · purple dashes = patch':''} ${wk?'':'· <b style="color:#c4b5fd">click a day to see its matches →</b>'} <span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></small></header>
+  return `<section class="u-panel dw"><header><span class="u-hd">${small&&team?logo(team,'l20')+' ':''}Win rate by ${wk?'week':'day'}</span><small>average ${Math.round(100*avg)}% · dashed line = 50%${PT.length?' · purple dashes = patch':''} <span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></small></header>
     <div class="dw-c"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}<line x1="${pl}" x2="${W-pr}" y1="${y(avg)}" y2="${y(avg)}" stroke="#a855f7" stroke-width="1.5" opacity=".6"/>${pat}${bars}<polyline points="${pts}" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".45" pointer-events="none"/></svg></div></section>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dwd]');if(!b)return;dateSel=b.dataset.dwd;calMonth=dateSel.slice(0,7);msTeam=b.dataset.dwt||'';try{mxOpen=0}catch(x){}
   const t=document.querySelector('#sheetbar [data-sb="1"]');if(t)t.click();window.scrollTo(0,0)});
@@ -4886,7 +4889,8 @@ function p3Level(o){if(!o)return 0;const any=L=>L&&L.length;let some=!!(o.notes|
 // ---- data from the page: win rate of a team (or of everybody) with each brawler on this map
 function p3Stats(map,team){const st={};(ds.matches||[]).forEach(m=>{if(m.s||!(m.y===1||m.y===0)||m.m!==map)return;
   const sides=[[m.a,m.ba,m.y],[m.b,m.bb,1-m.y]];for(const [t,L,y] of sides){if(team&&t!==team)continue;new Set((L||[]).filter(Boolean)).forEach(b=>{const e=st[b]||(st[b]={n:0,w:0});e.n++;e.w+=y})}});return st}
-const p3Our=()=>{const off=(M&&M.D&&M.D.off)||[];return off.includes('TRIBE GAMING')?'TRIBE GAMING':(typeof oneTeam!=='undefined'&&oneTeam)||off[0]||''};
+// rev293: the page has no team of its own: 'our' team = the team chosen in Next match (else the Team Stats team)
+const p3Our=()=>{const off=(M&&M.D&&M.D.off)||[],u=store.get('tvt:nmus')||'';if(u&&off.includes(u))return u;return (typeof oneTeam!=='undefined'&&oneTeam&&off.includes(oneTeam))?oneTeam:''};
 function p3Comfort(map,riv){if(!riv)return [];const st=p3Stats(map,riv);return Object.keys(st).sort((a,b)=>st[b].n-st[a].n).slice(0,4)}
 // ---- small pieces
 const p3Col=(w,n)=>!n?'#8f8ba8':w/n>=.55?'#4ade80':w/n<.45?'#f87171':'#facc15';
@@ -5031,6 +5035,8 @@ function nmByMode(team){const r={};nmSets(team).forEach(x=>{const md=modeOfMap(x
 function nmHTML(){
   if(PP.st===0)ppLoad();try{mgbLoad()}catch(e){}
   const off=(M&&M.D&&M.D.off)||[],us=p3Our();try{const L=JSON.parse(store.get('tvt:selT')||'[]')||[],b=L.length===2?(L[0]===us?L[1]:L[1]===us?L[0]:''):'';if(b&&off.includes(b)&&NM._seen!==b){NM.riv=b;NM._seen=b;nmSave()}}catch(e){}if(!NM.riv||!off.includes(NM.riv)||NM.riv===us)NM.riv=off.find(t=>t!==us)||'';const R=NM.riv,o=nmObj();
+  const selU=`<div class="nmtop"><span class="lbl">Team</span></div><div class="nmrv">${off.map(t=>`<button type="button" class="${t===us?'on':''}" data-nmus="${esc(t)}" title="${esc(t)}">${logo(t,'nmrl')}<span>${esc(t)}</span></button>`).join('')}</div>`;
+  if(!us)return `<div class="nm">${selU}</div>`;
   const sel=`<div class="nmrv">${off.filter(t=>t!==us).map(t=>`<button type="button" class="${t===R?'on':''}" data-nmriv="${esc(t)}" title="${esc(t)}">${logo(t,'nmrl')}<span>${esc(t)}</span></button>`).join('')}</div>`;
   if(!R)return `<div class="nm"><p class="p3empty">No rival to show.</p></div>`;
   // win probability (Team Predictor model)
@@ -5078,7 +5084,7 @@ function nmHTML(){
     return `<div class="nmpl"><b>${nm}</b><span class="nmmut">${e.n} sets</span>${Object.entries(e.br).sort((a,b)=>b[1].n-a[1].n).slice(0,4).map(([b,f])=>`<div class="pb">${bimg(b,'nmsb')}<span>${esc(b)}</span><i>${f.n} sets</i>${nmP(f.w,f.n)}</div>`).join('')}</div>`}).join('')||'<p class="nmmut">No sets in the last 3 weeks.</p>';
   const d=PP.data[NMK()]||{};
   return `<div class="nm">
-  <div class="nmtop"><span class="lbl">Rival</span><span class="nmmut">all data uses the period and filters on the left</span></div>${sel}
+  ${selU}<div class="nmtop"><span class="lbl">Rival</span></div>${sel}
   <div class="nmhero">
     <div class="nmt">${logo(us,'nmlg')}<div><h2>${esc(us)}</h2><div class="st">form ${nmForm(us)||'–'}</div></div></div>
     <div class="nmmid"><div class="wk">NEXT MATCH · BO<input data-nmf="bo" value="${esc(o.bo||'5')}" maxlength="1"></div>
@@ -5100,6 +5106,7 @@ function nmHTML(){
     <section class="nmbox"><h3>STAFF NOTES <small>everyone in the team sees this</small></h3><textarea data-nmf="notes" rows="${Math.max(6,Math.min(16,(String(o.notes||'').match(/\n/g)||[]).length+2))}" placeholder="Write the plan for this match…">${esc(o.notes||'')}</textarea><div class="nmmut">${d.obj&&d.obj.upd?`saved · ${esc(d.obj.by||'?')} · ${ppAgo(d.obj.upd)}`:''}</div></section></div>
   </div>`}
 document.addEventListener('click',e=>{if(typeof tab==='undefined'||tab!=='scout')return;const t=e.target;
+  const nu=t.closest('[data-nmus]');if(nu){store.set('tvt:nmus',nu.dataset.nmus);if(NM.riv===nu.dataset.nmus)NM.riv='';renderDetail();return}
   const rv=t.closest('[data-nmriv]');if(rv){NM.riv=rv.dataset.nmriv;nmSave();renderDetail();return}
   const pr=t.closest('[data-nmprep]');if(pr){P3.riv=NM.riv;if(pr.dataset.nmprep)P3.map=pr.dataset.nmprep;p3SaveUI();const b=document.querySelector('.tabbtn[data-tab="prep"]');if(b)b.click();return}
   if(t.closest('[data-nmside]')){const o=nmObj();o.side=o.side==='B'?'A':'B';ppTouch(NMK());renderDetail();return}});
@@ -5416,14 +5423,14 @@ function evHistory(){const F=FULL;if(!F||!F.matches)return null;const k=F.matche
     const v={};for(const t of T)v[t]=cnt[t]?1500+r[t]*400/Math.LN10:null;pts.push({d:D,v})}
   _evHK=k;_evH=pts;return pts}
 function evoHTML(teams){const P=evHistory();if(!P||P.length<2||!teams||!teams.length)return '';
-  const US=typeof p3Our==='function'?p3Our():'TRIBE GAMING';
+  const US='';
   const lastV=t=>{for(let i=P.length-1;i>=0;i--)if(P[i].v[t]!=null)return P[i].v[t];return null};
   const T=teams.filter(t=>lastV(t)!=null);if(!T.length)return '';
   const key=T.join('|');if(!EV_ON||EV_KEY!==key){EV_KEY=key;const top=T.slice().sort((a,b)=>lastV(b)-lastV(a)).slice(0,5);EV_ON=new Set(top.concat(T.includes(US)?[US]:[]))}
   const evc=t=>t===US?'#ffffff':WB_EVC[T.indexOf(t)%WB_EVC.length];
   const sh=T.filter(t=>EV_ON.has(t));let lo=1e9,hi=-1e9;for(const p of P)for(const t of sh)if(p.v[t]!=null){lo=Math.min(lo,p.v[t]);hi=Math.max(hi,p.v[t])}
   if(hi<lo){lo=1400;hi=1600}const pad=(hi-lo)*.08+5;lo-=pad;hi+=pad;
-  const W=1000,H=360,x0=52,x1=W-175,y0=16,y1=H-34,X=i=>x0+i*(x1-x0)/(P.length-1),Y=v=>y0+(hi-v)/(hi-lo)*(y1-y0);
+  const W=1000,H=210,x0=52,x1=W-175,y0=16,y1=H-34,X=i=>x0+i*(x1-x0)/(P.length-1),Y=v=>y0+(hi-v)/(hi-lo)*(y1-y0);
   let g='';const step=Math.ceil(P.length/9);
   P.forEach((p,i)=>{if(i%step===0||i===P.length-1)g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${y0}" y2="${y1}" class="ev-gl"/><text x="${X(i)}" y="${H-12}" class="ev-ax" text-anchor="middle">${fmtDate(p.d).replace(/ \d{4}$/,'')}</text>`});
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<text x="${x0-8}" y="${Y(v)+4}" class="ev-ax" text-anchor="end">${Math.round(v)}</text><line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" class="ev-gl h"/>`}
@@ -5756,7 +5763,7 @@ function mgbPaint(){const box=document.getElementById('mgbBox');if(!box||!MGB)re
   const pop=MGB.pop>=0?`<div class="mgb-pop"><div class="mgb-ph"><b>Global ban ${MGB.slot+1} · ${esc(MGB.names[MGB.pop])}</b><input type="text" class="mgb-q" placeholder="Search a brawler" value="${esc(MGB.q)}" autocomplete="off" spellcheck="false">${G[MGB.pop][MGB.slot]?'<button type="button" class="mgb-clr" data-mgbclr>Empty this slot</button>':''}<button type="button" class="mgb-x" data-mgbclose>✕</button></div>
     <div class="mgb-g">${drNames().filter(n=>!q||n.toLowerCase().includes(q)).map(n=>`<button type="button" class="mgb-o" data-mgbpick="${esc(n)}"${all.has(mkey(n))?' disabled':''}>${bimg(n,'mgb-oi')}<span>${esc(n)}</span></button>`).join('')}</div></div>`:'';
   const st=MGBD.msg||(r&&r.by&&!r.dirty?`by ${esc(r.by)} · ${ppAgo(r.upd)}`:'');
-  box.innerHTML=`<div class="mgb-h"><b>Global bans</b><small>${G[0].concat(G[1]).some(Boolean)?'banned for the whole match':'not entered yet · click a slot to choose the brawler'}</small>${st?`<em>${esc(st)}</em>`:''}</div><div class="mgb-row">${side(0)}${side(1)}</div>${pop}`;
+  box.innerHTML=`<div class="mgb-h"><b>Global bans</b>${st?`<em>${esc(st)}</em>`:''}</div><div class="mgb-row">${side(0)}${side(1)}</div>${pop}`;
   const inp=box.querySelector('.mgb-q');if(inp){inp.addEventListener('input',()=>{MGB.q=inp.value;const pos=inp.selectionStart;mgbPaint();const n=document.querySelector('#mgbBox .mgb-q');if(n){n.focus();n.setSelectionRange(pos,pos)}});
     inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){const o=document.querySelector('#mgbBox .mgb-o:not([disabled])');if(o)o.click()}else if(ev.key==='Escape'){ev.stopPropagation();MGB.pop=-1;MGB.q='';mgbPaint()}});
     if(!matchMedia('(pointer:coarse)').matches&&document.activeElement!==inp)setTimeout(()=>inp.focus(),10)}}
@@ -5982,7 +5989,8 @@ function groupTab(){
   const tlH=sec('Timeline',nxTimeline(T,per),'One row per team, one column per day: every square is a set (green won, red lost, yellow border = tournament), in the order they were played. Click a day to open it in Match Selector.');
   const prH=sec('Under pressure',nxPressure(T,per),'Comebacks = sets won after losing the first game · Closing out = sets won after winning the first game · Deciders = sets that went to a 3rd game. Only sets where the order of the games is known.');
   const prF=`<div class="nx-mores gt-prf"><button type="button" class="nx-more${PRMORE?' on':''}" data-prmore>${PRMORE?'▾ Hide':'▸ Show'} Under pressure <small>comebacks, closing out, deciders</small></button></div>`+(PRMORE?prH:'');
-  return `<div class="gt">${matches}${tlH}${h2h}${prF}${regH}${weekH}${pmH}</div>`}
+  const mapsOnly=sec('Maps · most played first',mapsH);
+  return `<div class="gt">${matches}${tlH}${h2h}${prF}${weekH}${mapsOnly}</div>`}
 // ===== Tier List: meta score of every brawler from the drafts of the chosen teams
 const TL={teams:null,map:'',since:'patch',from:'',to:'',open:null,view:'tier'};try{if(store.get('tvt:tlview')==='mu')TL.view='mu'}catch(e){}
 try{const x=JSON.parse(store.get('tvt:tier')||'null');if(x){TL.teams=x.teams||null;TL.map=x.map||'';TL.since=x.since||'patch';TL.from=x.from||'';TL.to=x.to||''}}catch(e){}
@@ -6555,7 +6563,7 @@ function uxFollow(){try{if(tab==='match')return;
   if(tab!==_fwT){const L=store.get('tvt:follow')||'',vtOn=TS.includes(tab)&&scope==='one'&&oneTeam&&rsVT().some(v=>v.name===oneTeam);if(_fwT!==null&&L&&L!==get()&&!vtOn)put(L);_fwT=tab}
   const v=get();if(v&&v!==_fwV)store.set('tvt:follow',v);_fwV=v}catch(e){}}
 function renderDetail(){
-  if(tab==='ideas')tab='prep';uxFollow();
+  if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
   document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));
   $('statsscope').innerHTML=(tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
@@ -6586,17 +6594,17 @@ const UXF_DEF={stats:/^(MAPS WEEK BY WEEK|BEST DUOS)/i,scout:/^(THEIR GLOBAL BAN
 function uxfGet(){try{return JSON.parse(localStorage.getItem('tvt:fold')||'{}')||{}}catch(e){return {}}}
 function uxfTitle(h){let t='';for(const n of h.childNodes){if(n.nodeType===3)t+=n.textContent;else if(n.nodeType===1&&/^(SPAN|B|STRONG)$/.test(n.tagName)&&!t.trim())t+=n.textContent;if(t.trim().length>2&&n.nodeType===1)break}return t.replace(/\s+/g,' ').trim().toUpperCase()}
 function uxFold(){const d=document.getElementById('detail');if(!d||view!=='stats')return;const F=uxfGet(),def=UXF_DEF[tab];
-  const secs=[...d.querySelectorAll('section.u-panel,section.nmbox,div.rs-box')].filter(s=>!s.closest('.ux-fold-skip'));
+  const secs=[...d.querySelectorAll('section.u-panel,section.nmbox,div.rs-box,section.pi-box')].filter(s=>!s.closest('.ux-fold-skip'));
   const moved=[];
-  for(const s of secs){const h=s.firstElementChild;if(!h||!/^(HEADER|H2|H3)$/.test(h.tagName)&&!h.classList.contains('rs-h'))continue;
-    const t=uxfTitle(h);if(!t)continue;const key=tab+'|'+t;s.dataset.uxf=key;h.classList.add('uxf-h');
+  for(const s of secs){const h=s.firstElementChild;if(!h||!/^(HEADER|H2|H3)$/.test(h.tagName)&&!h.classList.contains('rs-h')&&!h.classList.contains('pi-h'))continue;
+    const t=h.classList.contains('pi-h')?'PATCH IMPACT':uxfTitle(h);if(!t)continue;const key=tab+'|'+t;s.dataset.uxf=key;h.classList.add('uxf-h');
     if(!h.querySelector(':scope>.uxf-ar')){h.insertAdjacentHTML('afterbegin','<span class="uxf-ar" aria-hidden="true"></span>');h.insertAdjacentHTML('beforeend','<span class="uxf-hint"></span>')}
     const fold=key in F?!!F[key]:!!(def&&def.test(t));uxfSet(s,fold);if(fold&&def&&def.test(t))moved.push(s)}
   // folded ones (by default) at the end, in their own block
   if(moved.length){let box=d.querySelector(':scope .ux-more');if(!box){box=document.createElement('div');box.className='ux-more';d.appendChild(box)}
     for(const s of moved){const p=s.parentElement;box.appendChild(s);if(p&&p!==box&&p!==d&&p.children.length===1&&/grid|flex/.test(getComputedStyle(p).display)){p.style.setProperty('grid-template-columns','1fr','important');p.style.setProperty('display','block','important')}}}
   // the "Team fingerprint / key findings" buttons go to the end too
-  if(tab==='stats'){const nx=d.querySelector('.nx-sum~.nx-mores');const box=d.querySelector('.ux-more');if(nx&&box)box.appendChild(nx)}}
+  if(tab==='stats'){const nx=d.querySelector('.nx-blk');const box=d.querySelector('.ux-more');if(nx&&box)box.appendChild(nx)}}
 function uxfSet(s,fold){s.classList.toggle('uxf-off',fold);const h=s.firstElementChild,a=h&&h.querySelector(':scope>.uxf-ar'),hi=h&&h.querySelector(':scope>.uxf-hint');if(a)a.textContent=fold?'▸':'▾';if(hi)hi.textContent=fold?'click to open':'click to fold';if(h)h.setAttribute('aria-expanded',String(!fold))}
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('.uxf-h');if(!h)return;if(e.target.closest('a,button,input,select,textarea,label,[data-info],.ix-i')&&!e.target.closest('.uxf-ar,.uxf-hint'))return;
   const s=h.parentElement;if(!s||!s.dataset.uxf)return;const F=uxfGet(),fold=!s.classList.contains('uxf-off');F[s.dataset.uxf]=fold;try{localStorage.setItem('tvt:fold',JSON.stringify(F))}catch(x){}uxfSet(s,fold);if(!fold)window.dispatchEvent(new Event('resize'))});
@@ -6614,6 +6622,25 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();mslAct(box,e.key==='ArrowDown'?1:-1)}
   else if(e.key==='Enter'){e.preventDefault();const a=box.querySelector('.msl-r.act:not([hidden])')||box.querySelector('.msl-r:not([hidden])');if(a)a.click()}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();msPop='';msPaintPops()}});
+
+// rev293: no "how to use it" messages on the page (click…, press…, ↑ ↓…): they only add noise. Data stays; the hint part goes.
+(function(){const RE=/\b(click|clicking|clicks|press|tap|drag|hover)\b|↑ ?↓|\bEsc\b|\bto (open|close|fold|change|choose|see|sort|add|remove|undo)\b/i;
+  const SEL='small,.msg,p.foot,.rs-hint,.p3hint,.gm-sub,.uxf-hint,.msl-ft,.u-note,.wb-note,.nmmut,.sub,.cd-hint,.mxs-hint,.tl-src,.dw-note,.lbl small,.toolrow small';
+  const HIDE_WHOLE='p.foot,.rs-hint,.p3hint,.gm-sub,.uxf-hint,.msl-ft,.wb-note,.cd-hint,.mxs-hint';
+  function clean(el){if(el.dataset.nh)return;el.dataset.nh='1';const tx=el.textContent||'';if(!RE.test(tx))return;
+    if(el.matches(HIDE_WHOLE)||el.querySelector('button,a,input,select')&&false){const keep=tx.split(/ · |(?<=[.!?])\s+/).filter(p=>p.trim()&&!RE.test(p));if(!keep.length||el.matches(HIDE_WHOLE)){el.style.display='none';return}}
+    let any=false;const W=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const N=[];while(W.nextNode())N.push(W.currentNode);
+    for(const n of N){const t=n.nodeValue;if(!RE.test(t)){if(t.trim())any=true;continue}
+      const parts=t.split(/(\s·\s|(?<=[.!?])\s+)/);let out='';for(let i=0;i<parts.length;i+=2){const seg=parts[i];if(seg&&!RE.test(seg)){out+=(out?(parts[i-1]||' '):'')+seg}}
+      out=out.replace(/^\s*·\s*|\s*·\s*$/g,'');n.nodeValue=out;if(out.trim())any=true}
+    for(const c of el.querySelectorAll('a,b,span,em,i')){if(c.closest('button,input,select'))continue;if(RE.test(c.textContent||'')&&!c.querySelector('img')){c.style.display='none'}}
+    const vis=n=>{let x=n.nextSibling;while(x){if(x.nodeType===3&&x.nodeValue.trim())return true;if(x.nodeType===1&&x.style.display!=='none'&&(x.textContent||'').trim())return true;x=x.nextSibling}return false};
+    for(const n of N)if(!vis(n))n.nodeValue=n.nodeValue.replace(/\s*·\s*$/,'');
+    if(!any&&!el.querySelector('img,b,strong,i,em,span'))el.style.display='none'}
+  function run(root){if(!root||!root.querySelectorAll)return;root.querySelectorAll(SEL).forEach(clean)}
+  let q=false;const go=()=>{q=false;run(document.getElementById('detail'));run(document.getElementById('gmOv'))};
+  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(go)}});
+  const start=()=>{const d=document.getElementById('detail');if(!d){setTimeout(start,500);return}mo.observe(document.body,{childList:true,subtree:true});go()};start()})();
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
@@ -7361,7 +7388,7 @@ function lvMatch(k,v){v=String(v||'').trim();if(!v)return '';const L=k==='us'||k
 document.addEventListener('keydown',e=>{const i=e.target;if(!i||i.id!=='lvIn')return;if(e.key==='Escape'){LVED='';drRender();return}if(e.key!=='Enter')return;e.preventDefault();const m=lvMatch(i.dataset.lvk,i.value);if(!m){i.classList.add('bad');return}lvSet(i.dataset.lvk,m);LVED='';drRender()});
 document.addEventListener('change',e=>{const i=e.target;if(!i||i.id!=='lvIn')return;const k=i.dataset.lvk,L=k==='us'||k==='rival'?allTeams():k==='map'?[...new Set(ds.matches.map(m=>m.m))]:drNames();const ex=L.find(x=>x.toUpperCase()===String(i.value).trim().toUpperCase());if(ex){lvSet(k,ex);LVED='';drRender()}});
 function liveHTML(){
-  const T=allTeams();if(!LV.us||!T.includes(LV.us))LV.us=T.includes('TRIBE GAMING')?'TRIBE GAMING':(T[0]||'');if(!LV.rival||!T.includes(LV.rival)||LV.rival===LV.us)LV.rival=T.find(t=>t!==LV.us)||'';
+  const T=allTeams();if(!LV.us||!T.includes(LV.us))LV.us=(oneTeam&&T.includes(oneTeam))?oneTeam:(T[0]||'');if(!LV.rival||!T.includes(LV.rival)||LV.rival===LV.us)LV.rival=T.find(t=>t!==LV.us)||'';
   const maps=[...new Set(ds.matches.map(m=>m.m).filter(Boolean))].sort();if(!LV.map||!maps.includes(LV.map))LV.map=maps[0]||'';
   const N=lvNext(),used=lvUsed(),D=lvData(),sh=(e,k)=>e?(e.w+k*.5)/(e.n+k):.5,pc=x=>Math.round(100*x),col=p=>p>=.6?'#4ade80':p>=.53?'#86efac':p>.47?'#facc15':p>.4?'#fca5a5':'#f87171';
   const O=lvOrd(),usP=O.us.map(n=>LV.picks[n-1]).filter(Boolean).map(lvK),thP=O.them.map(n=>LV.picks[n-1]).filter(Boolean).map(lvK),names=drNames().filter(n=>!used.has(n));
@@ -7527,7 +7554,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR.pop)drClosePop()
 
 
 // ===== Draft: practice against a bot that drafts like a chosen rival =====
-const DS={me:store.get('tvt:dsme')||'TRIBE GAMING',opp:store.get('tvt:dsopp')||'',map:store.get('tvt:dsmap')||'',first:store.get('tvt:dsfirst')||'me',diff:store.get('tvt:dsdiff')||'normal',
+const DS={me:store.get('tvt:dsme')||'',opp:store.get('tvt:dsopp')||'',map:store.get('tvt:dsmap')||'',first:store.get('tvt:dsfirst')||'me',diff:store.get('tvt:dsdiff')||'normal',
   phase:'setup',d:null,myBans:[],log:[],hist:[],sug:true,q:'',busy:false};
 DR.sim=false;
 const dsSave=()=>{try{store.set('tvt:dsme',DS.me);store.set('tvt:dsopp',DS.opp);store.set('tvt:dsmap',DS.map);store.set('tvt:dsfirst',DS.first);store.set('tvt:dsdiff',DS.diff)}catch(e){}};
@@ -8061,7 +8088,7 @@ function scInsights(R){
   return {s1,s2,s5}}
 function scInit(){
   const T=allTeams();
-  if(!SC.us||!T.includes(SC.us))SC.us=T.includes('TRIBE GAMING')?'TRIBE GAMING':(T[0]||'');
+  if(!SC.us||!T.includes(SC.us))SC.us=(oneTeam&&T.includes(oneTeam))?oneTeam:(T[0]||'');
   if(!SC.rival||!T.includes(SC.rival)||SC.rival===SC.us){const c=scope==='one'?curOne():'';SC.rival=(c&&c!==SC.us&&T.includes(c))?c:(T.find(t=>t!==SC.us)||'')}
 }
 function scSets(t,src){const out=[];/* rev214: same team detection as Team Stats (player tags too, not only the team name of the row) */
@@ -8904,7 +8931,7 @@ function wbFavHTML(S){const R=Object.entries(S.T).map(([t,e])=>({t,c:e.c/S.N,f:e
   return `<div class="wb-favs">${pick.map((r,i)=>`<div class="wb-fav${r.t===WB_US?' us':''}" style="--c:${wbCol(r.t)}"><span class="wb-rk">${r.t===WB_US&&i>=4?'#'+(us+1):'#'+(i+1)}</span>${wbLogo(r.t,'big')}<b>${esc(wbName(r.t))}</b><span class="wb-big">${r.c<.005?'<1':Math.round(100*r.c)}%</span><small>to win Worlds · ${Math.round(100*r.f)}% to reach the final</small></div>`).join('')}</div>`}
 
 // ===== Worlds bracket: glue with the page (temporary) =====
-const WB_US='TRIBE GAMING';
+const WB_US=''; // rev293: no team of our own
 const WB_NM={'HMBLE':'HMBLE','TEAM HERETICS':'Team Heretics','RED CANIDS':'RED Canids','REPLY TOTEM':'Reply Totem','CRAZY RACCOON':'Crazy Raccoon','NAVI':'Natus Vincere','TEAM ELEKTROS':'Team Elektros','NOVO ESPORTS':'NOVO Esports','FUT ESPORTS':'FUT Esports','BOUNTY HUNTERS ALLU':'Bounty Hunters Allu','ZETA DIVISION':'ZETA Division','TRIBE GAMING':'Tribe Gaming'};
 const wbName=t=>WB_NM[t]||t,wbCol=t=>{const c=typeof tcolL==='function'?tcolL(t):'';return c&&c!=='inherit'?c:'#8e8ab0'},wbLogo=(t,c)=>logo(t,c==='big'?'big':'');
 let WB_RES={};try{WB_RES=JSON.parse(store.get('tvt:wbres')||'{}')||{}}catch(e){WB_RES={}}
@@ -9104,7 +9131,7 @@ const RP={team:'',sheet:{},tor:[],st:0,msg:{},map:''};
 try{RP.team=store.get('tvt:rpteam')||''}catch(e){}
 let RP_LOCAL={};try{RP_LOCAL=JSON.parse(store.get('tvt:rpnotes')||'{}')||{}}catch(e){RP_LOCAL={}}
 const rpLocalSave=()=>{try{store.set('tvt:rpnotes',JSON.stringify(RP_LOCAL))}catch(e){}};
-const RP_SEC=[['claude','Analysis (Claude)'],['prep','Tournaments: preparation and picks'],['form','Profile and form'],['maps','Maps and modes'],['bans','Bans'],['draft','Draft: picks and combos'],['players','Players'],['changes','Recent changes'],['tribe','Against Tribe'],['style','How they play'],['plan','Plan against them']];
+const RP_SEC=[['claude','Analysis (Claude)'],['prep','Tournaments: preparation and picks'],['form','Profile and form'],['maps','Maps and modes'],['bans','Bans'],['draft','Draft: picks and combos'],['players','Players'],['changes','Recent changes'],['style','How they play'],['plan','Plan against them']];
 const rpDate=v=>{v=String(v==null?'':v).trim();let m=/^Date\((\d+),(\d+),(\d+)/.exec(v);if(m)return `${m[1]}-${String(+m[2]+1).padStart(2,'0')}-${String(+m[3]).padStart(2,'0')}`;
   m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
   m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return ''};
@@ -9535,7 +9562,7 @@ body{padding-bottom:50px}
 <script>
 (function(){
   // [label, main section, Team Stats tab]
-  const T=[['Team Stats','stats','stats','Brawlers, bans, players, comps and drafts of one team, two teams compared or several together'],['Match Selector','stats','match','Every scrim and match played, set by set, with bans, picks and player stats'],['Results','stats','group','Results of the selected teams: head to head, matches by team, regions, weekly win rate, top picks and maps'],
+  const T=[['Team Stats','stats','stats','Brawlers, bans, players, comps and drafts of one team, two teams compared or several together'],['Match Selector','stats','match','Every scrim and match played, set by set, with bans, picks and player stats'],
            ['Next match','stats','scout','Everything to prepare the match of the week against one rival: map draft, bans, players and staff notes'],
            ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],
            ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (missing tags, odd rows…) to fix in the sheet']];
@@ -11258,7 +11285,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
 
 <script>
 /* rev143: tabs in three groups */
-(function(){const G=[['Team',['Team Stats','Match Selector','Draft prep','Next match','Results']],['Meta',['Tier List','Team Predictor']],['',['Draft','Rosters','Player Lab']]];
+(function(){const G=[['Team',['Team Stats','Match Selector','Draft prep','Next match']],['Meta',['Tier List','Team Predictor']],['',['Draft','Rosters','Player Lab']]];
   function go(){const sb=document.getElementById('sheetbar');if(!sb||sb.querySelector('.sb-grp'))return !!sb;const B=[...sb.querySelectorAll('.sb-t')];if(!B.length)return false;const by={};B.forEach(b=>by[b.textContent.trim()]=b);
     const D=G.map(([g,L])=>{const d=document.createElement('div');d.className='sb-grp';d.innerHTML=g?'<i>'+g+'</i>':'';L.forEach(n=>{if(by[n])d.appendChild(by[n])});return d});sb.prepend(...D);
     sb.querySelectorAll(':scope>.sb-sep').forEach(x=>x.remove());
@@ -13181,9 +13208,11 @@ body:not(#_){background:#0b0a12}
 #detail .u-sub button:is([aria-selected=true],.on):not(#_){background:#5b8cff;color:#fff}
 #detail .nx-sum:not(#_){background:#1a2233;border:1px solid #2c3d63;border-left:3px solid #facc15}
 #detail section.u-panel table tr:nth-child(even) td{background:rgba(255,255,255,.025)}
+.gt-evo .ev-svg{max-height:230px;width:100%}
+#detail .gt-evo:not(#_){padding:12px 14px}
 /* rev289: fold sections */
 .uxf-h{cursor:pointer;user-select:none}
-#detail .uxf-h:not(#_){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#detail .uxf-h:not(#_){display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-start;text-align:left}#detail .uxf-h>.u-hd:not(#_){flex:none;text-align:left;margin:0}#detail .uxf-h>small:not(#_){margin-left:auto;text-align:right}
 #detail .rs-h.uxf-h:not(#_){justify-content:flex-start;text-align:left}#detail .rs-h.uxf-h small{flex:1 1 auto}
 .uxf-ar{color:#5b8cff;font-size:12px;width:12px;flex:none}
 .uxf-hint{margin-left:auto;color:#8d88a3;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;white-space:nowrap}
