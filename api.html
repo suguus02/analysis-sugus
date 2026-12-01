@@ -3895,9 +3895,9 @@ function datesTab(){
   const tLbl=isTr?ppH(String(tName).split(' · ')):team?`<b>${esc(team)}</b>`:F?sideH(F.a,pA(F),'Trio'):'<b>All teams</b>';
   return `${mxOptsHTML()}<div class="msbw"><div class="msbar" data-noexport="1">
     <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
-    <div class="msb-c msb-pop msb-dd msb-team${F?(F.w>F.l?' msb-win':F.w<F.l?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${F?logo(F.a||'','msb-l'):''}<span class="msb-nm">${tLbl}<small>${team?'team filter on':'all teams'}</small></span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
+    <div class="msb-c msb-pop msb-dd msb-team${F?(F.w>F.l?' msb-win':F.w<F.l?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${F?logo(F.a||'','msb-l'):''}<span class="msb-nm">${tLbl}</span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
     <div class="msb-c msb-sc">${F?`<span class="${sc(F.w,F.l)}">${F.w}</span><i>–</i><span class="${sc(F.l,F.w)}">${F.l}</span>`:'<i>–</i>'}</div>
-    <div class="msb-c msb-pop msb-dd msb-riv${F?(F.l>F.w?' msb-win':F.l<F.w?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><span class="msb-sd r">${F?logo(F.b||'','msb-l'):''}<span class="msb-nm">${F?sideH(F.b,pB(F),'Rival'):'<b>—</b>'}<small>${L.length>1?L.length+' matches':'rival'}</small></span></span><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="msl"><div class="msl-hd">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l">${L.map(mrow).join('')}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div></div></div>
+    <div class="msb-c msb-pop msb-dd msb-riv${F?(F.l>F.w?' msb-win':F.l<F.w?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><span class="msb-sd r">${F?logo(F.b||'','msb-l'):''}<span class="msb-nm">${F?sideH(F.b,pB(F),'Rival'):'<b>—</b>'}</span></span><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="msl"><div class="msl-hd">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l">${L.map(mrow).join('')}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div></div></div>
     <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
   </div></div>
   ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
@@ -6664,6 +6664,10 @@ window.__p3show=window.__p3show||new Set();
     if(k==='__ban'){window.__p3show.add('__sec');const a=m.querySelector('.p3bs .add');run();if(a)a.click();return}
     if(k==='__sec'){window.__p3show.add('__sec');const a=m.querySelector('.p3newsec');run();if(a)a.click();return}
     window.__p3show.add(k);run();const c=[...m.querySelectorAll('.p3card')].find(c=>{const h=c.querySelector('h4');return h&&(h.firstChild?h.firstChild.textContent:h.textContent).trim()===k});if(c){const a=c.querySelector('.p3add');if(a)a.click()}});})();
+
+// rev303: account and API status next to Data check in the top bar (they overlapped the title in the filter strip)
+(function(){const mv=()=>{const sb=document.getElementById('sheetbar');if(!sb)return;let t=document.getElementById('topacct');if(!t){t=document.createElement('div');t.id='topacct';sb.appendChild(t)}else if(t.parentElement!==sb||t!==sb.lastElementChild)sb.appendChild(t);
+  for(const id of ['apiBadge','userBadge']){const e=document.getElementById(id);if(e&&e.parentElement!==t)t.appendChild(e)}};setInterval(mv,800);mv()})();
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
@@ -13348,6 +13352,17 @@ html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:is(.on,[
 .p3addbar span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
 .p3addbar button{background:transparent;border:1px dashed #4a4766;color:#cfcce0;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:0}
 .p3addbar button:hover{border-color:#5b8cff;color:#fff}
+/* rev303 */
+#topacct:empty{display:none!important}
+#topacct{display:flex;align-items:center;gap:14px;margin-left:10px;padding-left:14px;border-left:1px solid #2a2940;height:38px;white-space:nowrap}
+#topacct #apiBadge:not(#_){margin:0!important;font-size:12px}
+#topacct #userBadge:not(#_){margin:0!important;font-size:12px!important;color:#9a97ad}
+/* Tier list filter row: every control the same height and style */
+#detail .tl-opts:not(#_){display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+#detail .tl-opts label.lbl:not(#_){display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;font-size:12px;letter-spacing:.1em;color:#8d88a3}
+#detail .tl-opts :is(select,input[type=date]):not(#_),#detail .tl-opts>button:not(#_),#detail .tl-opts label>button:not(#_){height:38px;box-sizing:border-box;background:#121118;border:1px solid #3a3852;border-radius:0;color:#e8e6f0;font:inherit;font-size:13px;font-weight:600;padding:0 10px;letter-spacing:0;text-transform:none;min-width:0}
+#detail .tl-opts select:not(#_){min-width:170px}
+#detail .tl-opts .seg2:not(#_){height:38px;box-sizing:border-box;padding:3px}#detail .tl-opts .seg2>button:not(#_){padding:5px 14px}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
