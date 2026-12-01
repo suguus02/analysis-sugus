@@ -5128,11 +5128,8 @@ document.addEventListener('input',e=>{if(typeof tab==='undefined'||tab!=='scout'
     if(view==='stats'&&tab==='roster'&&typeof RS!=='undefined'){P.push(chip('','REGION',E(RS.reg||'–'),'g:[data-rs="reg"]'));P.push(chip('','PERIOD','Last '+RS.days+' days','g:[data-rs="days"]'));P.push(chip('','GAMES',{scrim:'Scrims',tour:'Tournament',all:'Scrims + tournament'}[RS.ty],'g:[data-rs="ty"]'));
       if(RS.days!==14||RS.ty!=='scrim'||RS.show!=='all'||RS.min!==5)P.push('<button type="button" class="cxr" data-cxx="all">Reset filters</button>');return P}
     if(view==='stats'&&tab==='match'&&typeof MXS!=='undefined'){var mt=msTeam||'',tr=String(mt).indexOf('trio:')===0;
-      P.push(chip('','DATE',E(fmtDate(dateSel)),'k:[data-calopen]'));
-      P.push(chip(mt?'team':'','TEAM',mt?(tr?E(msTeamLbl||'Trio'):lg(mt)+E(mt)):'All teams','k:[data-mspop="team"]',mt?'mxteam':''));
-      P.push(chip('','REGION',MXS.reg==='*'?'All':E(MXS.reg),'g:[data-mxsreg]',MXS.reg!=='*'?'mxreg':''));
-      P.push(chip('','SHOW',MXS.all?'All trios':'Picks teams','g:[data-mxsall]',MXS.all?'mxall':''));
-      if(mt||MXS.reg!=='*'||MXS.all)P.push('<button type="button" class="cxr" data-cxx="all">Reset filters</button>');return P}
+      // rev300: the big bar already shows date, team, region and show: nothing repeated here
+      return P}
     if(view==='stats'&&tab==='scout'&&typeof NM!=='undefined'){var us=p3Our();P.push(chip('team','TEAM',lg(us)+E(us),'panel'));if(NM.riv)P.push(chip('rv','RIVAL',lg(NM.riv)+E(NM.riv),'rival'))}
     else if(view==='stats'&&tab==='prep'&&typeof P3!=='undefined'){P.push(chip('','MAP',E(P3.map),'none'));P.push(chip(P3.riv?'rv':'','PAGE',P3.riv?lg(P3.riv)+'vs '+E(P3.riv):'General','none'))}
     else if(view==='pred'&&sel&&sel.a){P.push(chip('team','TEAMS',lg(sel.a)+E(sel.a)+' vs '+lg(sel.b)+E(sel.b),'none'))}
@@ -5756,13 +5753,13 @@ async function mgbPush(k,ids,names){const r=MGBD.rows[k];if(!r)return;const cfg=
     MGBD.msg='Saved';mgbPaint();setTimeout(()=>{if(MGBD.msg==='Saved'){MGBD.msg='';mgbPaint()}},2500)}
   catch(e){MGBD.msg='Not saved in the sheet: '+(e.message||e)+' (kept in this browser)';mgbPaint()}}
 function mgbPaint(){const box=document.getElementById('mgbBox');if(!box||!MGB)return;const G=mgbGet(),k=mgbFind(),r=k&&MGBD.rows[k];
-  const slot=(i,j)=>{const b=G[i][j],on=MGB.pop===i&&MGB.slot===j;return `<button type="button" class="mgb-sl${b?' fill':''}${on?' act':''}" data-mgbadd="${i}:${j}" title="${b?'Change '+esc(b):'Choose global ban '+(j+1)}">${b?`<span class="mgb-iw">${bimg(b,'mgb-i')}<u></u></span><b>${esc(b)}</b><i class="mgb-ed" aria-hidden="true">✎</i>`:`<small>Global</small><span class="mgb-ph0">+</span>`}</button>`};
+  const slot=(i,j)=>{const b=G[i][j],on=MGB.pop===i&&MGB.slot===j;return `<button type="button" class="mgb-sl${b?' fill':''}${on?' act':''}" data-mgbadd="${i}:${j}" title="${b?esc(b):'Global ban '+(j+1)}">${b?bimg(b,'mgb-i'):'<span class="mgb-ph0">+</span>'}</button>`};
   const side=i=>`<div class="mgb-s${i?' r':''}"><span class="mgb-n">${logo(/ \/ /.test(MGB.names[i]||'')?'':(MGB.names[i]||''),'mgb-lg')}<span>${esc(MGB.names[i])}</span></span><div class="mgb-l">${slot(i,0)}${slot(i,1)}</div></div>`;
   const all=new Set([...G[0],...G[1]].filter(Boolean).map(mkey)),q=MGB.q.trim().toLowerCase();
   const pop=MGB.pop>=0?`<div class="mgb-pop"><div class="mgb-ph"><b>Global ban ${MGB.slot+1} · ${esc(MGB.names[MGB.pop])}</b><input type="text" class="mgb-q" placeholder="Search a brawler" value="${esc(MGB.q)}" autocomplete="off" spellcheck="false">${G[MGB.pop][MGB.slot]?'<button type="button" class="mgb-clr" data-mgbclr>Empty this slot</button>':''}<button type="button" class="mgb-x" data-mgbclose>✕</button></div>
     <div class="mgb-g">${drNames().filter(n=>!q||n.toLowerCase().includes(q)).map(n=>`<button type="button" class="mgb-o" data-mgbpick="${esc(n)}"${all.has(mkey(n))?' disabled':''}>${bimg(n,'mgb-oi')}<span>${esc(n)}</span></button>`).join('')}</div></div>`:'';
   const st=MGBD.msg||(r&&r.by&&!r.dirty?`by ${esc(r.by)} · ${ppAgo(r.upd)}`:'');
-  box.innerHTML=`<div class="mgb-h"><b>Global bans</b>${st?`<em>${esc(st)}</em>`:''}</div><div class="mgb-row">${side(0)}${side(1)}</div>${pop}`;
+  box.innerHTML=`<div class="mgb-line">${side(0)}<span class="mgb-lb">Global bans${st?`<em>${esc(st)}</em>`:''}</span>${side(1)}</div>${pop}`; // rev299: one thin line
   const inp=box.querySelector('.mgb-q');if(inp){inp.addEventListener('input',()=>{MGB.q=inp.value;const pos=inp.selectionStart;mgbPaint();const n=document.querySelector('#mgbBox .mgb-q');if(n){n.focus();n.setSelectionRange(pos,pos)}});
     inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){const o=document.querySelector('#mgbBox .mgb-o:not([disabled])');if(o)o.click()}else if(ev.key==='Escape'){ev.stopPropagation();MGB.pop=-1;MGB.q='';mgbPaint()}});
     if(!matchMedia('(pointer:coarse)').matches&&document.activeElement!==inp)setTimeout(()=>inp.focus(),10)}}
@@ -5777,7 +5774,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||!MGB)r
   const cal=$('uxCal'),pg=$('rcal')&&$('rcal').closest('.pgrp');if(cal){const x=document.createElement('button');x.type='button';x.id='uxCalX';x.title='Close';x.textContent='✕';cal.appendChild(x)}if(pg&&cal)cal.appendChild(pg);
   const all=$('sheetAll');if(all&&cal){const w=document.createElement('div');w.className='uxcalx';w.appendChild(all);cal.appendChild(w)}})();
 function uxPerLabel(){const t=$('uxPerT');if(!t)return;if(!(RC.from&&RC.to)){t.textContent='–';return}const y1=String(RC.from).slice(0,4),y2=String(RC.to).slice(0,4),dm=d=>fmtDate(d).replace(/ \d{4}$/,'');t.innerHTML=`<small class="uxy">${y1===y2?y1:y1+' – '+y2}</small>${esc(dm(RC.from))} – ${esc(dm(RC.to))}`}
-function uxCal(open){const c=$('uxCal'),b=$('uxPer');if(!c)return;c.hidden=!open;b.setAttribute('aria-expanded',open?'true':'false');if(open){const r=b.getBoundingClientRect(),pr=b.closest('.panel').getBoundingClientRect();c.style.left=(r.left-pr.left)+'px'}}
+function uxCal(open){const c=$('uxCal'),b=$('uxPer');if(!c)return;c.hidden=!open;b.setAttribute('aria-expanded',open?'true':'false');if(open){const r=b.getBoundingClientRect(),pr=(b.closest('.panel,.fstrip')||document.body).getBoundingClientRect();c.style.left=(r.left-pr.left)+'px'}}
 document.addEventListener('click',e=>{const t=e.target;
   if(t.closest&&t.closest('#uxPer')){uxCal($('uxCal').hidden);return}
   if(t.closest&&t.closest('#uxRef')){const g=$('sheetGo');if(g)g.click();return}
@@ -10227,8 +10224,12 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   const rest=[...W.children].filter(n=>n!==L);rest.forEach(n=>Mn.appendChild(n));
   const show=document.createElement('button');show.type='button';show.className='sbshow';show.dataset.sbt='1';show.title='Show the panel with period, teams and maps';show.innerHTML='<span>☰</span> Filters';
   L.appendChild(A);L.appendChild(Mn);Mn.insertBefore(show,Mn.firstChild);
-  let off=false;try{off=localStorage.getItem('tvt:sboff')==='1'}catch(e){}
-  const set=v=>{off=v;document.body.classList.toggle('sb-off',off);try{localStorage.setItem('tvt:sboff',off?'1':'0')}catch(e){}};set(off);
+  // rev300: the side panel starts hidden on every tab; the main filters live in a strip on top (period, games, maps, season, account)
+  {const Sx=document.createElement('div');Sx.id='fstrip';Sx.className='fstrip';const ux=A.querySelector('.uxbar'),am=A.querySelector('#uxAllMaps'),cal=A.querySelector('#uxCal');
+   const f=document.createElement('div');f.className='fs-f';[ux,am].forEach(n=>n&&f.appendChild(n));Sx.appendChild(f);show.innerHTML='<span>☰</span> More filters';show.title='Teams, rivals and maps';Sx.appendChild(show);Sx.appendChild(hero);
+   Mn.insertBefore(Sx,Mn.firstChild);if(cal)Sx.appendChild(cal)}
+  let off=true;try{off=localStorage.getItem('tvt:sboff2')!=='0'}catch(e){}
+  const set=v=>{off=v;document.body.classList.toggle('sb-off',off);try{localStorage.setItem('tvt:sboff2',off?'1':'0')}catch(e){}};set(off);
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sbt]');if(!b)return;set(b.dataset.sbt==='0')});
 })();
 </script>
@@ -13268,6 +13269,40 @@ html body .nmmp .n span.nm-us:not(#_),html body .nmmp .n span.nm-th:not(#_){whit
 .mgb-n:not(#_){display:inline-flex;align-items:center;gap:8px}.mgb-s.r .mgb-n:not(#_){flex-direction:row-reverse}
 .mgb-n img.mgb-lg{width:24px;height:24px;object-fit:contain;flex:none}
 #detail .mxopts+.msbw .msbar{margin-top:8px}
+/* rev299: global bans in one thin line */
+#detail .mgb:not(#_){margin:10px 0 0;border:1px solid #2a2940;border-radius:0;background:#191827;padding:8px 14px}
+.mgb-line{display:flex;align-items:center;gap:12px}
+.mgb-line .mgb-s:not(#_){flex-direction:row;align-items:center;gap:10px;flex:0 1 auto;min-width:0}
+.mgb-line .mgb-s.r:not(#_){flex-direction:row-reverse}
+.mgb-line .mgb-n:not(#_){font-size:13px;color:#fff;letter-spacing:.02em}
+.mgb-line .mgb-l:not(#_){display:flex;gap:6px}
+.mgb-lb{flex:1;text-align:center;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8d88a3;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mgb-lb em{font-style:normal;font-size:10px;letter-spacing:0;text-transform:none;font-weight:500}
+.mgb-line .mgb-sl:not(#_){width:40px;height:40px;border-radius:0;border:1px dashed #3b3a5a;background:transparent;padding:0;gap:0}
+.mgb-line .mgb-sl.fill:not(#_){border:1px solid #e5484d}
+.mgb-line .mgb-sl .mgb-i:not(#_){width:36px;height:36px;border-radius:0}
+.mgb-line .mgb-ph0{color:#7c78a0;font-size:16px}
+@media (max-width:620px){.mgb-line{flex-wrap:wrap}.mgb-lb{order:-1;flex-basis:100%}}
+/* rev300: filter strip on top of every tab, side panel hidden by default */
+body.sb-off .sbar{display:none!important}
+.sbar .sbmini:not(#_){visibility:hidden}.sbar>section.panel[aria-label="Data"]:not(#_){display:none!important}
+@media (max-width:700px){#detail .u-hero:not(#_){grid-template-columns:1fr}#detail .u-tiles:not(#_){grid-template-columns:1fr 1fr!important;grid-column:1/-1}#fstrip header.hero:not(#_){margin:0!important}}
+#fstrip .uxcal:not(#_){top:calc(100% + 4px);width:auto;max-width:360px;border-radius:0}
+#fstrip.fstrip{position:relative;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#191827;border:1px solid #2a2940;padding:8px 12px;margin:0}
+#fstrip .fs-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+#fstrip .uxbar:not(#_){display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;padding:0;background:none;border:0}
+#fstrip #uxAllMaps:not(#_){display:flex;align-items:center;gap:8px;margin:0}
+#fstrip .sbshow:not(#_){display:inline-flex;align-items:center;gap:8px;background:#121118;border:1px solid #3a3852;border-radius:0;color:#e5e3f0;font-weight:700;font-size:13px;padding:8px 14px;cursor:pointer}
+#fstrip .sbshow:hover{border-color:#5b8cff}#fstrip .sbshow span{color:#5b8cff}
+body:not(.sb-off) #fstrip .sbshow{background:#1a2236;border-color:#5b8cff}
+#fstrip header.hero:not(#_){margin:0 0 0 auto!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;min-height:0!important;height:auto!important}
+#fstrip header.hero::before,#fstrip header.hero::after{display:none!important}
+#fstrip .herotext:not(#_){display:flex;align-items:center;gap:12px;padding:0!important;flex-wrap:wrap;justify-content:flex-end}
+#fstrip .herotext h1:not(#_){font-size:12px!important;letter-spacing:.16em!important;margin:0!important;color:#8d88a3}
+#fstrip #sheetInfo:not(#_){display:none}
+#fstrip #userBadge:not(#_){margin:0!important;font-size:12px}
+#fstrip .ssn:not(#_){margin:0;gap:6px}
+#fstrip .herotext>*:not(h1){margin:0!important}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
