@@ -13303,6 +13303,19 @@ body:not(.sb-off) #fstrip .sbshow{background:#1a2236;border-color:#5b8cff}
 #fstrip #userBadge:not(#_){margin:0!important;font-size:12px}
 #fstrip .ssn:not(#_){margin:0;gap:6px}
 #fstrip .herotext>*:not(h1){margin:0!important}
+/* rev301: one box style for the whole page (thin border, straight corners, no coloured corner marks; tournaments = yellow line on the left) */
+html body :is(header.hero,.cas-grp,.u-hero,.u-panel,.pdcol,.u-blk.uxdr,.mb1-r,.gt-wb,.rs-box,.gm.cdw,.mxd-wrap,.nmhero,.nmbox,.mx-s,.set.cd,.lsc,.mx-wrap,#detailpanel)::after,
+html body :is(header.hero,.cas-grp,.u-hero,.u-panel,.pdcol,.u-blk.uxdr,.mb1-r,.gt-wb,.rs-box,.gm.cdw,.mxd-wrap,.nmhero,.nmbox,.mx-s,.set.cd,.lsc,.mx-wrap,#detailpanel)::before{display:none!important}
+html body #detail :is(.cas-grp,.pdcol,.u-blk.uxdr,.mb1-r,.gt-wb,.rs-box,.mxd-wrap,.nmhero,.nmbox,.mx-s,.set.cd,.lsc,.mx-wrap,.cas-card,.tcard,.panel,.p3card,.dp-card,.sc-card):not(#_){border:1px solid #2a2940;border-radius:0}
+html body #detail :is(.mb1-r,.mx-s,.set.cd,.lsc,.gm.cdw).tour:not(#_){box-shadow:inset 3px 0 0 #facc15}
+html body #detail :is(button,input,select,textarea):not(.u-coin):not(.p3dot):not([class*=dot]):not(#_){border-radius:0}
+html body #detail :is([class*=box],[class*=card],[class*=chip],[class*=tile],[class*=pill],[class*=tag],[class*=seg],[class*=panel],[class*=pop]):not([class*=dot]):not(.u-coin):not(#_){border-radius:0}
+/* rev301: one style for every group of sub-tabs / options */
+html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs):not(#_){display:inline-flex;flex-wrap:wrap;gap:4px;background:#191827;border:1px solid #2a2940;padding:4px;border-radius:0;box-shadow:none}
+html body #detail .u-sub:not(#_){display:flex}
+html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:not(#_){background:transparent;border:0;border-radius:0;color:#cfcce0;font-weight:600;padding:7px 14px;box-shadow:none;min-height:0}
+html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:hover:not(#_){background:#262439;color:#fff}
+html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:is(.on,[aria-pressed=true],[aria-selected=true]):not(#_){background:#5b8cff;color:#fff}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
