@@ -6668,6 +6668,48 @@ window.__p3show=window.__p3show||new Set();
 // rev303: account and API status next to Data check in the top bar (they overlapped the title in the filter strip)
 (function(){const mv=()=>{const sb=document.getElementById('sheetbar');if(!sb)return;let t=document.getElementById('topacct');if(!t){t=document.createElement('div');t.id='topacct';sb.appendChild(t)}else if(t.parentElement!==sb||t!==sb.lastElementChild)sb.appendChild(t);
   for(const id of ['apiBadge','userBadge']){const e=document.getElementById(id);if(e&&e.parentElement!==t)t.appendChild(e)}};setInterval(mv,800);mv()})();
+
+// rev305: one bar on top of every tab: Period · Games · Team · Rivals · Maps · Competition/Region · Season · Share.
+// Team / Rivals / Competition open the teams part of the old left panel, Maps opens its maps part, both under the bar.
+(function(){
+  const lab=(k,t,cls)=>`<button type="button" class="fsx ${cls||''}" data-fsx="${k}"><span>${t}</span><b></b></button>`;
+  let open='';
+  const host=()=>document.getElementById('fsxpop');
+  function build(){const fs=document.getElementById('fstrip'),sc=document.getElementById('statsscope');if(!fs||!sc)return false;if(document.getElementById('fsxcells'))return true;
+    const f=fs.querySelector('.fs-f');const cells=document.createElement('div');cells.id='fsxcells';cells.innerHTML=lab('team','Team')+lab('riv','Rivals')+lab('maps','Maps')+lab('comp','Competition · Region');
+    const ux=f.querySelector('.uxbar');const g=ux&&ux.querySelector('.uxgames');if(g)g.after(cells);else f.appendChild(cells);
+    const pop=document.createElement('div');pop.id='fsxpop';pop.hidden=true;pop.appendChild(sc);fs.appendChild(pop);
+    const sh=f.querySelector('#uxShare');const hero=fs.querySelector('header.hero');if(sh&&hero)hero.after(sh);
+    return true}
+  const txt=e=>e?(e.textContent||'').replace(/\s+/g,' ').trim():'';
+  function labels(){const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
+    {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}}
+    const vis=getComputedStyle(sc).display!=='none'&&!sc.hidden;C.style.display=vis?'':'none';if(!vis&&open){close()}
+    const on=[...sc.querySelectorAll('.uxchips .uxchip.on')].map(x=>txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
+    const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length+' teams';
+    const img=on.length===1?sc.querySelector('.uxchips .uxchip.on img'):null;
+    const rv=sc.querySelector('.riv .seg2 button[aria-pressed=true],.riv .seg2 button.on');
+    const allMaps=sc.querySelector('.scm-r .toolrow .chip');const mOn=sc.querySelectorAll('.scm-r .mcol .on,.scm-r [aria-pressed=true].mt');
+    const nm=[...sc.querySelectorAll('.scm-r .mpk[aria-pressed=true]')].length;
+    const rows=sc.querySelectorAll('.grpbar .grprow');const act=r=>{const b=r&&r.querySelector('button[aria-pressed=true],button.on');return b?txt(b):'All'};
+    const rot=document.querySelector('#uxAllMaps button[aria-pressed=true]');
+    const set=(k,h)=>{const b=C.querySelector(`[data-fsx="${k}"] b`);if(b&&b.innerHTML!==h)b.innerHTML=h};
+    set('team',(img?`<img src="${img.src}" alt="">`:'')+teamL.replace(/</g,'&lt;')+' ▾');
+    set('riv',(rv?txt(rv):'All rivals')+' ▾');
+    set('maps',(nm?nm+(nm===1?' map':' maps'):(rot?txt(rot):'All maps'))+' ▾');
+    set('comp',act(rows[0])+' · '+act(rows[1])+' ▾');
+    document.querySelectorAll('[data-fsxrot]').forEach(x=>{const o=document.querySelectorAll('#uxAllMaps button')[+x.dataset.fsxrot];x.setAttribute('aria-pressed',o&&o.getAttribute('aria-pressed')==='true'?'true':'false')});
+    C.querySelectorAll('[data-fsx]').forEach(b=>b.classList.toggle('on',open===(b.dataset.fsx==='maps'?'maps':'team')&&!!open&&(b.dataset.fsx==='maps')===(open==='maps')))}
+  function close(){open='';const p=host();if(p)p.hidden=true;labels()}
+  function show(k){const p=host();if(!p)return;const which=k==='maps'?'maps':'team';if(open===which){close();return}open=which;p.hidden=false;p.className=which==='maps'?'fsx-maps':'fsx-team';
+    const b=document.querySelector(`#fsxcells [data-fsx="${k}"]`),fs=document.getElementById('fstrip');
+    if(b&&fs){const r=b.getBoundingClientRect(),fr=fs.getBoundingClientRect();const w=which==='maps'?Math.min(1180,fr.width-12):Math.min(560,fr.width-12);p.style.width=w+'px';p.style.left=Math.max(6,Math.min(r.left-fr.left,fr.width-w-6))+'px'}labels()}
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fsx]');if(b){e.preventDefault();show(b.dataset.fsx);return}
+    if(!open)return;const p=host();if(!e.target.isConnected)return;if(p&&p.contains(e.target))return;if(e.target.closest('#uxCal,.calpop,.uxcal,#uxAllMaps'))return;close()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open)close()});
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fsxrot]');if(!b)return;const o=document.querySelectorAll('#uxAllMaps button')[+b.dataset.fsxrot];if(o)o.click();setTimeout(labels,50)});
+  const go=()=>{if(!build()){setTimeout(go,400);return}document.body.classList.add('sb-off','fsx-on');labels();const sc=document.getElementById('statsscope');new MutationObserver(()=>{clearTimeout(go._t);go._t=setTimeout(labels,60)}).observe(sc,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed','style','hidden']});
+    new MutationObserver(()=>{clearTimeout(go._u);go._u=setTimeout(labels,60)}).observe(document.getElementById('uxAllMaps')||document.body,{subtree:true,attributes:true,childList:true});setInterval(labels,1500)};go()})();
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
@@ -13351,6 +13393,26 @@ html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:is(.on,[
 #detail .tl-opts :is(select,input[type=date]):not(#_),#detail .tl-opts>button:not(#_),#detail .tl-opts label>button:not(#_){height:38px;box-sizing:border-box;background:#121118;border:1px solid #3a3852;border-radius:0;color:#e8e6f0;font:inherit;font-size:13px;font-weight:600;padding:0 10px;letter-spacing:0;text-transform:none;min-width:0}
 #detail .tl-opts select:not(#_){min-width:170px}
 #detail .tl-opts .seg2:not(#_){height:38px;box-sizing:border-box;padding:3px}#detail .tl-opts .seg2>button:not(#_){padding:5px 14px}
+/* rev305: one bar on top */
+body.fsx-on #ctxbar:not(#_),body.fsx-on #fstrip .sbshow:not(#_),body.fsx-on .sbar:not(#_),body.fsx-on #fstrip .herotext h1:not(#_){display:none!important}
+#fsxcells{display:flex;flex-wrap:wrap;gap:4px}
+.fsx{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;min-height:48px;padding:5px 14px;background:#121118;border:1px solid #2a2940;border-radius:0;color:#e8e6f0;font:inherit;cursor:pointer;text-align:left}
+.fsx span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800}
+.fsx b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}.fsx b img{width:22px;height:22px;object-fit:contain}
+.fsx:hover{border-color:#4a4766}.fsx.on{border-color:#5b8cff;background:#1a2236}
+#fsxpop{position:absolute;top:calc(100% + 4px);z-index:70;background:#16151f;border:1px solid #5b8cff;box-shadow:0 14px 40px rgba(0,0,0,.6);padding:12px;max-height:75vh;overflow:auto}
+#fsxpop[hidden]{display:none!important}
+#fsxpop #statsscope:not(#_){margin:0;padding:0;border:0;background:none;box-shadow:none}
+#fsxpop #statsscope::before,#fsxpop #statsscope::after{display:none!important}
+#fsxpop .scmaps:not(#_){display:block!important}
+#fsxpop.fsx-team .scm-r:not(#_){display:none!important}#fsxpop.fsx-maps .scm-l:not(#_){display:none!important}
+#fsxpop .scm-l:not(#_),#fsxpop .scm-r:not(#_){width:100%!important;max-width:none!important;min-width:0!important}
+#fsxpop .sc-hint,#fsxpop .scm-r>.toolrow .msg{display:none!important}
+body.fsx-on #fstrip #uxAllMaps:not(#_){display:none!important}
+#fsxpop .fsx-rot{display:flex;align-items:center;gap:8px;margin:0 0 10px}#fsxpop .fsx-rot button:not(#_){white-space:nowrap}
+#fsxpop .uxchips:not(#_){display:flex;flex-wrap:wrap;gap:4px}
+#fsxpop .mcols:not(#_){display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:6px}
+#fstrip .uxshare:not(#_){margin:0}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
