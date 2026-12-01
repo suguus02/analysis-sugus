@@ -13210,6 +13210,22 @@ body:not(#_){background:#0b0a12}
 #detail section.u-panel table tr:nth-child(even) td{background:rgba(255,255,255,.025)}
 .gt-evo .ev-svg{max-height:230px;width:100%}
 #detail .gt-evo:not(#_){padding:12px 14px}
+/* rev294: Team Predictor: each team card goes on top of its table as a strip, so the tables get the full width (names and numbers were cut) */
+html body .cas-g7 .cas-grp:not(#_):not(#__),html body .cas-g7 .cas-grpb:not(#_):not(#__){grid-template-columns:minmax(0,1fr)!important}
+html body .cas .cas-g7 .cas-ht:not(#_):not(#__){order:-1;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:14px;padding:10px 16px!important}
+html body .cas .cas-g7 .cas-ht.r:not(#_):not(#__){flex-direction:row-reverse!important;text-align:right!important}
+html body .cas .cas-g7 .cas-ht img.l52:not(#_):not(#__){width:44px!important;height:44px!important}
+html body .cas .cas-g7 .cas-hn:not(#_):not(#__){align-items:flex-start;flex:1 1 auto}
+html body .cas .cas-g7 .cas-ht.r .cas-hn:not(#_):not(#__){align-items:flex-end}
+html body .cas .cas-g7 .cas-hw:not(#_):not(#__){margin:0!important;flex-direction:row;align-items:baseline;gap:10px}
+html body .cas .cas-g7 .cas-hw span:not(#_):not(#__){font-size:26px!important}
+html body .cas-t .cw:not(#_){width:50px}html body .cas-t .cw2:not(#_){width:58px}
+html body .cas-t th.num:not(#_),html body .cas-t td.num:not(#_){white-space:nowrap;overflow:visible;text-overflow:clip}
+html body .cas .cas-g7 .cas-ht:not(#_):not(#__){flex-wrap:nowrap;overflow:hidden}html body .cas .cas-g7 .cas-hw:not(#_):not(#__){flex-wrap:wrap;min-width:0}html body .cas .cas-g7 .cas-hw small:not(#_):not(#__){white-space:normal}
+/* rev294: Next match map list: the AVOID / THEIRS tag no longer runs over the next column */
+html body .nmmp:not(#_){grid-template-columns:38px minmax(0,1fr) auto;min-width:0}
+html body .nmmp .n:not(#_){min-width:0}
+html body .nmmp .n span.nm-us:not(#_),html body .nmmp .n span.nm-th:not(#_){white-space:normal}
 /* rev289: fold sections */
 .uxf-h{cursor:pointer;user-select:none}
 #detail .uxf-h:not(#_){display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-start;text-align:left}#detail .uxf-h>.u-hd:not(#_){flex:none;text-align:left;margin:0}#detail .uxf-h>small:not(#_){margin-left:auto;text-align:right}
@@ -13280,8 +13296,13 @@ body:not(#_){background:#0b0a12}
 @container (max-width:560px){.msbar:not(#_){grid-template-columns:minmax(0,1fr) 52px 52px minmax(0,1fr)}.msbar .msb-dt:not(#_){grid-column:1/-1;grid-row:1}.msbar .msb-tm:not(#_){grid-column:1/-1;grid-row:5;min-height:40px;flex-direction:row;gap:10px}
  .msbar .msb-team:not(#_){grid-column:1/-1;grid-row:2}.msbar .msb-lg:not(#_),.msbar .msb-n:not(#_){grid-row:3}.msbar .msb-dd:not(.msb-team):not(#_){grid-column:1/-1;grid-row:4}}
 /* rev278: player panels (3 side by side): the name column no longer collapses under the numbers */
-.u-pc .u-pbr .u-row:not(#_){grid-template-columns:20px 30px minmax(48px,1fr) auto auto 50px!important;gap:8px!important;padding:0 10px!important}
-.u-pc .u-pbr .u-row:not(#_) .u-ic{width:30px;height:30px}.u-pc .u-pbr .u-nm:not(#_){min-width:0;overflow:hidden}
+.u-pc .u-pbr .u-row:not(#_){grid-template-columns:14px 28px minmax(44px,1fr) 30px 30px 46px!important;gap:6px!important;padding:0 8px!important}
+.u-pc .u-pbr .u-row .u-n:not(#_){display:flex;flex-direction:column;align-items:center;min-width:0;overflow:hidden;line-height:1.1}
+.u-pc .u-pbr .u-row .u-n small:not(#_){font-size:9px;letter-spacing:0;margin:0;position:static}
+.u-pc .u-pbr .u-row .u-wr:not(#_){min-width:0;overflow:hidden;flex-direction:column;align-items:stretch;gap:3px}
+.u-pc .u-pbr .u-row .u-wr b:not(#_){text-align:right}
+.u-pc .u-pbr .u-row .u-wr span:not(#_){width:100%;margin:0}
+.u-pc .u-pbr .u-row:not(#_) .u-ic{width:28px;height:28px}.u-pc .u-pbr .u-nm:not(#_){min-width:0;overflow:hidden}
 .u-pc .u-pbr .u-nm:not(#_) b,.u-pc .u-pbr .u-nm:not(#_) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
 
 /* rev262 · style guide: one look for every tab
