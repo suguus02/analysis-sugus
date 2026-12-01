@@ -3893,14 +3893,13 @@ function datesTab(){
   const mrow=(e0,i)=>{const e=fl(e0);if(team){const r=e.w>e.l?'W':e.w<e.l?'L':'D';return `<button type="button" class="msl-r msl-m msl-m1${i===si?' on':''}" data-mxpick="${i}" data-q="${esc((nA(e)+' '+nB(e)).toLowerCase())}">${logo(e.b||'','l20')}<span class="msl-n">${sideH(e.b,pB(e),'Rival')}</span><span class="msl-wl ${r==='W'?'v':r==='L'?'d':''}">${r}</span><span class="msl-sc"><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msl-s">${mxHM(e.t0)}${e.tour?' · <em class="msl-t">T</em>':''}</span></button>`}
   return `<button type="button" class="msl-r msl-m${i===si?' on':''}" data-mxpick="${i}" data-q="${esc((nA(e)+' '+nB(e)).toLowerCase())}">${logo(e.a||'','l20')}<span class="msl-n">${sideH(e.a,pA(e),'Trio')}</span><span class="msl-sc"><b class="${sc(e.w,e.l)}">${e.w}</b>–<b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msl-n msl-nr">${sideH(e.b,pB(e),'Rival')}</span>${logo(e.b||'','l20')}<span class="msl-s">${mxHM(e.t0)}${e.tour?' · <em class="msl-t">T</em>':''}</span></button>`};
   const tLbl=isTr?ppH(String(tName).split(' · ')):team?`<b>${esc(team)}</b>`:F?sideH(F.a,pA(F),'Trio'):'<b>All teams</b>';
-  return `<div class="msbw"><div class="msbar" data-noexport="1">
+  return `${mxOptsHTML()}<div class="msbw"><div class="msbar" data-noexport="1">
     <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
     <div class="msb-c msb-pop msb-dd msb-team${F?(F.w>F.l?' msb-win':F.w<F.l?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${F?logo(F.a||'','msb-l'):''}<span class="msb-nm">${tLbl}<small>${team?'team filter on':'all teams'}</small></span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
     <div class="msb-c msb-sc">${F?`<span class="${sc(F.w,F.l)}">${F.w}</span><i>–</i><span class="${sc(F.l,F.w)}">${F.l}</span>`:'<i>–</i>'}</div>
     <div class="msb-c msb-pop msb-dd msb-riv${F?(F.l>F.w?' msb-win':F.l<F.w?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><span class="msb-sd r">${F?logo(F.b||'','msb-l'):''}<span class="msb-nm">${F?sideH(F.b,pB(F),'Rival'):'<b>—</b>'}<small>${L.length>1?L.length+' matches':'rival'}</small></span></span><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="msl"><div class="msl-hd">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l">${L.map(mrow).join('')}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div></div></div>
     <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
   </div></div>
-  ${mxOptsHTML()}
   ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
   ${mxDayTable(dateSel,team)}
     ${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}`;
@@ -5758,7 +5757,7 @@ async function mgbPush(k,ids,names){const r=MGBD.rows[k];if(!r)return;const cfg=
   catch(e){MGBD.msg='Not saved in the sheet: '+(e.message||e)+' (kept in this browser)';mgbPaint()}}
 function mgbPaint(){const box=document.getElementById('mgbBox');if(!box||!MGB)return;const G=mgbGet(),k=mgbFind(),r=k&&MGBD.rows[k];
   const slot=(i,j)=>{const b=G[i][j],on=MGB.pop===i&&MGB.slot===j;return `<button type="button" class="mgb-sl${b?' fill':''}${on?' act':''}" data-mgbadd="${i}:${j}" title="${b?'Change '+esc(b):'Choose global ban '+(j+1)}">${b?`<span class="mgb-iw">${bimg(b,'mgb-i')}<u></u></span><b>${esc(b)}</b><i class="mgb-ed" aria-hidden="true">✎</i>`:`<small>Global</small><span class="mgb-ph0">+</span>`}</button>`};
-  const side=i=>`<div class="mgb-s${i?' r':''}"><span class="mgb-n">${esc(MGB.names[i])}</span><div class="mgb-l">${slot(i,0)}${slot(i,1)}</div></div>`;
+  const side=i=>`<div class="mgb-s${i?' r':''}"><span class="mgb-n">${logo(/ \/ /.test(MGB.names[i]||'')?'':(MGB.names[i]||''),'mgb-lg')}<span>${esc(MGB.names[i])}</span></span><div class="mgb-l">${slot(i,0)}${slot(i,1)}</div></div>`;
   const all=new Set([...G[0],...G[1]].filter(Boolean).map(mkey)),q=MGB.q.trim().toLowerCase();
   const pop=MGB.pop>=0?`<div class="mgb-pop"><div class="mgb-ph"><b>Global ban ${MGB.slot+1} · ${esc(MGB.names[MGB.pop])}</b><input type="text" class="mgb-q" placeholder="Search a brawler" value="${esc(MGB.q)}" autocomplete="off" spellcheck="false">${G[MGB.pop][MGB.slot]?'<button type="button" class="mgb-clr" data-mgbclr>Empty this slot</button>':''}<button type="button" class="mgb-x" data-mgbclose>✕</button></div>
     <div class="mgb-g">${drNames().filter(n=>!q||n.toLowerCase().includes(q)).map(n=>`<button type="button" class="mgb-o" data-mgbpick="${esc(n)}"${all.has(mkey(n))?' disabled':''}>${bimg(n,'mgb-oi')}<span>${esc(n)}</span></button>`).join('')}</div></div>`:'';
@@ -13265,6 +13264,10 @@ html body .nmmp .n span.nm-us:not(#_),html body .nmmp .n span.nm-th:not(#_){whit
 .pps{display:inline-flex;flex-wrap:wrap;gap:3px;align-items:center;min-width:0;max-width:100%;vertical-align:middle}
 .pp{border:1px solid #3a3852;background:#232236;padding:0 6px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.92em;line-height:1.6;text-transform:none;letter-spacing:0;color:#e8e6f0}
 .msb-btn .pps{justify-content:center;margin-bottom:2px}.msb-btn .pp{font-size:12px}
+/* rev298: logos next to the names in the global bans; region / show above the bar */
+.mgb-n:not(#_){display:inline-flex;align-items:center;gap:8px}.mgb-s.r .mgb-n:not(#_){flex-direction:row-reverse}
+.mgb-n img.mgb-lg{width:24px;height:24px;object-fit:contain;flex:none}
+#detail .mxopts+.msbw .msbar{margin-top:8px}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
