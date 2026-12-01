@@ -6710,6 +6710,15 @@ window.__p3show=window.__p3show||new Set();
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fsxrot]');if(!b)return;const o=document.querySelectorAll('#uxAllMaps button')[+b.dataset.fsxrot];if(o)o.click();setTimeout(labels,50)});
   const go=()=>{if(!build()){setTimeout(go,400);return}document.body.classList.add('sb-off','fsx-on');labels();const sc=document.getElementById('statsscope');new MutationObserver(()=>{clearTimeout(go._t);go._t=setTimeout(labels,60)}).observe(sc,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed','style','hidden']});
     new MutationObserver(()=>{clearTimeout(go._u);go._u=setTimeout(labels,60)}).observe(document.getElementById('uxAllMaps')||document.body,{subtree:true,attributes:true,childList:true});setInterval(labels,1500)};go()})();
+
+// rev306: one colour per group of tabs (Team blue, Meta gold, tools green) on the active tab and the title lines
+(function(){const tick=()=>{const g=[...document.querySelectorAll('#sheetbar .sb-grp')];const i=g.findIndex(x=>x.querySelector('.sb-t.on'));const v=i<0?'0':String(i+1);if(document.body.dataset.grp!==v)document.body.dataset.grp=v};setInterval(tick,400);tick()})();
+// rev306: numbers aligned to the right in every table (columns where the cells are numbers)
+(function(){const NUM=/^[-+]?\d[\d.,]*\s*%?(\s*[–-]\s*\d[\d.,]*%?)?(\s*(sets?|games?|wins?|bans?|picks?))?$/i;let q=false;
+  const run=()=>{q=false;for(const t of document.querySelectorAll('#detail table:not([data-nr])')){const R=[...t.tBodies].flatMap(b=>[...b.rows]);if(!R.length)continue;t.dataset.nr='1';const n=Math.max(...R.map(r=>r.cells.length));
+    for(let c=0;c<n;c++){let num=0,all=0;for(const r of R){const x=r.cells[c];if(!x)continue;const tx=(x.innerText||'').replace(/\s+/g,' ').trim();if(!tx)continue;all++;const first=tx.split(' ')[0];if(NUM.test(tx)||(x.children.length<=2&&NUM.test(first)&&/^\d/.test(first)&&!/[a-z]{4,}/i.test(tx.replace(/(sets?|games?|wins?)/ig,''))))num++}
+      if(all&&num/all>=.8){for(const r of R){const x=r.cells[c];if(x)x.classList.add('nr')}const h=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(h&&h.cells[c]&&h.cells.length===n)h.cells[c].classList.add('nr')}}}};
+  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(run)}});const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
@@ -13413,6 +13422,14 @@ body.fsx-on #fstrip #uxAllMaps:not(#_){display:none!important}
 #fsxpop .uxchips:not(#_){display:flex;flex-wrap:wrap;gap:4px}
 #fsxpop .mcols:not(#_){display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:6px}
 #fstrip .uxshare:not(#_){margin:0}
+/* rev306: group colours + right-aligned numbers */
+body{--grp:#5b8cff}body[data-grp="2"]{--grp:#e0b23a}body[data-grp="3"]{--grp:#3fbf72}
+#sheetbar .sb-t.on:not(#_):not(#__){background:var(--grp)!important;color:#0d0c14!important;border-color:var(--grp)!important}
+#sheetbar .sb-grp:nth-of-type(1) .sb-t:hover{box-shadow:inset 0 -2px 0 #5b8cff}#sheetbar .sb-grp:nth-of-type(2) .sb-t:hover{box-shadow:inset 0 -2px 0 #e0b23a}#sheetbar .sb-grp:nth-of-type(3) .sb-t:hover{box-shadow:inset 0 -2px 0 #3fbf72}
+#detail :is(section.u-panel,section.panel)>header:not(#_):not(#__){border-left-color:var(--grp)}
+#detail .u-sub button:is([aria-selected=true],.on):not(#_):not(#__){background:var(--grp);color:#0d0c14}
+#detail table td.nr:not(#_),#detail table th.nr:not(#_){text-align:right!important}
+#detail table td.nr>*:not(#_){justify-content:flex-end;margin-left:auto}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
