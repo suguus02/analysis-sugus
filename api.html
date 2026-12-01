@@ -13241,18 +13241,6 @@ body:not(#_){background:#0b0a12}
 #detail section.u-panel table tr:nth-child(even) td{background:rgba(255,255,255,.025)}
 .gt-evo .ev-svg{max-height:230px;width:100%}
 #detail .gt-evo:not(#_){padding:12px 14px}
-/* rev294: Team Predictor: each team card goes on top of its table as a strip, so the tables get the full width (names and numbers were cut) */
-html body .cas-g7 .cas-grp:not(#_):not(#__),html body .cas-g7 .cas-grpb:not(#_):not(#__){grid-template-columns:minmax(0,1fr)!important}
-html body .cas .cas-g7 .cas-ht:not(#_):not(#__){order:-1;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:14px;padding:10px 16px!important}
-html body .cas .cas-g7 .cas-ht.r:not(#_):not(#__){flex-direction:row-reverse!important;text-align:right!important}
-html body .cas .cas-g7 .cas-ht img.l52:not(#_):not(#__){width:44px!important;height:44px!important}
-html body .cas .cas-g7 .cas-hn:not(#_):not(#__){align-items:flex-start;flex:1 1 auto}
-html body .cas .cas-g7 .cas-ht.r .cas-hn:not(#_):not(#__){align-items:flex-end}
-html body .cas .cas-g7 .cas-hw:not(#_):not(#__){margin:0!important;flex-direction:row;align-items:baseline;gap:10px}
-html body .cas .cas-g7 .cas-hw span:not(#_):not(#__){font-size:26px!important}
-html body .cas-t .cw:not(#_){width:50px}html body .cas-t .cw2:not(#_){width:58px}
-html body .cas-t th.num:not(#_),html body .cas-t td.num:not(#_){white-space:nowrap;overflow:visible;text-overflow:clip}
-html body .cas .cas-g7 .cas-ht:not(#_):not(#__){flex-wrap:nowrap;overflow:hidden}html body .cas .cas-g7 .cas-hw:not(#_):not(#__){flex-wrap:wrap;min-width:0}html body .cas .cas-g7 .cas-hw small:not(#_):not(#__){white-space:normal}
 /* rev294: Next match map list: the AVOID / THEIRS tag no longer runs over the next column */
 html body .nmmp:not(#_){grid-template-columns:38px minmax(0,1fr) auto;min-width:0}
 html body .nmmp .n:not(#_){min-width:0}
@@ -13487,7 +13475,20 @@ html body details>summary{font-size:13px;font-weight:600}
 html body .dr-wp .wp-h b{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 html body .dr-wp .wp-bar{flex:1 1 320px;min-width:280px;border-radius:0}
 html body .dr-wp .wp-bar span{white-space:nowrap}
-/* Team Predictor: the two teams side by side on top, then selected maps · duos · series below (nothing squeezed) */
+/* rev304: Team Predictor in one row on wide screens, like before: brawlers + team · selected maps · win chance + maps · duos · team + brawlers */
+@media (min-width:1500px){
+html body .cas-g7:not(#_):not(#__):not(#___){grid-template-columns:minmax(0,1.75fr) minmax(0,1fr) 190px minmax(0,1fr) minmax(0,1.75fr)!important;gap:8px}
+html body .cas-g7:not(#_):not(#__):not(#___)>*{order:0!important;min-width:0}
+html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(1){grid-column:1!important;grid-row:1!important}
+html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(5){grid-column:5!important;grid-row:1!important}
+html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(2){grid-column:2!important;grid-row:1!important}
+html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(4){grid-column:4!important;grid-row:1!important}
+html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(3){grid-column:3!important;grid-row:1!important;justify-self:stretch!important;align-self:start!important;width:auto!important;max-width:none!important}
+html body .cas-g7 .cas-grp:not(#_){grid-template-columns:minmax(0,1fr) 120px}
+html body .cas-g7 .cas-grpb:not(#_){grid-template-columns:120px minmax(0,1fr)}
+html body .cas-g7 .cas-midp .cas-wpr b:not(#_){font-size:22px}
+}
+@media (max-width:1499px){
 html body .cas-g7:not(#_):not(#__):not(#___){grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px}
 html body .cas-g7:not(#_):not(#__):not(#___)>*{order:0!important;min-width:0}
 html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(1){grid-column:1/4!important;grid-row:1!important}
@@ -13497,6 +13498,7 @@ html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(4){grid-column:3/5!impor
 html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(3){grid-column:5/7!important;grid-row:2!important;justify-self:stretch!important;align-self:start!important;width:auto!important;max-width:none!important}
 html body .cas-g7 .cas-grp:not(#_){grid-template-columns:minmax(0,1fr) 170px}
 html body .cas-g7 .cas-grpb:not(#_){grid-template-columns:170px minmax(0,1fr)}
+}
 html body .gt-sec>.lbl{font-size:12.5px!important;font-weight:800!important;letter-spacing:.14em!important;text-transform:uppercase;color:#e5e3f0!important}
 html body .h2.g,html body .h2.r,html body .h2{background:#141319!important;border:1px solid #24222f;border-radius:0!important}
 html body .h2.few{opacity:.5}
