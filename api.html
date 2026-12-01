@@ -6708,7 +6708,7 @@ window.__p3show=window.__p3show||new Set();
     if(!on&&open==='pp')close()}
   function labels(){placePP();const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
     {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}}
-    const vis=getComputedStyle(sc).display!=='none'&&!sc.hidden;C.style.display=vis?'':'none';if(!vis&&open&&open!=='pp'){close()}
+    const vis=getComputedStyle(sc).display!=='none'&&!sc.hidden&&!!sc.innerHTML.trim()&&!(typeof tab!=='undefined'&&['match','roster','prep','scout','plab','tier','report','caster','ideas'].includes(tab)&&typeof view!=='undefined'&&view==='stats');C.style.display=vis?'':'none';if(!vis&&open&&open!=='pp'){close()}
     const on=[...sc.querySelectorAll('.uxchips .uxchip.on')].map(x=>txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
     const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length+' teams';
     const img=on.length===1?sc.querySelector('.uxchips .uxchip.on img'):null;
