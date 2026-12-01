@@ -2987,7 +2987,7 @@ function tsOne(team,cls,D,o){
     <div class="u-cf"><div class="u-cfg2">${D.selects('Our brawlers','Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div>
       <div class="u-cfb">${resSeg()}${D.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${D.nSingles})</label>`:''}<span class="u-cfs">${D.summary}</span></div></div>
     ${compRows(D.log,team)}</section>`;
-  else if(TSS==='results')body=`<div class="u-blk uxres">${groupTab()}</div>`; // rev293: Results lives inside Team Stats
+  else if(TSS==='results')body=`<div class="u-blk uxres">${gtWithLineups(team)}</div>`; // rev293: Results lives inside Team Stats (rev310: lineup filter applies)
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
   return `${o.one?'':'<div class="segs" style="justify-content:center">'+o.teamSeg+'</div>'}<div class="u-ts">${rivBanner()}${hero}${sub}${body}
     <p class="foot" style="margin-top:4px">Picks and wins count sets (single games and draws excluded). Win rate = wins / picks. With few sets the percentages swing a lot.</p></div>`}
@@ -5900,10 +5900,14 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('[data-gmclose]')||t.id==='gmOv'){const ov=document.getElementById('gmOv');if(ov)ov.classList.remove('on');return}
   const x=t.closest('[data-gmx]');if(x){x.parentNode.classList.toggle('open')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const ov=document.getElementById('gmOv');if(ov)ov.classList.remove('on')}});
+// rev310: the lineup filter of Team Stats also applies to Results (only the sets of the chosen lineups of that team)
+let GT_KEEP=null;
+function gtWithLineups(team){let h='';try{const its=Engine.setList(ds,DB,team,mapsFilter()),LU=luApply(team,its,'',false);GT_KEEP=LU.act?{team,ids:new Set(LU.items.map(x=>x.i))}:null}catch(e){GT_KEEP=null}
+  try{h=groupTab()}finally{GT_KEEP=null}return h}
 function groupTab(){
   const T=groupTeams();
   if(!T.length)return '<p class="msg" style="margin:14px 0">Choose teams above ("Several teams together" lets you pick as many as you want).</p>';
-  const S=ds.matches.filter(m=>!m.s&&m.y!==0.5),rg=rangeOf(FULL),pc=(w,n)=>n?(100*w/n).toFixed(1).replace(/\.0$/,'')+'%':'–';
+  const S=ds.matches.filter(m=>!m.s&&m.y!==0.5&&(!GT_KEEP||!(m.a===GT_KEEP.team||m.b===GT_KEEP.team)||GT_KEEP.ids.has(m.i))),rg=rangeOf(FULL),pc=(w,n)=>n?(100*w/n).toFixed(1).replace(/\.0$/,'')+'%':'–';
   const sec=(t,body,note)=>`<div class="tc-sec gt-sec"><div class="lbl" style="align-self:stretch;display:block;text-align:center">${t}</div>${body}${note?`<p class="msg" style="font-size:11.5px;margin:6px 0 0;text-align:center">${note}</p>`:''}</div>`;
   const nmOf=g=>sheetName(g,(ds.names||{})[g])||g;
   const per={};for(const t of T)per[t]=[];
