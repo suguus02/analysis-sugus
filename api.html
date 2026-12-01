@@ -6673,7 +6673,7 @@ window.__p3show=window.__p3show||new Set();
 // Team / Rivals / Competition open the teams part of the old left panel, Maps opens its maps part, both under the bar.
 (function(){
   const lab=(k,t,cls)=>`<button type="button" class="fsx ${cls||''}" data-fsx="${k}"><span>${t}</span><b></b></button>`;
-  let open='';
+  let open='',openK='';
   const host=()=>document.getElementById('fsxpop');
   function build(){const fs=document.getElementById('fstrip'),sc=document.getElementById('statsscope');if(!fs||!sc)return false;if(document.getElementById('fsxcells'))return true;
     const f=fs.querySelector('.fs-f');const cells=document.createElement('div');cells.id='fsxcells';cells.innerHTML=lab('team','Team')+lab('riv','Rivals')+lab('maps','Maps')+lab('comp','Competition · Region');
@@ -6699,9 +6699,9 @@ window.__p3show=window.__p3show||new Set();
     set('maps',(nm?nm+(nm===1?' map':' maps'):(rot?txt(rot):'All maps'))+' ▾');
     set('comp',act(rows[0])+' · '+act(rows[1])+' ▾');
     document.querySelectorAll('[data-fsxrot]').forEach(x=>{const o=document.querySelectorAll('#uxAllMaps button')[+x.dataset.fsxrot];x.setAttribute('aria-pressed',o&&o.getAttribute('aria-pressed')==='true'?'true':'false')});
-    C.querySelectorAll('[data-fsx]').forEach(b=>b.classList.toggle('on',open===(b.dataset.fsx==='maps'?'maps':'team')&&!!open&&(b.dataset.fsx==='maps')===(open==='maps')))}
+    C.querySelectorAll('[data-fsx]').forEach(b=>b.classList.toggle('on',!!open&&b.dataset.fsx===openK))}
   function close(){open='';const p=host();if(p)p.hidden=true;labels()}
-  function show(k){const p=host();if(!p)return;const which=k==='maps'?'maps':'team';if(open===which){close();return}open=which;p.hidden=false;p.className=which==='maps'?'fsx-maps':'fsx-team';
+  function show(k){const p=host();if(!p)return;const which=k==='maps'?'maps':'team';if(open===which&&openK===k){close();return}open=which;openK=k;p.hidden=false;p.className=which==='maps'?'fsx-maps':'fsx-team';
     const b=document.querySelector(`#fsxcells [data-fsx="${k}"]`),fs=document.getElementById('fstrip');
     if(b&&fs){const r=b.getBoundingClientRect(),fr=fs.getBoundingClientRect();const w=which==='maps'?Math.min(1180,fr.width-12):Math.min(560,fr.width-12);p.style.width=w+'px';p.style.left=Math.max(6,Math.min(r.left-fr.left,fr.width-w-6))+'px'}labels()}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fsx]');if(b){e.preventDefault();show(b.dataset.fsx);return}
@@ -13385,7 +13385,7 @@ html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:is(.on,[
 /* rev303 */
 #topacct:empty{display:none!important}
 #topacct{display:flex;align-items:center;gap:14px;margin-left:10px;padding-left:14px;border-left:1px solid #2a2940;height:38px;white-space:nowrap}
-#topacct #apiBadge:not(#_){margin:0!important;font-size:12px}
+#topacct #apiBadge:not(#_):not(#__){margin:0!important;font-size:12px;position:static!important;transform:none!important;left:auto!important;top:auto!important}
 #topacct #userBadge:not(#_){margin:0!important;font-size:12px!important;color:#9a97ad}
 /* Tier list filter row: every control the same height and style */
 #detail .tl-opts:not(#_){display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
