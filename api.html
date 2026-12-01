@@ -6637,6 +6637,33 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
   let q=false;const go=()=>{q=false;run(document.getElementById('detail'));run(document.getElementById('gmOv'))};
   const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(go)}});
   const start=()=>{const d=document.getElementById('detail');if(!d){setTimeout(start,500);return}mo.observe(document.body,{childList:true,subtree:true});go()};start()})();
+
+// rev302: minimum text size 12px in the page content (tiny 8.5-10.5px labels were hard to read)
+(function(){let q=false;const run=()=>{q=false;const d=document.getElementById('detail');if(!d)return;
+  for(const el of d.querySelectorAll('*:not([data-fz])')){el.dataset.fz='1';if(/^(SVG|PATH|TEXT|TSPAN|IMG|G|LINE|RECT|CIRCLE|POLYLINE|I)$/i.test(el.tagName)&&el.tagName!=='I')continue;
+    let t=false;for(const n of el.childNodes)if(n.nodeType===3&&n.nodeValue.trim().length>1){t=true;break}if(!t)continue;
+    const fs=parseFloat(getComputedStyle(el).fontSize);if(fs&&fs<12)el.style.fontSize='12px'}};
+  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(run)}});
+  const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
+// rev302: Draft prep only shows what has content; the empty boxes go to one row of "+ add" buttons
+window.__p3show=window.__p3show||new Set();
+(function(){let q=false;const run=()=>{q=false;const m=document.querySelector('#detail .p3main');if(!m)return;
+  const cards=[...m.querySelectorAll('.p3card')];const hid=[];
+  for(const c of cards){const h=c.querySelector('h4');const name=h?(h.firstChild?h.firstChild.textContent:h.textContent).trim():'';const full=c.querySelector('img,.p3c:not(.p3add),textarea:not(:placeholder-shown)');
+    const show=full||window.__p3show.has(name);c.style.display=show?'':'none';if(!show&&name)hid.push([name,c])}
+  const emp=m.querySelector('.p3empty');const noIdeas=!!emp&&!window.__p3show.has('__sec');
+  for(const x of m.querySelectorAll('.p3grp,.p3bar,.p3newsec'))x.style.display=noIdeas?'none':'';if(emp)emp.style.display='none';
+  let bar=m.querySelector('.p3addbar');if(!bar){bar=document.createElement('div');bar.className='p3addbar';const top=m.querySelector('.p3top');if(top)top.before(bar);else m.appendChild(bar)}
+  const cap=s=>{const t=s.charAt(0)+s.slice(1).toLowerCase();return t.replace(/set ([a-z])$/,(m,x)=>'set '+x.toUpperCase())};
+  const items=hid.map(([n])=>`<button type="button" data-p3show="${n.replace(/"/g,'&quot;')}">+ ${cap(n)}</button>`);
+  if(noIdeas){items.push('<button type="button" data-p3show="__ban">+ Ban set</button>','<button type="button" data-p3show="__sec">+ Section</button>')}
+  const html=items.length?'<span>Add</span>'+items.join(''):'';if(bar.innerHTML!==html)bar.innerHTML=html;bar.style.display=items.length?'':'none'};
+  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(run)}});
+  const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go();
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-p3show]');if(!b)return;const k=b.dataset.p3show,m=document.querySelector('#detail .p3main');if(!m)return;
+    if(k==='__ban'){window.__p3show.add('__sec');const a=m.querySelector('.p3bs .add');run();if(a)a.click();return}
+    if(k==='__sec'){window.__p3show.add('__sec');const a=m.querySelector('.p3newsec');run();if(a)a.click();return}
+    window.__p3show.add(k);run();const c=[...m.querySelectorAll('.p3card')].find(c=>{const h=c.querySelector('h4');return h&&(h.firstChild?h.firstChild.textContent:h.textContent).trim()===k});if(c){const a=c.querySelector('.p3add');if(a)a.click()}});})();
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
 function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
@@ -13316,6 +13343,11 @@ html body #detail .u-sub:not(#_){display:flex}
 html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:not(#_){background:transparent;border:0;border-radius:0;color:#cfcce0;font-weight:600;padding:7px 14px;box-shadow:none;min-height:0}
 html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:hover:not(#_){background:#262439;color:#fff}
 html body #detail :is(.u-sub,.seg2,.rs-seg,.dw-tg,.p3tabs,.p3bs)>button:is(.on,[aria-pressed=true],[aria-selected=true]):not(#_){background:#5b8cff;color:#fff}
+/* rev302: Draft prep add row */
+.p3addbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#191827;border:1px solid #2a2940;padding:8px 10px;margin:0 0 10px}
+.p3addbar span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
+.p3addbar button{background:transparent;border:1px dashed #4a4766;color:#cfcce0;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:0}
+.p3addbar button:hover{border-color:#5b8cff;color:#fff}
 /* rev280: Match Selector bar */
 .msbar .calpop[hidden]{display:none!important}
 .cd-sumtg{display:flex;align-items:center;gap:8px;width:100%;background:#17161f;border:1px solid #2a2838;color:#e8e6f0;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 14px;cursor:pointer;margin:0 0 8px}
