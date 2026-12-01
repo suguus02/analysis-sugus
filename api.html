@@ -2168,7 +2168,16 @@ const MODE_COL={gemgrab:'#9a3df3',knockout:'#f7831c',hotzone:'#e33b50',heist:'#d
 const mcs=m=>MODE_COL[mkey(m)]?` style="border-color:${MODE_COL[mkey(m)]};border-width:2px"`:'';
 // rev309: teams / trios without a logo get the default logo in the colour of their region
 const LGREG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','China':'CHINA'};
-const logo=(t,cls,rg)=>IMGS[mkey(t)]?`<img class="${cls}" src="${IMGS[mkey(t)]}" alt="">`:(()=>{const r=LGREG[rg||(typeof REGION!=='undefined'&&REGION[t])||''];return r?`<img class="${cls}" src="${encodeURI('LOGOS EQUIPOS/PREDETERMINED LOGO '+r+'.png')}" alt="">`:''})()||(IMGS.predeterminedlogo?`<img class="${cls}" src="${IMGS.predeterminedlogo}" alt="">`:`<span class="ph ${cls}">${esc(String(t).replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase())}</span>`);
+const LGC={};let LGN=null,LGNk='';
+function lgRegOf(t){t=String(t||'').trim();if(!t)return '';const k0=(typeof ds!=='undefined'&&ds&&ds.matches?ds.matches.length:0);if(LGC.__k!==k0){for(const k in LGC)delete LGC[k];LGC.__k=k0}if(t in LGC)return LGC[t];let r='';
+  try{if(typeof REGION!=='undefined'&&REGION[t])r=REGION[t];else{const k=(typeof ds!=='undefined'&&ds&&ds.matches?ds.matches.length:0)+'|'+Object.keys(PLAYER_NAMES).length;
+    if(!LGN||LGNk!==k){LGN={};LGNk=k;const add=(g,n)=>{if(!g||!n)return;const key=String(n).trim().toLowerCase();(LGN[key]=LGN[key]||new Set()).add(String(g).toUpperCase())};
+      for(const g in PLAYER_NAMES)add(g,PLAYER_NAMES[g]);if(typeof ds!=='undefined'&&ds&&ds.names)for(const g in ds.names)add(g,ds.names[g]);if(typeof RSEG!=='undefined'&&RSEG)for(const g in RSEG)add(g,RSEG[g]&&RSEG[g].name);
+      try{const P=FULL&&FULL.pickPlayers||{};for(const tm in P)for(const p of P[tm]||[])for(const g of p.tags||[])add(g,p.name)}catch(e){}}
+    const parts=t.replace(/^TRIO\s*·\s*/i,'').split(/\s*(?:·|\/|,|\s{3,})\s*/).filter(Boolean);const tags=[];for(const n of parts){const S=LGN[n.toLowerCase()];if(S)tags.push(...S)}
+    if(tags.length&&typeof mxRegOf==='function')r=mxRegOf('',tags)}}catch(e){r=''}
+  if(Object.keys(LGC).length>4000)for(const k in LGC)delete LGC[k];return LGC[t]=r}
+const logo=(t,cls,rg)=>IMGS[mkey(t)]?`<img class="${cls}" src="${IMGS[mkey(t)]}" alt="">`:(()=>{const r=LGREG[rg||lgRegOf(t)||''];return r?`<img class="${cls}" src="${encodeURI('LOGOS EQUIPOS/PREDETERMINED LOGO '+r+'.png')}" alt="">`:''})()||(IMGS.predeterminedlogo?`<img class="${cls}" src="${IMGS.predeterminedlogo}" alt="">`:`<span class="ph ${cls}">${esc(String(t).replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase())}</span>`);
 const mimg=(name,cls)=>IMGS[mkey(name)]?`<img class="${cls}" src="${IMGS[mkey(name)]}" alt="" loading="lazy">`:'';
 const hasImg=name=>!!IMGS[mkey(name)];
 const bimg=(n,cls)=>IMGS['br'+mkey(n)]?`<img class="${cls||'bi'}" src="${IMGS['br'+mkey(n)]}" alt="${esc(n)}" title="${esc(n)}" loading="lazy">`:'';
@@ -3601,7 +3610,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
 function mxOptsHTML(){const regs=[...new Set(allTeams().map(t=>REGION[t]).filter(Boolean))].sort();
   return `<div class="mxs-row" data-noexport="1"><span class="mxs-l">Region</span><span class="rs-seg">${['*',...regs].map(r=>`<button type="button" data-mxsreg="${esc(r)}" aria-pressed="${MXS.reg===r}">${REGC[r]?`<i class="grp-rd" style="background:${REGC[r]}"></i>`:''}${r==='*'?'All':esc(rsRegShort(r))}</button>`).join('')}</span>
     <span class="mxs-l">Show</span><span class="rs-seg"><button type="button" data-mxsall="0" aria-pressed="${!MXS.all}" title="Only matches with a team of the Picks sheet">Picks teams</button><button type="button" data-mxsall="1" aria-pressed="${!!MXS.all}" title="Every trio of the data too: tryouts and rosters that are not in Picks">All trios</button></span></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxsreg],[data-mxsall]');if(!b)return;if(b.dataset.mxsreg!=null)MXS.reg=b.dataset.mxsreg;else{const was=MXS.all;MXS.all=b.dataset.mxsall==='1';if(was&&!MXS.all){msTeam='';msTeamLbl='';mxSelK='';msNone=true}}store.set('tvt:mxs',JSON.stringify(MXS));_msK=null;mxOpen=0;renderDetail()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxsreg],[data-mxsall]');if(!b)return;if(b.dataset.mxsreg!=null){if(MXS.reg!==b.dataset.mxsreg){msTeam='';msTeamLbl='';mxSelK='';msNone=true}MXS.reg=b.dataset.mxsreg}else{const was=MXS.all;MXS.all=b.dataset.mxsall==='1';if(was&&!MXS.all){msTeam='';msTeamLbl='';mxSelK='';msNone=true}}store.set('tvt:mxs',JSON.stringify(MXS));_msK=null;mxOpen=0;renderDetail()});
 let msNone=false; // rev296: after All trios → Picks teams nothing is chosen until a team is picked
 function msIndex(){const k=ds.matches.length+'|'+(ds.matches[0]&&ds.matches[0].i)+'|'+allTeams().length+'|'+MXS.all;if(_msK===k&&_msV)return _msV;
   const T=new Set(allTeams()),V={};
