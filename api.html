@@ -13566,6 +13566,16 @@ html[data-theme="graphite"] #sheetbar .sb-grp:nth-of-type(1){--gm:#7d8796}html[d
 .ntc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
 .ntc-t{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #2a2940;background:#1b1a28;font:inherit;font-weight:700;color:#eee;cursor:pointer;text-align:left;min-width:0}
 .ntc-t:hover{border-color:var(--refc,#5b8cff)}.ntc-t img{width:30px;height:30px;object-fit:contain;flex:none}.ntc-t span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ntc-t small{margin-left:auto;color:#8a88a0;font-weight:600}
+/* rev315: Match Selector levels — filters row, match bar band, global bans, summary strip, set cards */
+#detail .mxs-row:not(#_){padding:0 0 14px;margin-bottom:16px;border-bottom:1px solid #34324a}
+#detail .msbar .msb-c:not(#_):not(#__){background:#3d3a55}
+#detail .msbar .msb-c.msb-sc:not(#_):not(#__){background:#2b2940}
+#detail .msbar .msb-c.msb-dt:not(#_):not(#__),#detail .msbar .msb-c.msb-tm:not(#_):not(#__){background:#2b2940}
+#detail .gm.cdw.msm:not(#_){border-left:4px solid var(--grp)!important;margin-top:16px;padding-top:12px}
+#detail .mgb:not(#_):not(#__){background:#262439;border:1px solid #3a3852}
+#detail .cd-sumtg:not(#_):not(#__){background:#1c1a2a;border:1px solid #2e2c42;margin-top:10px}
+#detail .set.cd .cd-head:not(#_):not(#__){background:#2e2c44}
+#detail .set.cd:not(#_):not(#__){background:#151420;border-color:#2e2c42}
 /* rev307: team header pieces, share image, search */
 .th-l{font-size:13px;color:#9a98ad;margin-top:2px}.th-l b{font-weight:800}
 .th-f{display:flex;align-items:center;gap:4px;margin-top:6px}.th-f>span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
