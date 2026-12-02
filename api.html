@@ -6733,7 +6733,7 @@ window.__p3show=window.__p3show||new Set();
     if(!open)return;const p=host();if(!e.target.isConnected)return;if(p&&p.contains(e.target))return;if(e.target.closest('#uxCal,.calpop,.uxcal,#uxAllMaps'))return;close()},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open)close()});
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fsxrot]');if(!b)return;const o=document.querySelectorAll('#uxAllMaps button')[+b.dataset.fsxrot];if(o)o.click();setTimeout(labels,50)});
-  const go=()=>{if(!build()){setTimeout(go,400);return}document.body.classList.add('sb-off','fsx-on');labels();const sc=document.getElementById('statsscope');new MutationObserver(()=>{clearTimeout(go._t);go._t=setTimeout(labels,60)}).observe(sc,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed','style','hidden']});
+  const go=()=>{if(!build()){setTimeout(go,400);return}document.body.classList.add('sb-off','fsx-on');labels();const sc=document.getElementById('statsscope');const mo2=new MutationObserver(()=>{try{labels()}catch(e){}mo2.takeRecords()});mo2.observe(sc,{subtree:true,childList:true});new MutationObserver(()=>{clearTimeout(go._t);go._t=setTimeout(labels,60)}).observe(sc,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed','style','hidden']});
     new MutationObserver(()=>{clearTimeout(go._u);go._u=setTimeout(labels,60)}).observe(document.getElementById('uxAllMaps')||document.body,{subtree:true,attributes:true,childList:true});setInterval(labels,1500)};go()})();
 
 // rev306: one colour per group of tabs (Team blue, Meta gold, tools green) on the active tab and the title lines
