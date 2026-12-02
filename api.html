@@ -6708,7 +6708,7 @@ window.__p3show=window.__p3show||new Set();
     if(P){P.style.display=(on&&!isR)?'':'none';const b=P.querySelector('b');const lab=window.P3ON?'Map':'Map to prepare';P.querySelector('span').textContent=lab;const h2=document.querySelector('#detail .p3hd h2');const v=(h2&&h2.textContent.trim())||((typeof PP!=='undefined'&&PP.map)?PP.map:'Choose');if(b&&b.textContent!==v+' ▾')b.textContent=v+' ▾'}
     if(!on&&open==='pp')close()}
   function labels(){try{placePP()}catch(e){}const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
-    {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}const rw=mr&&mr.querySelector('.fsx-rot'),ch=mr&&mr.querySelector('.toolrow>[data-sm=""]');if(rw&&ch){rw.querySelectorAll('[data-sm=""]').forEach(x=>{if(x!==ch)x.remove()});rw.appendChild(ch)}}
+    {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}const rw=mr&&mr.querySelector('.fsx-rot'),ch=mr&&mr.querySelector('.toolrow>[data-sm=""]');if(rw&&ch){rw.querySelectorAll('[data-sm=""]').forEach(x=>{if(x!==ch)x.remove()});if(ch.parentElement!==rw)rw.appendChild(ch);if(ch.textContent!=='Clear selection')ch.textContent='Clear selection';const hid=ch.getAttribute('aria-pressed')==='true';if(ch.hidden!==hid)ch.hidden=hid}}
     const vis=getComputedStyle(sc).display!=='none'&&!sc.hidden&&!!sc.innerHTML.trim()&&!(()=>{const tb=document.querySelector('.tabbtn[aria-selected="true"]'),mv=document.querySelector('.mnav[aria-selected="true"]'),at=tb?tb.dataset.tab:'',av=mv?mv.dataset.view:'stats';return av==='stats'&&['match','roster','prep','scout','plab','tier','report','caster','ideas'].includes(at)})();C.style.display=vis?'':'none';if(!vis&&open&&open!=='pp'){close()}
     const on=[...sc.querySelectorAll('.uxchips .uxchip.on')].map(x=>txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
     const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length+' teams';
@@ -13557,7 +13557,7 @@ html[data-theme="graphite"] #sheetbar .sb-grp:nth-of-type(1){--gm:#7d8796}html[d
 #fsxpop .fsx-rot .mxs-l:not(#_){font-size:12px;margin-right:4px}
 #fsxpop .fsx-rot .rs-seg:not(#_){flex:none;display:inline-flex}
 #fsxpop .fsx-rot :is(.rs-seg button,.chip):not(#_):not(#__){padding:8px 16px!important;font-size:13px!important;white-space:nowrap;min-width:max-content;margin:0}
-#fsxpop .fsx-rot .chip:not(#_){margin-left:8px!important}
+#fsxpop .fsx-rot .chip:not(#_){margin-left:8px!important}#fsxpop .fsx-rot .chip[hidden]:not(#_){display:none!important}
 #fsxpop:not(#_){padding:16px 18px!important}
 #fsxpop .scm-r>.toolrow>.lbl:not(#_){display:none!important}
 .ntc{border:1px solid #2a2940;background:#141320;padding:22px 24px;margin:4px 0}
