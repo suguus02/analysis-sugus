@@ -6583,7 +6583,7 @@ function renderDetail(){
   $('statsscope').innerHTML=(tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
   const nd=tab!=='roster'&&tab!=='plab'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
   const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
-  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?'<div class="nodata">CHOOSE A TEAM<small>No team is selected. Pick one in the panel on the left or with the button below.</small><button type="button" class="btn" style="margin-top:14px" data-cx="team1" onclick="tpOpen(\'one\')">Choose a team</button></div>':nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
+  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?noTeamHTML():nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
   applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();try{uxFold()}catch(e){}selPersist();
 }
 $('statsscope').addEventListener('click',e=>{
@@ -6708,7 +6708,7 @@ window.__p3show=window.__p3show||new Set();
     if(P){P.style.display=(on&&!isR)?'':'none';const b=P.querySelector('b');const lab=window.P3ON?'Map':'Map to prepare';P.querySelector('span').textContent=lab;const h2=document.querySelector('#detail .p3hd h2');const v=(h2&&h2.textContent.trim())||((typeof PP!=='undefined'&&PP.map)?PP.map:'Choose');if(b&&b.textContent!==v+' ▾')b.textContent=v+' ▾'}
     if(!on&&open==='pp')close()}
   function labels(){try{placePP()}catch(e){}const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
-    {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}}
+    {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}const rw=mr&&mr.querySelector('.fsx-rot'),ch=mr&&mr.querySelector('.toolrow>[data-sm=""]');if(rw&&ch){rw.querySelectorAll('[data-sm=""]').forEach(x=>{if(x!==ch)x.remove()});rw.appendChild(ch)}}
     const vis=getComputedStyle(sc).display!=='none'&&!sc.hidden&&!!sc.innerHTML.trim()&&!(()=>{const tb=document.querySelector('.tabbtn[aria-selected="true"]'),mv=document.querySelector('.mnav[aria-selected="true"]'),at=tb?tb.dataset.tab:'',av=mv?mv.dataset.view:'stats';return av==='stats'&&['match','roster','prep','scout','plab','tier','report','caster','ideas'].includes(at)})();C.style.display=vis?'':'none';if(!vis&&open&&open!=='pp'){close()}
     const on=[...sc.querySelectorAll('.uxchips .uxchip.on')].map(x=>txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
     const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length+' teams';
@@ -9566,6 +9566,14 @@ function tpRender(){
   (document.querySelector('.wrap')||document.body).appendChild(el);
   if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>{const q=$('tpQ');if(q)q.focus()},30)}
 function tpClose(){TP=null;const o=$('teamov');if(o)o.remove()}
+// rev314: no team chosen -> the teams are listed right there to click (with a region filter)
+let NTR='*';
+function noTeamHTML(){const RG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','China':'China'};let T=[];try{T=allTeams().filter(t=>!rsVT().some(v=>v.name===t))}catch(e){T=allTeams()}
+  const L=T.map(t=>({t,r:RG[lgRegOf(t)]||''})),regs=['APAC','China','EMEA','NA','SA'].filter(r=>L.some(x=>x.r===r));if(NTR!=='*'&&!regs.includes(NTR))NTR='*';
+  const S=L.filter(x=>NTR==='*'||x.r===NTR).sort((a,b)=>a.t.localeCompare(b.t));
+  return `<div class="ntc"><div class="ntc-h">CHOOSE A TEAM</div><div class="ntc-s">No team is selected.</div>${regs.length>1?`<div class="ntc-rg">${['*',...regs].map(r=>`<button type="button" data-ntreg="${r}"${NTR===r?' class="on"':''}>${r==='*'?'All':r}</button>`).join('')}</div>`:''}<div class="ntc-g">${S.map(x=>`<button type="button" class="ntc-t" data-ntpick="${esc(x.t)}">${logo(x.t,'ntc-lg')}<span>${esc(x.t)}</span><small>${x.r}</small></button>`).join('')}</div></div>`}
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-ntreg]');if(r){NTR=r.dataset.ntreg;const c=document.querySelector('#detail .ntc');if(c)c.outerHTML=noTeamHTML();return}
+  const p=e.target.closest&&e.target.closest('[data-ntpick]');if(p){oneTeam=p.dataset.ntpick;store.set('tvt:selT',JSON.stringify([oneTeam]));clrF();renderDetail()}});
 function tpOpen(kind){TP=/^cb:/.test(kind)?{mode:'cb',key:kind.slice(3),slot:null,got:0}:kind==='pairA'?{mode:'pair',slot:null,got:0}:kind==='pairB'?{mode:'pair',slot:'B',got:0}:{mode:kind,slot:null,got:0};tpRender()}
 document.addEventListener('click',e=>{
   const sw=e.target.closest&&e.target.closest('[data-tpswap]');if(sw){$('swap').click();return}
@@ -13528,6 +13536,36 @@ html[data-theme="graphite"] #sheetbar .sb-grp:nth-of-type(1){--gm:#7d8796}html[d
 #detail :is(section.u-panel,section.panel)>header:not(#_) :is(.u-hd,small){color:#fff}
 #detail .u-hero:not(#_):not(#__){border-left:4px solid var(--grp)!important}
 #detail section.u-panel table tr:nth-child(even) td:not(#_){background:rgba(255,255,255,.035)}
+
+/* rev314: top bar — lines between tabs, group labels in the theme colour, same-height cells, games type dropdown, team chooser */
+#sheetbar .sb-t:not(#_){position:relative}
+#sheetbar .sb-t+.sb-t::before{content:'';position:absolute;left:-2px;top:22%;height:56%;border-left:1px solid rgba(255,255,255,.28);pointer-events:none}
+#sheetbar .sb-grp>i:not(#_):not(#__){background:var(--refc,#5b8cff);color:#0b0b0b!important;padding:5px 9px!important;margin-right:6px;font-weight:800}
+#fstrip .uxbar>:is(.uxper,.uxref,#uxGT):not(#_),#fsxcells .fsx:not(#_){height:52px!important;min-height:52px!important;box-sizing:border-box}
+#fstrip #uxRef:not(#_):not(#__){width:52px!important;border-radius:0}
+#fstrip #uxPer:not(#_){display:flex!important;align-items:center;gap:12px;padding:0 14px!important}
+#fstrip #uxPer i:not(#_){font-size:12px;letter-spacing:.12em}
+#fstrip #uxPerT:not(#_){display:flex;align-items:center;gap:12px;font-size:15px;font-weight:800}
+#fstrip #uxPer .uxy:not(#_):not(#__){display:inline!important;font-size:12px;letter-spacing:.06em;color:#cfcfcf!important}
+#fstrip .uxgames:not(#_){display:none!important}
+#fsxcells [data-fsx=comp]:not(#_){display:none!important}
+#uxGT{position:relative}
+.uxgt-l{position:fixed;z-index:2000;background:#16151f;border:1px solid var(--refc,#5b8cff);min-width:200px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.uxgt-l button{display:block;width:100%;text-align:left;padding:10px 14px;font:inherit;font-weight:700;color:#e8e6f0;background:none;border:0;border-top:1px solid #262433;cursor:pointer}
+.uxgt-l button:first-child{border-top:0}.uxgt-l button:hover{background:#24222f}.uxgt-l button.on{background:var(--refc,#5b8cff);color:#0b0b0b}
+#fsxpop .fsx-rot:not(#_){gap:12px;margin:0 0 14px;padding:2px 2px 0}
+#fsxpop .fsx-rot .mxs-l:not(#_){font-size:12px;margin-right:4px}
+#fsxpop .fsx-rot .rs-seg:not(#_){flex:none;display:inline-flex}
+#fsxpop .fsx-rot :is(.rs-seg button,.chip):not(#_):not(#__){padding:8px 16px!important;font-size:13px!important;white-space:nowrap;min-width:max-content;margin:0}
+#fsxpop .fsx-rot .chip:not(#_){margin-left:8px!important}
+#fsxpop:not(#_){padding:16px 18px!important}
+#fsxpop .scm-r>.toolrow>.lbl:not(#_){display:none!important}
+.ntc{border:1px solid #2a2940;background:#141320;padding:22px 24px;margin:4px 0}
+.ntc-h{font-size:13px;font-weight:800;letter-spacing:.14em;color:#fff}.ntc-s{color:#9a98ad;margin:4px 0 14px;font-size:13px}
+.ntc-rg{display:flex;border:1px solid #2a2940;width:max-content;margin-bottom:14px}.ntc-rg button{font:inherit;font-weight:700;font-size:13px;color:#cfcde0;background:none;border:0;padding:7px 14px;cursor:pointer}.ntc-rg button.on{background:var(--refc,#5b8cff);color:#0b0b0b}
+.ntc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.ntc-t{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #2a2940;background:#1b1a28;font:inherit;font-weight:700;color:#eee;cursor:pointer;text-align:left;min-width:0}
+.ntc-t:hover{border-color:var(--refc,#5b8cff)}.ntc-t img{width:30px;height:30px;object-fit:contain;flex:none}.ntc-t span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ntc-t small{margin-left:auto;color:#8a88a0;font-weight:600}
 /* rev307: team header pieces, share image, search */
 .th-l{font-size:13px;color:#9a98ad;margin-top:2px}.th-l b{font-weight:800}
 .th-f{display:flex;align-items:center;gap:4px;margin-top:6px}.th-f>span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
@@ -13764,4 +13802,23 @@ html body .hmc.e{background:transparent;border-color:transparent;color:#4a4760}
   const r=[...sb.querySelectorAll('.sb-t')].find(b=>b.textContent.trim()==='Rosters');const a=document.createElement('a');a.id='sbVod';a.className='sb-t';a.href='vod.html';a.textContent='VOD review';a.setAttribute('data-tip','Review videos: mark pushes, errors and rotations, draw on the image and write notes for the team');a.style.textDecoration='none';
   (r&&r.parentNode||sb).appendChild(a);return true}
  const t=setInterval(()=>{if(go())clearInterval(t)},300)})();
+</script>
+<script>
+/* rev314: Games type as a dropdown cell; group labels take the refresh button colour */
+(function(){
+  function refc(){const r=document.getElementById('uxRef');if(r){const c=getComputedStyle(r).backgroundColor;if(c&&c!=='rgba(0, 0, 0, 0)')document.body.style.setProperty('--refc',c)}}
+  function lab(){const b=document.querySelector('#fType button[aria-pressed="true"]');return b?b.textContent.trim():'All'}
+  function mk(){const host=document.querySelector('#fstrip .uxbar');const cells=document.getElementById('fsxcells');if(!host||!cells)return;
+    let g=document.getElementById('uxGT');if(!g){g=document.createElement('button');g.type='button';g.id='uxGT';g.className='fsx';g.innerHTML='<span>Games type</span><b></b>';host.insertBefore(g,cells)}
+    const t=lab()+' ▾',b=g.querySelector('b');if(b.textContent!==t)b.textContent=t;refc()}
+  function close(){const l=document.querySelector('.uxgt-l');if(l)l.remove()}
+  document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('#uxGT');const o=e.target.closest&&e.target.closest('[data-uxgt]');
+    if(o){const b=document.querySelector('#fType button[data-ty="'+o.dataset.uxgt+'"]');close();if(b)b.click();setTimeout(mk,50);return}
+    if(g){if(document.querySelector('.uxgt-l')){close();return}const r=g.getBoundingClientRect(),cur=(document.querySelector('#fType button[aria-pressed="true"]')||{dataset:{}}).dataset.ty||'all';
+      const l=document.createElement('div');l.className='uxgt-l';l.style.left=r.left+'px';l.style.top=(r.bottom+2)+'px';
+      l.innerHTML=[...document.querySelectorAll('#fType button')].map(b=>'<button type="button" data-uxgt="'+b.dataset.ty+'"'+(b.dataset.ty===cur?' class="on"':'')+'>'+b.textContent.trim()+'</button>').join('');document.body.appendChild(l);return}
+    if(!(e.target.closest&&e.target.closest('.uxgt-l')))close()},true);
+  window.addEventListener('scroll',close,true);
+  setInterval(mk,700);document.addEventListener('DOMContentLoaded',()=>setTimeout(mk,300));
+})();
 </script>
