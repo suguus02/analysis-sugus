@@ -8646,7 +8646,7 @@ const DAYMS=864e5;
 function chkRun(){
   const FX=FULL;if(!FX||!FX.matches)return null;const F=noSh(FX);
   const last=F.matches[F.matches.length-1]||{};
-  const key=F.matches.length+'|'+(F.picksSig||'')+'|'+last.i+'|'+(F.syncedAt||'')+'|'+(store.get(OVRK)||'');
+  const key=F.matches.length+'|'+(F.picksSig||'')+'|'+last.i+'|'+(F.syncedAt||'')+'|'+(store.get(OVRK)||'')+'|'+(RSEG?Object.keys(RSEG).length:'-');
   if(CHK.key===key&&CHK.res)return CHK.res;
   const R={bad:[],warn:[],rows:[],unk:[],maps:[],brs:[],conf:[],noTimeDates:[]};
   const ms=F.matches,sets=ms.filter(m=>!m.s),singles=ms.length-sets.length;
@@ -8727,7 +8727,7 @@ function chkRun(){
   R.amb=Object.values(amb).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const unres=R.amb.filter(e=>!ovrGet(O,e.k,e.c));
   if(unres.length)R.warn.push(`${plural(unres.length,'lineup')} (${plural(unres.reduce((a,e)=>a+e.n,0),'set')}) fit two teams, each with 2 of the 3 tags. They are counted for the first team until you pick one in "Ambiguous lineups" below.`);
-  R.n=R.bad.length+R.warn.length;
+  {const cu=cupoInfo();if(cu&&cu.pct>=80)(cu.pct>=95?R.bad:R.warn).push(`You follow ${cu.jug} players: about ${num(cu.dia)} API calls a day out of the 20,000 Google allows (${cu.pct}%). Above the limit no new games arrive until the next day: remove some tags from SEGUIMIENTO or Picks.`)}R.n=R.bad.length+R.warn.length;
   CHK={key,res:R};return R;
 }
 function chkBadge(){
@@ -8747,6 +8747,12 @@ function oneSideHTML(){if(!ds)return '';const off=M.D.off,L={},MI={};for(const m
   const pl=(N,T)=>[0,1,2].map(k=>`<span class="os-p">${nm((N||[])[k],(T||[])[k])}<small>${esc((T||[])[k]||'')}</small></span>`).join('');
   return `<p class="msg" style="margin:0 0 8px">${plural(U.length,'set')} in the period. Usually one of the rival's players is a sub or has a tag that is not under that team in Picks: add the tag to the team (or mark the player as a sub) and the set will count for both teams.</p>
    <div class="tablewrap"><table class="rank tiny chk-t"><thead><tr><th>Date</th><th>Counted for</th><th>Its players</th><th>Rival players</th><th>Score</th><th>Why</th></tr></thead><tbody>${U.slice(0,60).map(({x,t,why})=>{const m=MI[x.i]||{};return `<tr><td>${fmtDate(x.d)}${m.t?'<br><small>'+mxHM(m.t)+'</small>':''}</td><td>${logo(t,'l20')} ${esc(t)}</td><td>${pl(x.myNames,x.myTags)}</td><td>${pl(x.opNames,x.opTags)}</td><td>${esc(x.sc||'')}</td><td class="os-w">${esc(why)}</td></tr>`}).join('')}</tbody></table></div>${U.length>60?'<p class="msg">Showing the newest 60.</p>':''}`}
+// rev318: how close the players followed (Picks teams + SEGUIMIENTO) are to Google's 20,000 calls a day (same sums as the Apps Script)
+function cupoInfo(){if(!RSEG){try{rsSegLoad().then(()=>{try{CHK.key=null;if(typeof view!=='undefined'&&view==='check')renderCheck()}catch(e){}})}catch(e){}return null}
+  const F=FULL;if(!F)return null;const rk=F.rank||{},seen=new Set();let n=0,T=0;
+  for(const [k,tg] of Object.entries(Object.assign({},F.knownTags||{},F.official||{}))){if(rk[String(k).toUpperCase()]===2)continue;const g=(tg||[]).filter(t=>t&&!seen.has(t));g.forEach(t=>seen.add(t));if(g.length){n++;T+=g.length}}
+  const S=Object.keys(RSEG).filter(t=>!seen.has(t)).length,pv=Math.min(n,60),ciclo=5*pv+(T<=180?T:pv)+S,dia=ciclo*48+1000;
+  return{jug:seen.size+S,dia,pct:Math.round(100*dia/20000),caben:Math.max(0,Math.floor((18000-dia)/48))}}
 function checkHTML(){
   const R=chkRun();
   if(!R)return '<section class="panel"><p class="msg">The data is still loading.</p></section>';
@@ -8761,7 +8767,7 @@ function checkHTML(){
   const list=(a,empty)=>a.length?`<div class="chk-chips">${a.map(([n,c])=>`<span class="chk-chip">${esc(n)} <small>${c} uses</small></span>`).join('')}</div>`:`<p class="msg">${empty}</p>`;
   return `<section class="panel chk"><h2 class="ttl" style="margin-top:0">Data check</h2>${head}
     <div class="tc-kpis" style="margin:12px 0">${kv('Rounds read',num(ov.rows))}${kv('Sets',num(ov.sets))}${kv('Single games (not counted)',num(ov.singles))}${kv('Duplicate rows ignored',num(ov.dups))}${kv('Sets without time',num(ov.noTime),ov.noTime?'draw':'')}${kv('Latest set',ov.last?fmtDate(ov.last):'–',ov.ago>=3?'draw':'')}</div>
-    <p class="msg" style="margin:0 0 4px">${esc(info)}</p><p class="msg" style="margin:0">Game types: ${tyTxt||'–'}${ov.first?' · first set '+fmtDate(ov.first):''}</p>
+    <p class="msg" style="margin:0 0 4px">${esc(info)}</p>${(()=>{const cu=cupoInfo();return cu?`<p class="msg" style="margin:0 0 4px">Players followed: <b>${cu.jug}</b> · about ${num(cu.dia)} API calls a day of 20,000 (<b style="color:${cu.pct>=95?'#e5534b':cu.pct>=80?'#e0b23a':'#4cc36a'}">${cu.pct}%</b>)${cu.caben?` · room for about ${cu.caben} more tags`:' · no room for more tags'}</p>`:''})()}<p class="msg" style="margin:0">Game types: ${tyTxt||'–'}${ov.first?' · first set '+fmtDate(ov.first):''}</p>
     <h3 class="sec-h">Selected teams (column B)</h3>
     <div class="tablewrap"><table class="rank tiny chk-t"><thead><tr><th>Team</th><th>Tournament</th><th>Region</th><th class="num">Tags</th><th class="num">Sets</th><th class="num">Last set</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="msg">–</td></tr>'}</tbody></table></div>
     <h3 class="sec-h">Trios that play a lot and are not in Picks</h3>${triHTML(R)}
