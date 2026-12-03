@@ -162,6 +162,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7}
 .ctl .rate.on{border-color:#a855f7;background:#24143a}
 .tl{position:relative;height:52px;margin-top:10px;background:#0d0c12;border:1px solid #24222f;cursor:pointer}
 .tl .pl{position:absolute;top:0;bottom:0;left:0;background:rgba(168,85,247,.14);border-right:2px solid #a855f7;pointer-events:none}
+.tl{touch-action:none;user-select:none}.tl.drag{cursor:grabbing}.tl.drag .pl{background:rgba(168,85,247,.22)}
+.ctl .btn:disabled{opacity:.35;cursor:default}#muteB.on{color:#f87171}
 .tl i{position:absolute;top:7px;width:5px;height:28px;margin-left:-2px;cursor:pointer}
 .tl i.on{outline:2px solid #fff;outline-offset:1px}
 .tl i.dim{opacity:.2}
@@ -316,39 +318,43 @@ const P={kind:'',v:null,yt:null,ready:false,
   dur(){if(this.kind==='file')return this.v.duration||0;if(this.yt&&this.ready)return this.yt.getDuration()||0;return 0},
   seek(t){t=Math.max(0,Math.min(this.dur()||t,t));if(this.kind==='file')this.v.currentTime=t;else if(this.yt&&this.ready)this.yt.seekTo(t,true)},
   rate(r){if(this.kind==='file')this.v.playbackRate=r;else if(this.yt&&this.ready)this.yt.setPlaybackRate(r)},
+  mute(on){if(this.kind==='file'&&this.v)this.v.muted=on;else if(this.yt&&this.ready){on?this.yt.mute():this.yt.unMute()}},
   frame(){return this.kind==='file'?1/30:.1},
   destroy(){try{if(this.yt)this.yt.destroy()}catch(e){}if(this.v&&this.v.src&&this.v.src.startsWith('blob:'))URL.revokeObjectURL(this.v.src);this.kind='';this.v=null;this.yt=null;this.ready=false}};
 let ytApi=null;
 const loadYT=()=>ytApi||(ytApi=new Promise(res=>{window.onYouTubeIframeAPIReady=()=>res(window.YT);const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)}));
 const fileCache={};   // review id -> File chosen in this visit
 // ---------------- review screen
-const S={rid:'',sel:'',ft:{},fp:'',tool:'',col:COLS[0],draft:null,rate:1};
+const S={rid:'',sel:'',ft:{},fp:'',tool:'',col:COLS[0],draft:null,rate:1,mute:ls.get('tvt:vodmute','0')==='1',hist:[],fut:[],snap:{},drag:false};
+const DURS=[1,2,3,5,10],DDEF=3;const mdur=m=>+m.d||DDEF;
 function marks(){return Object.values(DB.mk[S.rid]||{}).filter(m=>!m.del).sort((a,b)=>a.t-b.t)}
 function visible(){return marks().filter(m=>(!Object.keys(S.ft).length||S.ft[m.ty])&&(!S.fp||m.pl===S.fp))}
 function openReview(rid){
   if(P.kind)P.destroy();
-  const r=DB.rv[rid];view={rid};S.rid=rid;S.sel='';S.tool='';S.ft={};S.fp='';
+  const r=DB.rv[rid];view={rid};S.rid=rid;S.sel='';S.tool='';S.ft={};S.fp='';S.hist=[];S.fut=[];S.snap={};snapAll();
   $('#app').innerHTML=`<div class="rh"><a class="btn sm" href="#">← All reviews</a><div><h2>${esc(r.title||'Review')}</h2><div class="m">${esc([r.team&&r.opp?r.team+' vs '+r.opp:r.team||r.opp,r.map,r.date,'by '+(r.owner||r.by||'?')].filter(Boolean).join(' · '))}</div></div><span class="sp"></span><span class="sv" id="svst"></span><button class="btn sm" id="cpLink">Copy link</button><button class="btn sm" id="edRv">Edit</button></div>
   <div class="rw"><div>
    <div class="stage" id="stage"><div class="hud" id="hud"></div><div class="hit" id="hit"></div><canvas id="cv"></canvas>
     <div class="tools" id="tools"><button data-tool="arrow" title="Arrow (A)">➜</button><button data-tool="circle" title="Circle (C)">◯</button><button data-tool="rect" title="Zone (Z)">▭</button><button data-tool="pen" title="Free hand (F)">✎</button><button data-tool="text" title="Text (T)">T</button><button data-act="undo" title="Undo the last drawing (Ctrl+Z)">⟲</button><button data-act="clear" title="Clear the drawing of this mark">✕</button><div class="cols">${COLS.map(c=>`<i data-col="${c}" style="background:${c}"></i>`).join('')}</div></div></div>
    <div class="ctl"><button class="btn" data-sk="-5" title="Back 5 s (←)">⏪ 5s</button><button class="btn" data-sk="-f" title="One frame back (,)">‹ frame</button><button class="btn pri" id="pp" title="Play / pause (Space)">▶</button><button class="btn" data-sk="f" title="One frame forward (.)">frame ›</button><button class="btn" data-sk="5" title="Forward 5 s (→)">5s ⏩</button>
-     ${[.25,.5,1,1.5,2].map(x=>`<button class="btn rate" data-rate="${x}">${x}×</button>`).join('')}<span class="t" id="tm">0:00 / 0:00</span><span class="sp"></span><button class="btn" id="prevM" title="Previous mark ([)">◀ mark</button><button class="btn" id="nextM" title="Next mark (])">mark ▶</button></div>
+     ${[.25,.5,1,1.5,2].map(x=>`<button class="btn rate" data-rate="${x}">${x}×</button>`).join('')}<button class="btn" id="muteB" title="Sound on / off (M)"></button><button class="btn" id="undoB" title="Undo (Ctrl+Z)">⟲</button><button class="btn" id="redoB" title="Redo (Ctrl+Y)">⟳</button><span class="t" id="tm">0:00 / 0:00</span><span class="sp"></span><button class="btn" id="prevM" title="Previous mark ([)">◀ mark</button><button class="btn" id="nextM" title="Next mark (])">mark ▶</button></div>
    <div class="tl" id="tl"><div class="pl" id="plh"></div></div>
    <div class="keys" id="keys">${TYPES.map(t=>`<button data-add="${t[0]}" title="Add a ${t[1]} mark at this moment"><kbd>${t[2]}</kbd><i style="background:${t[3]}"></i>${t[1]}</button>`).join('')}<span>Space play · ← → 5 s · , . frame · [ ] marks · A C Z F T draw</span></div>
   </div>
   <div class="side"><div class="card"><h3>MARKS <small id="mcnt"></small></h3><div class="flt" id="fty"></div><div class="flt" id="fpl"></div><div class="ml" id="ml"></div></div></div></div>`;
   $('#edRv').onclick=()=>formReview(DB.rv[rid]);
   $('#cpLink').onclick=()=>{const u=location.href.split('#')[0]+'#r='+rid;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link copied: send it to your teammates')).catch(()=>prompt('Copy this link',u))};
-  setSaved();bindStage();renderSide();setupSource();drawTL();}
+  setSaved();bindStage();renderSide();setupSource();drawTL();syncUR();syncMute();}
+function syncMute(){const b=$('#muteB');if(b){b.textContent=S.mute?'🔇':'🔊';b.classList.toggle('on',S.mute)}}
+function toggleMute(){S.mute=!S.mute;ls.set('tvt:vodmute',S.mute?'1':'0');P.mute(S.mute);syncMute()}
 function setupSource(){
   const r=DB.rv[S.rid],st=$('#stage');
   st.querySelectorAll('video,.yt,.pick').forEach(e=>e.remove());
   if(r.src==='yt'){P.kind='yt';const d=document.createElement('div');d.className='yt';d.id='ytp';st.insertBefore(d,st.firstChild);
-    loadYT().then(YT=>{P.yt=new YT.Player('ytp',{videoId:r.yt,playerVars:{controls:0,rel:0,modestbranding:1,playsinline:1,disablekb:1,iv_load_policy:3},events:{onReady:()=>{P.ready=true;P.rate(S.rate)},onError:()=>toast('YouTube could not play this video (private, or embedding not allowed).',5000)}})});
+    loadYT().then(YT=>{P.yt=new YT.Player('ytp',{videoId:r.yt,playerVars:{controls:0,rel:0,modestbranding:1,playsinline:1,disablekb:1,iv_load_policy:3},events:{onReady:()=>{P.ready=true;P.rate(S.rate);P.mute(S.mute)},onError:()=>toast('YouTube could not play this video (private, or embedding not allowed).',5000)}})});
     return}
   const f=fileCache[S.rid]||(pendingFile&&r.file&&pendingFile.name===r.file.name?pendingFile:null);
-  if(f){fileCache[S.rid]=f;pendingFile=null;P.kind='file';const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);st.insertBefore(v,st.firstChild);P.v=v;v.addEventListener('loadedmetadata',()=>{P.rate(S.rate);drawTL()});v.addEventListener('error',()=>toast('This browser cannot play that video file. Try an .mp4 (H.264) recording.',6000));return}
+  if(f){fileCache[S.rid]=f;pendingFile=null;P.kind='file';const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);st.insertBefore(v,st.firstChild);P.v=v;v.muted=S.mute;v.addEventListener('loadedmetadata',()=>{P.rate(S.rate);drawTL()});v.addEventListener('error',()=>toast('This browser cannot play that video file. Try an .mp4 (H.264) recording.',6000));return}
   const k=document.createElement('div');k.className='pick';
   k.innerHTML=`<b>Open the video file of this review</b><span class="msg">${esc(r.file?r.file.name:'')}${r.file&&r.file.size?' · '+(r.file.size/1048576).toFixed(0)+' MB':''}</span><span class="msg">The video is not stored online: choose your copy of the same recording, or drag it here.</span><label class="btn pri">Choose file<input type="file" accept="video/*" class="hidden"></label>`;
   st.appendChild(k);
@@ -358,9 +364,17 @@ function setupSource(){
 // ---------------- marks
 function addMark(ty){if(!P.kind||(P.kind==='yt'&&!P.ready)||(P.kind==='file'&&!P.v)){toast('Open the video first');return}
   P.pause();const m={id:uid(),rid:S.rid,t:Math.round(P.time()*10)/10,ty,pl:'',note:'',dr:[],author:USER};
-  (DB.mk[S.rid]=DB.mk[S.rid]||{})[m.id]=m;put('vodm|'+S.rid+'|'+m.id,m);S.sel=m.id;renderSide(true);drawTL();paint()}
-function saveMark(m){put('vodm|'+S.rid+'|'+m.id,m);drawTL()}
-function delMark(m){m.del=1;put('vodm|'+S.rid+'|'+m.id,m);delete DB.mk[S.rid][m.id];if(S.sel===m.id)S.sel='';renderSide();drawTL();paint()}
+  (DB.mk[S.rid]=DB.mk[S.rid]||{})[m.id]=m;put('vodm|'+S.rid+'|'+m.id,m);S.snap[m.id]=S.snap[m.id]===undefined?null:S.snap[m.id];remember(m);S.sel=m.id;renderSide(true);drawTL();paint()}
+const mjs=m=>JSON.stringify(m,(k,v)=>k==='upd'||k==='by'?undefined:v);   // what the mark is, without the save stamp
+function snapAll(){for(const m of Object.values(DB.mk[S.rid]||{}))if(!(m.id in S.snap))S.snap[m.id]=m.del?null:mjs(m)}
+function remember(m){const after=m.del?null:mjs(m),before=m.id in S.snap?S.snap[m.id]:null;if(before===after)return;S.hist.push({id:m.id,before,after});if(S.hist.length>200)S.hist.shift();S.fut=[];S.snap[m.id]=after;syncUR()}
+function restore(id,json){const cur=DB.mk[S.rid]&&DB.mk[S.rid][id];let m;if(json==null){m=Object.assign({},cur||{id,rid:S.rid},{del:1});delete (DB.mk[S.rid]||{})[id];if(S.sel===id)S.sel=''}else{m=JSON.parse(json);delete m.del;(DB.mk[S.rid]=DB.mk[S.rid]||{})[id]=m}
+  put('vodm|'+S.rid+'|'+id,m);S.snap[id]=json;if(json!=null&&P.kind){P.pause();P.seek(m.t)}renderSide();drawTL();paint();syncUR()}
+function undo(){const h=S.hist.pop();if(!h){toast('Nothing to undo');return}S.fut.push(h);restore(h.id,h.before)}
+function redo(){const h=S.fut.pop();if(!h){toast('Nothing to redo');return}S.hist.push(h);restore(h.id,h.after)}
+function syncUR(){const u=$('#undoB'),r=$('#redoB');if(u)u.disabled=!S.hist.length;if(r)r.disabled=!S.fut.length}
+function saveMark(m){put('vodm|'+S.rid+'|'+m.id,m);remember(m);drawTL()}
+function delMark(m){m.del=1;put('vodm|'+S.rid+'|'+m.id,m);remember(m);delete DB.mk[S.rid][m.id];if(S.sel===m.id)S.sel='';renderSide();drawTL();paint()}
 function selMark(id,seek){S.sel=id;const m=DB.mk[S.rid]&&DB.mk[S.rid][id];if(m&&seek){P.pause();P.seek(m.t)}renderSide(true);drawTL();paint()}
 function renderSide(focus){
   const all=marks(),L=visible(),r=DB.rv[S.rid];
@@ -373,6 +387,7 @@ function renderSide(focus){
     return `<div class="mk${on?' on':''}" data-mk="${m.id}"><span class="t">${fmt(m.t)}</span><i style="background:${t.c}"></i><div><b>${t.n}</b> <small>${m.pl?'· '+esc(m.pl)+' ':''}${m.dr&&m.dr.length?'· drawing ':''}· ${esc(m.author||m.by||'')}</small>${on?'':`<p>${m.note?esc(m.note):'<span style="color:#8f8ba8">+ add a note</span>'}</p>`}</div>
     ${on?`<div class="ed"><div class="chips">${TYPES.map(x=>`<button class="${m.ty===x[0]?'on':''}" data-sty="${x[0]}"><i style="background:${x[3]}"></i>${x[1]}</button>`).join('')}</div>
       ${pls.length||true?`<div class="chips"><button class="${m.pl?'':'on'}" data-spl="">Team</button>${(r.players||[]).map(p=>`<button class="${m.pl===p?'on':''}" data-spl="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
+      <div class="chips"><span class="lbl" style="align-self:center;margin-right:4px">ON SCREEN</span>${DURS.map(x=>`<button class="${mdur(m)===x?'on':''}" data-sdur="${x}">${x}s</button>`).join('')}</div>
       <textarea id="mnote" placeholder="What happened? What should we do instead?">${esc(m.note||'')}</textarea>
       <div class="row"><button class="btn sm" data-mt="-1">−1s</button><button class="btn sm" data-mt="now" title="Move the mark to the current moment of the video">Set to now</button><button class="btn sm" data-mt="1">+1s</button><span class="sp"></span><button class="btn sm dan" data-mdel="1">Delete</button><button class="btn sm" data-mclose="1">Done</button></div>
       <small>Draw on the video with the tools on the right of the image: the drawing belongs to this mark.</small></div>`:''}</div>`}).join(''):`<p class="msg">${all.length?'No marks with these filters.':'No marks yet. Play the video and press <b>P</b>, <b>E</b>, <b>R</b>, <b>G</b>, <b>D</b>, <b>B</b> or <b>N</b> at each moment you want to talk about.'}</p>`;
@@ -383,6 +398,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!view||!t.closest)retu
   const mk=t.closest('.mk');if(mk&&!mk.classList.contains('on')){selMark(mk.dataset.mk,true);return}
   const m=S.sel&&DB.mk[S.rid]&&DB.mk[S.rid][S.sel];if(!m)return;
   const sty=t.closest('[data-sty]');if(sty){m.ty=sty.dataset.sty;saveMark(m);renderSide();return}
+  const sdu=t.closest('[data-sdur]');if(sdu){m.d=+sdu.dataset.sdur;saveMark(m);renderSide();paint();return}
   const spl=t.closest('[data-spl]');if(spl){m.pl=spl.dataset.spl;saveMark(m);renderSide();return}
   const mt=t.closest('[data-mt]');if(mt){m.t=Math.max(0,Math.round((mt.dataset.mt==='now'?P.time():m.t+ +mt.dataset.mt)*10)/10);P.seek(m.t);saveMark(m);renderSide();return}
   if(t.closest('[data-mdel]')){if(confirm('Delete this mark?'))delMark(m);return}
@@ -394,8 +410,13 @@ function drawTL(){const tl=$('#tl');if(!tl)return;const d=P.dur()||Math.max(60,.
   const step=d>1800?300:d>600?120:d>240?60:30;let h='';for(let s=step;s<d;s+=step)h+=`<em style="left:${100*s/d}%">${fmt(s)}</em>`;
   h+=marks().map(m=>`<i data-tlm="${m.id}" class="${m.id===S.sel?'on':''}${V.has(m.id)?'':' dim'}" style="left:${100*m.t/d}%;background:${(TY[m.ty]||TY.note).c}" title="${fmt(m.t)} · ${esc((TY[m.ty]||TY.note).n)}${m.note?' · '+esc(m.note.slice(0,60)):''}"></i>`).join('');
   tl.insertAdjacentHTML('beforeend',h)}
-document.addEventListener('click',e=>{const tl=e.target.closest&&e.target.closest('#tl');if(!tl)return;const i=e.target.closest('[data-tlm]');if(i){selMark(i.dataset.tlm,true);return}
-  const r=tl.getBoundingClientRect(),d=P.dur();if(d){P.seek(d*(e.clientX-r.left)/r.width);if(S.sel){S.sel='';renderSide();drawTL()}}});
+document.addEventListener('click',e=>{const tl=e.target.closest&&e.target.closest('#tl');if(!tl)return;const i=e.target.closest('[data-tlm]');if(i){selMark(i.dataset.tlm,true);return}});
+// timeline: press and drag to move through the video (the image follows the mouse)
+document.addEventListener('pointerdown',e=>{const tl=e.target.closest&&e.target.closest('#tl');if(!tl||e.button!==0||e.target.closest('[data-tlm]'))return;const d=P.dur();if(!d)return;
+  e.preventDefault();S.drag={wasPlaying:!P.paused()};P.pause();if(S.sel){S.sel='';renderSide();drawTL()}tl.classList.add('drag');
+  const go=ev=>{const r=tl.getBoundingClientRect();P.seek(d*Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)));const pl=$('#plh');if(pl)pl.style.width=(100*Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)))+'%';paint()};
+  go(e);const mv=ev=>go(ev),up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);tl.classList.remove('drag');const w=S.drag&&S.drag.wasPlaying;S.drag=false;if(w)P.play()};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 // ---------------- drawing (coordinates 0..1 of the image, so they fit any screen size)
 function bindStage(){
   const st=$('#stage'),cv=$('#cv');
@@ -404,7 +425,7 @@ function bindStage(){
     if(b.dataset.col){S.col=b.dataset.col;syncTools();return}
     if(b.dataset.tool){S.tool=S.tool===b.dataset.tool?'':b.dataset.tool;if(S.tool){P.pause();ensureMarkForDrawing()}syncTools();return}
     const m=curMark();if(!m)return;
-    if(b.dataset.act==='undo'&&m.dr&&m.dr.length){m.dr.pop();saveMark(m);renderSide();paint()}
+    if(b.dataset.act==='undo'){undo();return}
     if(b.dataset.act==='clear'&&m.dr&&m.dr.length&&confirm('Clear the drawing of this mark?')){m.dr=[];saveMark(m);renderSide();paint()}};
   syncTools();
   const pt=e=>{const r=cv.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]};
@@ -422,27 +443,37 @@ function ensureMarkForDrawing(){let m=curMark();if(m)return m;if(!P.kind){toast(
 function paint(){const cv=$('#cv');if(!cv)return;const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
   if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,r.width,r.height);
-  const m=curMark(),show=m&&(P.paused()||Math.abs(P.time()-m.t)<1.5);
-  const L=(show&&m.dr?m.dr:[]).concat(S.draft?[S.draft]:[]);
+  const m=curMark(),now=P.time(),on=P.kind?visible().filter(x=>now>=x.t-.05&&now<x.t+mdur(x)):[];if(m&&!on.includes(m)&&P.paused())on.push(m);
+  const L=on.flatMap(x=>x.dr||[]).concat(S.draft?[S.draft]:[]);
   const W=r.width,H=r.height,lw=Math.max(2.5,W/320);
   for(const d of L){g.strokeStyle=g.fillStyle=d.c;g.lineWidth=lw;g.lineCap=g.lineJoin='round';const p=d.p.map(q=>[q[0]*W,q[1]*H]);
     if(d.k==='arrow'){const [a,b]=[p[0],p[p.length-1]];g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();const an=Math.atan2(b[1]-a[1],b[0]-a[0]),hl=lw*5;g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(b[0]-hl*Math.cos(an-.45),b[1]-hl*Math.sin(an-.45));g.lineTo(b[0]-hl*Math.cos(an+.45),b[1]-hl*Math.sin(an+.45));g.closePath();g.fill()}
     else if(d.k==='circle'){const [a,b]=[p[0],p[p.length-1]];g.beginPath();g.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2||1,Math.abs(b[1]-a[1])/2||1,0,0,7);g.globalAlpha=.14;g.fill();g.globalAlpha=1;g.stroke()}
     else if(d.k==='rect'){const [a,b]=[p[0],p[p.length-1]];g.setLineDash([lw*3,lw*2]);g.strokeRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));g.setLineDash([]);g.globalAlpha=.1;g.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));g.globalAlpha=1}
     else if(d.k==='pen'){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()}
-    else if(d.k==='text'){const fs=Math.max(14,W/42);g.font='700 '+fs+'px SgInter,sans-serif';g.lineWidth=fs/5;g.strokeStyle='rgba(0,0,0,.75)';g.strokeText(d.s,p[0][0],p[0][1]);g.fillText(d.s,p[0][0],p[0][1])}}}
+    else if(d.k==='text'){const fs=Math.max(14,W/42);g.font='700 '+fs+'px SgInter,sans-serif';g.lineWidth=fs/5;g.strokeStyle='rgba(0,0,0,.75)';g.strokeText(d.s,p[0][0],p[0][1]);g.fillText(d.s,p[0][0],p[0][1])}}
+  // the label of each mark on screen: type (+ player) and its note, top left, one under another
+  const fs=Math.max(13,W/58),pad=fs*.6,maxW=W*.46;let y=Math.max(46,fs*3);
+  const wrap=(s,font)=>{g.font=font;const out=[];for(const para of String(s||'').split('\n')){let ln='';for(const w of para.split(' ')){const t=ln?ln+' '+w:w;if(g.measureText(t).width>maxW-2*pad&&ln){out.push(ln);ln=w}else ln=t}if(ln)out.push(ln)}return out.slice(0,4)};
+  for(const x of on.slice(0,4)){const ty=TY[x.ty]||TY.note,head=ty.n.toUpperCase()+(x.pl?' · '+x.pl:''),hf='800 '+fs+'px SgInter,sans-serif',nf='600 '+(fs*.92)+'px SgInter,sans-serif',lines=x.note?wrap(x.note,nf):[];
+    g.font=hf;let bw=g.measureText(head).width;g.font=nf;for(const l of lines)bw=Math.max(bw,g.measureText(l).width);bw=Math.min(maxW,bw+2*pad+fs*.4);
+    const bh=pad*2+fs+lines.length*fs*1.25;g.globalAlpha=.82;g.fillStyle='#0b0a12';g.fillRect(14,y,bw,bh);g.globalAlpha=1;g.fillStyle=ty.c;g.fillRect(14,y,fs*.3,bh);
+    g.font=hf;g.fillStyle=ty.c;g.fillText(head,14+pad+fs*.2,y+pad+fs*.85);g.font=nf;g.fillStyle='#f2f0fa';lines.forEach((l,i)=>g.fillText(l,14+pad+fs*.2,y+pad+fs*.85+(i+1)*fs*1.25));y+=bh+8}}
 // ---------------- controls, keys and the clock
-document.addEventListener('click',e=>{if(!view)return;const b=e.target.closest&&e.target.closest('[data-sk],[data-rate],[data-add],#pp,#prevM,#nextM');if(!b)return;
+document.addEventListener('click',e=>{if(!view)return;const b=e.target.closest&&e.target.closest('[data-sk],[data-rate],[data-add],#pp,#prevM,#nextM,#muteB,#undoB,#redoB');if(!b)return;
   if(b.id==='pp')return P.toggle();
+  if(b.id==='muteB')return toggleMute();if(b.id==='undoB')return undo();if(b.id==='redoB')return redo();
   if(b.id==='prevM'||b.id==='nextM')return jump(b.id==='nextM'?1:-1);
   if(b.dataset.add)return addMark(b.dataset.add);
   if(b.dataset.rate){S.rate=+b.dataset.rate;P.rate(S.rate);return}
   const k=b.dataset.sk;P.pause&&k.includes('f')&&P.pause();P.seek(P.time()+(k==='f'?P.frame():k==='-f'?-P.frame():+k))});
 function jump(dir){const L=visible(),t=P.time();const m=dir>0?L.find(x=>x.t>t+.25):[...L].reverse().find(x=>x.t<t-.25);if(m)selMark(m.id,true)}
-document.addEventListener('keydown',e=>{if(!view||e.ctrlKey&&e.key!=='z'||e.metaKey||e.altKey)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){if(e.key==='Escape')a.blur();return}
+document.addEventListener('keydown',e=>{if(!view||e.ctrlKey&&!/^[zZyY]$/.test(e.key)||e.metaKey||e.altKey)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){if(e.key==='Escape')a.blur();return}
   if(document.querySelector('.ov'))return;
   const k=e.key;
-  if(e.ctrlKey&&k==='z'){const m=curMark();if(m&&m.dr&&m.dr.length){m.dr.pop();saveMark(m);renderSide();paint()}e.preventDefault();return}
+  if(e.ctrlKey&&(k==='z'||k==='Z')){e.preventDefault();e.shiftKey?redo():undo();return}
+  if(e.ctrlKey&&(k==='y'||k==='Y')){e.preventDefault();redo();return}
+  if(k==='m'||k==='M'){toggleMute();return}
   if(k===' '){e.preventDefault();P.toggle();return}
   if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();P.seek(P.time()+(k==='ArrowLeft'?-5:5));return}
   if(k===','||k==='.'){P.pause();P.seek(P.time()+(k===','?-1:1)*P.frame());return}
@@ -456,13 +487,13 @@ let _lastD=0;
   document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',+b.dataset.rate===S.rate));
   if(d&&d!==_lastD){_lastD=d;drawTL()}
   const m=curMark();const hud=$('#hud');if(hud){const ty=m&&TY[m.ty];hud.innerHTML=`<span>${fmt(t)}</span>${m?`<span style="color:${ty.c}">● ${ty.n.toUpperCase()}${m.pl?' · '+esc(m.pl):''}</span>`:''}${S.tool?'<span style="color:#c4b5fd">DRAWING · Esc to stop</span>':''}`}
-  if(!P.paused()&&m&&Math.abs(t-m.t)>1.5&&!S.tool){S.sel='';renderSide();drawTL()}
-  if(!P.paused()||S.draft)paint()}
+  if(!P.paused()&&m&&(t<m.t-.25||t>m.t+mdur(m))&&!S.tool){S.sel='';renderSide();drawTL()}
+  if(!P.paused()||S.draft||t!==loop._t)paint();loop._t=t}
   requestAnimationFrame(loop)})();
 // ---------------- start: what this browser has, then the sheet (and again every minute for teammates' marks)
 route();
 load().then(()=>{if(view){const ta=document.activeElement&&document.activeElement.id==='mnote';if(!DB.rv[view.rid]){location.hash='';return}if(!ta){renderSide();drawTL();paint()}}else route()});
-setInterval(()=>{if(document.hidden)return;const ta=document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);if(ta||S.draft)return;load().then(()=>{if(view){if(DB.rv[view.rid]){renderSide();drawTL();paint()}}else renderLib()})},60000);
+setInterval(()=>{if(document.hidden)return;const ta=document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);if(ta||S.draft)return;load().then(()=>{if(view){if(DB.rv[view.rid]){snapAll();renderSide();drawTL();paint()}}else renderLib()})},60000);
 // the theme button of the page, next to the account name
 setTimeout(()=>{const b=document.getElementById('tqTheme'),s=document.getElementById('thSlot');if(b&&s)s.appendChild(b)},300);
 })();
