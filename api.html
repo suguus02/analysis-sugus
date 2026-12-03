@@ -7029,7 +7029,12 @@ const SB={url:'https://bwwboxtbmpfkwzathwrk.supabase.co',key:'sb_publishable_BO-
 // Choosing an older period downloads the missing days at that moment.
 SB.DAYS=60;SB.from=(()=>{const d=new Date(Date.now()-SB.DAYS*864e5).toISOString().slice(0,10);let f='';try{f=localStorage.getItem('tvt:from')||''}catch(e){}f=String(f).replace(/"/g,'');return /^\d{4}-\d\d-\d\d$/.test(f)&&f<d?f:d})();
 SB.flt=()=>'day=gte.'+SB.from;
-async function sbGet(path,extra){const r=await fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key},extra||{}),cache:'no-store'});if(!r.ok&&r.status!==206)throw new Error('Supabase '+r.status);return r}
+// rev319: the games are private — every read carries the page session (x-sesion); Supabase checks it. A session it does not accept -> Google Sheets as before
+let SB_CHK=null;const sbTok=()=>{try{return localStorage.getItem('tvt:sess')||''}catch(e){return ''}};
+async function sbGet(path,extra){const tok=sbTok();
+  if(!SB_CHK)SB_CHK=fetch(SB.url+'/rest/v1/rpc/sesion_ok',{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},body:JSON.stringify({tok}),cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(await SB_CHK===false)throw new Error('Supabase session');
+  const r=await fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key},tok?{'x-sesion':tok}:{},extra||{}),cache:'no-store'});if(!r.ok&&r.status!==206)throw new Error('Supabase '+r.status);return r}
 async function sbCount(filter){const r=await sbGet('games?select=id&'+SB.flt()+(filter?'&'+filter:''),{Prefer:'count=exact',Range:'0-0'});const cr=r.headers.get('content-range')||'';const n=+(cr.split('/')[1]||0);return isNaN(n)?0:n}
 const sbDay=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||'');return m?(+m[3])+'-'+(+m[2])+'-'+m[1]:''};
 const sbUtc=u=>{if(!u)return '';const t=Date.parse(u);return isNaN(t)?'':new Date(t).toISOString().replace('.000Z','Z')};
@@ -7040,8 +7045,8 @@ function sbRow(g){const A=(L,i)=>L&&L[i]!=null?String(L[i]):'';const r=[sbDay(g.
 async function sbRows(offset,limit){const out=[];let o=offset;while(out.length<limit){const n=Math.min(1000,limit-out.length);
     const r=await sbGet('games?select=*&'+SB.flt()+'&order=seq.asc&offset='+o+'&limit='+n);const L=await r.json();L.forEach(g=>out.push(sbRow(g)));if(L.length<n)break;o+=L.length}return out}
 if(SB.on){const _tr=GV.tabRows,_ct=GV.count,_cf=GV.config;
-  GV.tabRows=async function(offset,limit){if(SB.on&&!SB.failed){try{return await sbRows(offset,limit)}catch(e){SB.failed=true;console.warn('Supabase failed, using Google Sheets',e)}}return _tr.call(GV,offset,limit)};
-  GV.count=async function(){if(SB.on&&!SB.failed){try{return await sbCount()}catch(e){SB.failed=true;console.warn('Supabase failed, using Google Sheets',e)}}return _ct.call(GV)};
+  GV.tabRows=async function(offset,limit){if(SB.on&&!SB.failed){try{return await sbRows(offset,limit)}catch(e){SB.failed=true;SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)}}return _tr.call(GV,offset,limit)};
+  GV.count=async function(){if(SB.on&&!SB.failed){try{return await sbCount()}catch(e){SB.failed=true;SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)}}return _ct.call(GV)};
   // "permanent" rows = games older than 4 days (they are read once and kept in the browser); the newer ones are read again on every refresh
   // the first day in the database, so the calendar lets you go back to it
   sbGet('games?select=day&order=day.asc&limit=1').then(r=>r.json()).then(L=>{if(L&&L[0]&&L[0].day)SB.min=String(L[0].day).slice(0,10)}).catch(()=>{});
@@ -8767,7 +8772,7 @@ function checkHTML(){
   const list=(a,empty)=>a.length?`<div class="chk-chips">${a.map(([n,c])=>`<span class="chk-chip">${esc(n)} <small>${c} uses</small></span>`).join('')}</div>`:`<p class="msg">${empty}</p>`;
   return `<section class="panel chk"><h2 class="ttl" style="margin-top:0">Data check</h2>${head}
     <div class="tc-kpis" style="margin:12px 0">${kv('Rounds read',num(ov.rows))}${kv('Sets',num(ov.sets))}${kv('Single games (not counted)',num(ov.singles))}${kv('Duplicate rows ignored',num(ov.dups))}${kv('Sets without time',num(ov.noTime),ov.noTime?'draw':'')}${kv('Latest set',ov.last?fmtDate(ov.last):'–',ov.ago>=3?'draw':'')}</div>
-    <p class="msg" style="margin:0 0 4px">${esc(info)}</p>${(()=>{const cu=cupoInfo();return cu?`<p class="msg" style="margin:0 0 4px">Players followed: <b>${cu.jug}</b> · about ${num(cu.dia)} API calls a day of 20,000 (<b style="color:${cu.pct>=95?'#e5534b':cu.pct>=80?'#e0b23a':'#4cc36a'}">${cu.pct}%</b>)${cu.caben?` · room for about ${cu.caben} more tags`:' · no room for more tags'}</p>`:''})()}<p class="msg" style="margin:0">Game types: ${tyTxt||'–'}${ov.first?' · first set '+fmtDate(ov.first):''}</p>
+    <p class="msg" style="margin:0 0 4px">${esc(info)}</p>${(typeof SB!=='undefined'&&SB.on)?`<p class="msg" style="margin:0 0 4px">Games read from: <b>${SB.failed?'Google Sheets':'Supabase'}</b>${SB.failed?` (Supabase not used: ${esc(SB.why==='Supabase session'?'your session is not accepted yet':(SB.why||'error'))})`:''}</p>`:''}${(()=>{const cu=cupoInfo();return cu?`<p class="msg" style="margin:0 0 4px">Players followed: <b>${cu.jug}</b> · about ${num(cu.dia)} API calls a day of 20,000 (<b style="color:${cu.pct>=95?'#e5534b':cu.pct>=80?'#e0b23a':'#4cc36a'}">${cu.pct}%</b>)${cu.caben?` · room for about ${cu.caben} more tags`:' · no room for more tags'}</p>`:''})()}<p class="msg" style="margin:0">Game types: ${tyTxt||'–'}${ov.first?' · first set '+fmtDate(ov.first):''}</p>
     <h3 class="sec-h">Selected teams (column B)</h3>
     <div class="tablewrap"><table class="rank tiny chk-t"><thead><tr><th>Team</th><th>Tournament</th><th>Region</th><th class="num">Tags</th><th class="num">Sets</th><th class="num">Last set</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="msg">–</td></tr>'}</tbody></table></div>
     <h3 class="sec-h">Trios that play a lot and are not in Picks</h3>${triHTML(R)}
