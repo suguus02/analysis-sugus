@@ -4738,7 +4738,7 @@ function casterTab(P){
   const rivT=(t,col)=>{const id='riv'+(t===A?'A':'B'),c={};for(const x of rows){if(x.t!==t)continue;const isT=x.o&&teams.includes(x.o),k=isT?x.o:'#'+x.ot.slice().sort().join(',');if(k==='#')continue;
       const e=c[k]||(c[k]={k,t:isT?x.o:'',tags:x.ot.slice(),n:0,w:0});e.n++;e.w+=x.win}
     const arr=casSort(Object.values(c),id,'n').slice(0,5);
-    const who=x=>{if(x.t)return `<div class="cas-tm">${logo(x.t,'l20')}<span>${esc(x.t)}</span></div>`;const nn=x.tags.map(g=>nmOf(g));return `<div class="cas-tm cas-mix" title="${esc(nn.join(' · '))}">${CAS_USR}<div class="cas-nm"><span>Mixed roster</span><small class="cas-kd">${esc(nn.join(' · '))}</small></div></div>`};
+    const who=x=>{if(x.t)return `<div class="cas-tm">${logo(x.t,'l20')}<span>${esc(x.t)}</span></div>`;const nn=x.tags.map(g=>nmOf(g));return `<div class="cas-tm cas-mix" title="${esc(nn.join(' · '))}">${CAS_USR}<div class="cas-nm"><span>${esc(nn.join(' · '))}</span></div></div>`};
     const rs=arr.map(x=>`<tr${x.t===A||x.t===B?rowAttr(x.t):''}><td>${who(x)}</td><td class="num">${x.n}</td><td class="num cas-w" style="${casWr(x.w/x.n,x.n)}">${casPc(x.w,x.n)}</td><td class="num mut">${x.w}–${x.n-x.w}</td></tr>`).join('');
     const o_=t===A?B:A,Hh=o_?rows.filter(x=>x.t===t&&x.o===o_):[],Hm=Hh.filter(onMap),hc=(L,lb)=>{const w=L.reduce((a,x)=>a+x.win,0);return `<div class="h2c"><small>${lb}</small><b>${L.length?w+'–'+(L.length-w):'–'}</b><em${L.length?` style="${casWr(w/L.length,L.length)}"`:''}>${L.length?casPc(w,L.length):'no sets'}</em></div>`};
     const h2h=o_?`<div class="cas-h2h" title="Sets between ${esc(t)} and ${esc(o_)} in these dates"><div class="h2t">Head to head <span>vs ${logo(o_,'l20')} ${esc(o_)}</span></div><div class="h2r">${hc(Hm,many?'These maps':'This map')}${hc(Hh,'All maps')}</div></div>`:'';
@@ -13587,6 +13587,21 @@ html[data-theme="graphite"] #sheetbar .sb-grp:nth-of-type(1){--gm:#7d8796}html[d
 #detail .cd-sumtg:not(#_):not(#__){background:#1c1a2a;border:1px solid #2e2c42;margin-top:10px}
 #detail .set.cd .cd-head:not(#_):not(#__){background:#2e2c44}
 #detail .set.cd:not(#_):not(#__){background:#151420;border-color:#2e2c42}
+/* rev321: Team Predictor in one row (wide screens): the team column wide enough for its big win rate, nothing spills over the brawler table */
+@media (min-width:1700px){
+html body .cas-g7:not(#_):not(#__):not(#___):not(#____){grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) 190px minmax(0,1fr) minmax(0,1.9fr)!important}
+html body .cas-g7 .cas-grp:not(#_):not(#__){grid-template-columns:minmax(0,1fr) 150px}
+html body .cas-g7 .cas-grpb:not(#_):not(#__){grid-template-columns:150px minmax(0,1fr)}
+}
+html body .cas-g7 .cas-grp>*:not(#_){min-width:0;overflow:hidden}
+html body .cas-g7 .num.cas-w:not(#_):not(#__){min-width:46px;overflow:visible!important;text-overflow:clip!important}
+html body .cas-g7 .cas-ht:not(#_):not(#__):not(#___){padding:18px 8px!important}
+html body .cas-g7 .cas-hn b:not(#_):not(#__):not(#___){white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-align:center;font-size:14px}
+html body .cas-g7 .cas-hw>span:not(#_):not(#__){font-size:32px!important;line-height:1}
+html body .cas-g7 .th-f:not(#_):not(#__):not(#___){display:flex!important;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:6px}
+html body .cas-g7 .th-f .nmf:not(#_):not(#__){width:22px!important;height:22px!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center}
+html body .cas-g7 .th-f>span:first-child:not(#_):not(#__){flex-basis:100%;text-align:center;margin:0 0 2px!important}
+html body .cas-g7 .cas-hw:not(#_):not(#__) small,html body .cas-g7 .cas-hw:not(#_):not(#__) span{white-space:normal!important;text-align:center}
 /* rev307: team header pieces, share image, search */
 .th-l{font-size:13px;color:#9a98ad;margin-top:2px}.th-l b{font-weight:800}
 .th-f{display:flex;align-items:center;gap:4px;margin-top:6px}.th-f>span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
@@ -13751,7 +13766,7 @@ html body .dr-wp .wp-h b{font-size:12.5px;font-weight:800;letter-spacing:.14em;t
 html body .dr-wp .wp-bar{flex:1 1 320px;min-width:280px;border-radius:0}
 html body .dr-wp .wp-bar span{white-space:nowrap}
 /* rev304: Team Predictor in one row on wide screens, like before: brawlers + team · selected maps · win chance + maps · duos · team + brawlers */
-@media (min-width:1500px){
+@media (min-width:1700px){
 html body .cas-g7:not(#_):not(#__):not(#___){grid-template-columns:minmax(0,1.75fr) minmax(0,1fr) 190px minmax(0,1fr) minmax(0,1.75fr)!important;gap:8px}
 html body .cas-g7:not(#_):not(#__):not(#___)>*{order:0!important;min-width:0}
 html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(1){grid-column:1!important;grid-row:1!important}
@@ -13763,7 +13778,7 @@ html body .cas-g7 .cas-grp:not(#_){grid-template-columns:minmax(0,1fr) 120px}
 html body .cas-g7 .cas-grpb:not(#_){grid-template-columns:120px minmax(0,1fr)}
 html body .cas-g7 .cas-midp .cas-wpr b:not(#_){font-size:22px}
 }
-@media (max-width:1499px){
+@media (max-width:1699px){
 html body .cas-g7:not(#_):not(#__):not(#___){grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px}
 html body .cas-g7:not(#_):not(#__):not(#___)>*{order:0!important;min-width:0}
 html body .cas-g7:not(#_):not(#__):not(#___)>:nth-child(1){grid-column:1/4!important;grid-row:1!important}
