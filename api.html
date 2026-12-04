@@ -179,7 +179,7 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
     var U='https://bwwboxtbmpfkwzathwrk.supabase.co',K='sb_publishable_BO-RohlieDUKF4y3jX-Mqw_v0hIqjq6',tok='';try{tok=localStorage.getItem('tvt:sess')||''}catch(e){}
     var H={apikey:K,Authorization:'Bearer '+K};if(tok)H['x-sesion']=tok;
     Promise.all([
-      fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:{apikey:K,Authorization:'Bearer '+K},cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
+      fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
       tok?fetch(U+'/rest/v1/games?select=id',{headers:Object.assign({Prefer:'count=exact',Range:'0-0'},H),cache:'no-store'}).then(function(r){var c=(r.headers.get('content-range')||'').split('/')[1];return c&&!isNaN(+c)?+c:null}).catch(function(){return null}):Promise.resolve(null)
     ]).then(function(x){
       var L=x[0]&&x[0][0],tot=x[1];
