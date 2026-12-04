@@ -3871,6 +3871,9 @@ function mxDayTable(d,team){let AL=[];try{AL=mxMatches(d,'')}catch(e){return ''}
     return `<tr class="${e.t===team?'on':''}${n<3?' lo':''}" data-mt="${e.t===team?'':esc(e.t)}" title="${e.t===team?'Show all the matches again':'Show only the matches of '+esc(e.t)}"><td class="rk">${i+1}</td><td><span class="mxd-t">${logo(e.t,'l28')}<b>${esc(e.t)}</b></span></td><td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`}).join('')}</tbody></table>${PGd.ctl}</div></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdsort]');if(!b)return;store.set('tvt:mxdsort',b.dataset.mxdsort);renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdtg]');if(!b)return;const on=store.get('tvt:mxd')!=='1';store.set('tvt:mxd',on?'1':'0');const w=b.closest('.mxd-wrap'),bd=w&&w.querySelector('.mxd-body');if(!bd){renderDetail();return}bd.hidden=!on;b.classList.toggle('on',on);const a=b.querySelector('.mxd-ar');if(a)a.textContent=on?'▾':'▸'});
+// rev327: the day of a team in the team list: matches + sets won/lost, and one framed group of squares per match (green won, red lost)
+function mslDay(r){const ms=(r.ms||[]).slice().sort((a,b)=>a.t-b.t),n=ms.length;
+  return `<span class="msl-day"><span class="msl-dt">${n} ${n===1?'match':'matches'} · <b class="v">${r.w}W</b> <b class="d">${r.l}L</b></span><span class="msl-mg">${ms.map(m=>`<span class="msl-mb" title="${m.w}–${m.l}">${'<i class="v"></i>'.repeat(m.w)}${'<i class="d"></i>'.repeat(m.l)}</span>`).join('')}</span></span>`}
 function datesTab(){
   const IX=msIndex(),dates=Object.keys(IX).sort().reverse().map(d=>({d,n:Object.keys(IX[d]).length,rivals:0}));
   if(!dates.length)return '<p class="msg" style="margin-top:12px">There are no sets in the data for this period.</p>';
@@ -3885,10 +3888,10 @@ function datesTab(){
   const tcards=(()=>{const AL=mxMatches(dateSel,''),T={};
     for(const e of AL){const x=e.sets[0];for(const sd of [0,1]){const nm0=sd?e.b:e.a,tg=(sd?x.L:!x.L)?x.m.tb:x.m.ta,k=nm0||mxTrioKey(tg);
       if(MXS.reg!=='*'&&mxRegOf(nm0||'',nm0?null:tg)!==MXS.reg)continue;
-      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l}}
+      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0,ms:[]});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l;r.ms.push({w:sd?e.l:e.w,l:sd?e.w:e.l,t:e.t0})}}
     const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1)),TT=R.filter(r=>r.t),TR=R.filter(r=>!r.t);
     const c2=(w,l)=>w>l?'v':w<l?'d':'';
-    const row=r=>`<button type="button" class="msl-r${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}" data-q="${esc((r.lb+' '+(r.pp||[]).join(' ')).toLowerCase())}">${logo(r.t||'','l20',r.rg)}<span class="msl-n">${r.t?`<b>${esc(r.t)}</b>`:ppH(r.pp)}</span><span class="msl-s">${r.n} ${r.n===1?'set':'sets'}</span><span class="msl-wl ${c2(r.w,r.l)}">${r.w}–${r.l}</span></button>`;
+    const row=r=>`<button type="button" class="msl-r${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}" data-q="${esc((r.lb+' '+(r.pp||[]).join(' ')).toLowerCase())}">${logo(r.t||'','l20',r.rg)}<span class="msl-n">${r.t?`<b>${esc(r.t)}</b>`:ppH(r.pp)}</span>${mslDay(r)}</button>`;
     return `<div class="msl"><div class="msl-hd">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l"><button type="button" class="msl-r msl-all${!team?' on':''}" data-mt="" data-q="all teams"><span></span><span class="msl-n"><b>ALL TEAMS</b></span><span class="msl-s">${AL.length} ${AL.length===1?'match':'matches'} this day</span><span></span></button>${TT.length?`<div class="msl-g">TEAMS · ${TT.length}</div>`+TT.map(row).join(''):''}${TR.length?`<div class="msl-g">TRIOS · ${TR.length}</div>`+TR.map(row).join(''):''}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div>`})();
   const tn=e=>e.b?`${logo(e.b,'l28')}<b>${esc(e.b)}</b>`:`<span class="mx-pp">${(e.bp&&e.bp.size)?ppH([...e.bp].slice(0,3)):'Rival'}</span>`;
   const rows=L.map((e,i)=>{const op=false;
@@ -13619,6 +13622,12 @@ html body .cas-g7 .th-f>span:first-child:not(#_):not(#__){flex-basis:100%;text-a
 html body .cas-g7 .cas-hw:not(#_):not(#__) small,html body .cas-g7 .cas-hw:not(#_):not(#__) span{white-space:normal!important;text-align:center}
 /* rev323: names used */
 .nh{display:flex;flex-direction:column;gap:4px;margin:2px 0 10px}.nh-r{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 8px;background:rgba(255,255,255,.03);border:1px solid #2a2938}.nh-r b{font-weight:700;color:#d9d6e8;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nh-r span{color:#8f8ba8;white-space:nowrap;font-size:12px}.nh-r.now b{color:#fff}
+/* rev327: team list of the day — matches and sets, one frame per match */
+.msl-day{display:flex;flex-direction:column;align-items:flex-end;gap:5px;margin-left:auto;grid-column:3/-1}
+.msl-dt{font-size:12px;color:#9a98ad;white-space:nowrap}.msl-dt b{font-weight:800}.msl-dt b.v{color:#4ade80}.msl-dt b.d{color:#f87171}
+.msl-mg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;max-width:260px}
+.msl-mb{display:inline-flex;gap:2px;padding:2px;border:1px solid #4a4860}
+.msl-mb i{display:block;width:9px;height:9px}.msl-mb i.v{background:#4ade80}.msl-mb i.d{background:#f87171}
 /* rev307: team header pieces, share image, search */
 .th-l{font-size:13px;color:#9a98ad;margin-top:2px}.th-l b{font-weight:800}
 .th-f{display:flex;align-items:center;gap:4px;margin-top:6px}.th-f>span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
