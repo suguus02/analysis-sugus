@@ -3353,15 +3353,19 @@ let SB_CHK=null;const sbTok=()=>{try{return localStorage.getItem('tvt:sess')||''
 const sbDay=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||'');return m?(+m[3])+'-'+(+m[2])+'-'+m[1]:''};
 const sbUtc=u=>{if(!u)return '';const t=Date.parse(u);return isNaN(t)?'':new Date(t).toISOString().replace('.000Z','Z')};
 if(SB.on){const _tr=GV.tabRows,_ct=GV.count,_cf=GV.config;
-  GV.tabRows=async function(offset,limit){if(SB.on&&!SB.failed){try{return await sbRows(offset,limit)}catch(e){SB.failed=true;SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)}}return _tr.call(GV,offset,limit)};
-  GV.count=async function(){if(SB.on&&!SB.failed){try{return await sbCount()}catch(e){SB.failed=true;SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)}}return _ct.call(GV)};
+  // rev341: one failed request no longer sends the whole visit to Google Sheets: every Supabase read is tried 3 times (1 s, 3 s apart);
+  // and if it still fails, Supabase is tried again on the next check (every 2 min) — the sheet no longer gets new games
+  const sbTry=async f=>{let e0;for(const w of [0,1000,3000]){if(w)await new Promise(r=>setTimeout(r,w));try{return await f()}catch(e){e0=e;if(String(e&&e.message)==='Supabase session')SB_CHK=null}}throw e0};
+  const sbFail=e=>{SB.failed=true;SB.failedAt=Date.now();SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)};
+  GV.tabRows=async function(offset,limit){if(SB.on&&!SB.failed){try{return await sbTry(()=>sbRows(offset,limit))}catch(e){sbFail(e)}}return _tr.call(GV,offset,limit)};
+  GV.count=async function(){if(SB.on&&!SB.failed){try{return await sbTry(()=>sbCount())}catch(e){sbFail(e)}}return _ct.call(GV)};
   // "permanent" rows = games older than 4 days (they are read once and kept in the browser); the newer ones are read again on every refresh
   // the first day in the database, so the calendar lets you go back to it
   sbGet('games?select=day&order=day.asc&limit=1').then(r=>r.json()).then(L=>{if(L&&L[0]&&L[0].day)SB.min=String(L[0].day).slice(0,10)}).catch(()=>{});
   const _bd=bounds;bounds=function(full){const b=_bd(full);if(SB.on&&!SB.failed&&SB.min&&SB.min<b.mn)b.mn=SB.min;return b};
   const _rf=refilter;refilter=function(){if(SB.on&&!SB.failed&&flt2&&flt2.from&&flt2.from<SB.from&&!sheetBusy){SB.from=flt2.from;try{saveF()}catch(e){}
       setStatus('Downloading the games from '+fmtDate(SB.from)+'…',false,5);syncSheet(true);return}return _rf.apply(this,arguments)};
-  GV.config=async function(){const pm=await _cf.call(GV);if(SB.on&&!SB.failed){try{const old=await sbCount('utc=lt.'+new Date(Date.now()-4*864e5).toISOString());this._ver=(this._ver||'')+'|sb'+SB.from;return Math.max(2,old+1)}catch(e){SB.failed=true}}return pm}}
+  GV.config=async function(){const pm=await _cf.call(GV);if(SB.on&&!SB.failed){try{const old=await sbTry(()=>sbCount('utc=lt.'+new Date(Date.now()-4*864e5).toISOString()));this._ver=(this._ver||'')+'|sb'+SB.from;return Math.max(2,old+1)}catch(e){sbFail(e)}}return pm}}
 const SIG=o=>JSON.stringify(Object.keys(o).map(k=>[k,o[k]]));
 const PSIG=pk=>pk?JSON.stringify([SIG(pk.off),pk.selected,pk.meta,Object.keys(pk.known).sort().map(k=>[k,pk.known[k]]),pk.rank||{}]):'';
 // sheet rows up to this one are permanent (never edited): they are read once and cached. Everything below (the IMPORTRANGE part) is read again on every refresh, so edits to those rows are picked up.
@@ -4177,6 +4181,8 @@ function autoSync(){
   autoWait=true;go()}
 async function sheetCheck(){
   if(sheetBusy||busy||!FULL||FULL.source!=='Google Sheets')return;
+  // rev341: Supabase failed earlier in this visit -> try it again (quietly) instead of staying on the sheet
+  if(SB.on&&SB.failed&&Date.now()-(SB.failedAt||0)>100000){SB.failed=false;SB.why='';SB_CHK=null;window.__QUIET=true;try{await syncSheet()}finally{window.__QUIET=false;try{window.ldStatus('')}catch(e){}}return}
   try{
     const mcp=await getMcp();
     const r=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
