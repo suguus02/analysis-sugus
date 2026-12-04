@@ -1753,6 +1753,8 @@ function processRows(rows,db,opts){
     raw++;
     const A={pl:[t(r[5]),t(r[7]),t(r[9])],nm:[t(r[4]),t(r[6]),t(r[8])],br:[t(r[10]),t(r[11]),t(r[12])],bn:[t(r[26]),t(r[27]),t(r[28])]};
     const B={pl:[t(r[14]),t(r[16]),t(r[18])],nm:[t(r[13]),t(r[15]),t(r[17])],br:[t(r[19]),t(r[20]),t(r[21])],bn:[t(r[29]),t(r[30]),t(r[31])]};
+    // rev324: a name made only of invisible characters (Korean blank 'ㅤ', zero-width…) shows as the tag
+    for(const S of [A,B])S.nm=S.nm.map((n,k)=>n&&!String(n).replace(/[\s\u3164\u115F\u1160\u2800\u200B-\u200F\u2060\uFEFF\uFFA0]/g,'')?S.pl[k]:n);
     for(const S of [A,B])S.pl.forEach((g,k)=>{if(g&&S.nm[k])names[g]=S.nm[k]});
     // rev323: every name each tag has played with, first and last day
     {const p=ds0.split('-'),key=(+p[2])*10000+(+p[1])*100+(+p[0]);for(const S of [A,B])S.pl.forEach((g,k)=>{const n=S.nm[k];if(!g||!n)return;const o=NHx[g]||(NHx[g]={}),v=o[n];if(!v)o[n]=[key,key];else{if(key<v[0])v[0]=key;if(key>v[1])v[1]=key}})}
