@@ -70,6 +70,8 @@ function mount(){var st=document.createElement('style');st.textContent=
 })();
 </script>
 <script>
+try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/tvt:/.test(k))continue;const v=localStorage.getItem(k);if(v&&v.includes('China'))localStorage.setItem(k,v.replace(/\bChina\b/g,'CHINA'))}}catch(e){}
+
 /* shared link (#v=...): applied before the page reads its saved settings */
 (function(){try{var q=new URLSearchParams((location.hash||'').slice(1));if(!q.get('v'))return;var H={};q.forEach(function(v,k){H[k]=v});window.__UXH=H;
   var S=function(k,v){try{localStorage.setItem(k,v)}catch(e){}};S('tvt:view',H.v);
@@ -648,7 +650,7 @@ small.twr{display:block;font-size:11px;color:var(--fg);font-weight:800;font-vari
 .plname{display:flex;flex-direction:column;min-width:0}.plname small{font-size:11px;color:var(--muted)}
 @media(max-width:900px){.scrim{grid-template-columns:1fr}.sptwrap{grid-template-columns:1fr}.plrow{grid-template-columns:1fr}}
 .tile[data-reg]{border-width:2px!important;padding-top:7px}
-.tile[data-reg="China"]{border-color:#e4264a!important}.tile[data-reg="EMEA"]{border-color:#17a1e9!important}.tile[data-reg="North America"]{border-color:#9cca5d!important}.tile[data-reg="South America"]{border-color:#f65647!important}.tile[data-reg="APAC"]{border-color:#fa01b5!important}
+.tile[data-reg="CHINA"]{border-color:#e4264a!important}.tile[data-reg="EMEA"]{border-color:#17a1e9!important}.tile[data-reg="North America"]{border-color:#9cca5d!important}.tile[data-reg="South America"]{border-color:#f65647!important}.tile[data-reg="APAC"]{border-color:#fa01b5!important}
 .shd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.shd .reglegend{margin:0;justify-content:flex-end}.reglegend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12px;color:var(--muted)}.reglegend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 
 /* ===== v42 ===== */
@@ -2168,7 +2170,7 @@ const mkey=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const MODE_COL={gemgrab:'#9a3df3',knockout:'#f7831c',hotzone:'#e33b50',heist:'#d65cd3',bounty:'#00cfff',brawlball:'#8ca0e0'};
 const mcs=m=>MODE_COL[mkey(m)]?` style="border-color:${MODE_COL[mkey(m)]};border-width:2px"`:'';
 // rev309: teams / trios without a logo get the default logo in the colour of their region
-const LGREG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','China':'CHINA'};
+const LGREG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','CHINA':'CHINA'};
 const LGC={};let LGN=null,LGNk='';
 function lgRegOf(t){t=String(t||'').trim();if(!t)return '';const k0=(typeof ds!=='undefined'&&ds&&ds.matches?ds.matches.length:0);if(LGC.__k!==k0){for(const k in LGC)delete LGC[k];LGC.__k=k0}if(t in LGC)return LGC[t];let r='';
   try{if(typeof REGION!=='undefined'&&REGION[t])r=REGION[t];else{const k=(typeof ds!=='undefined'&&ds&&ds.matches?ds.matches.length:0)+'|'+Object.keys(PLAYER_NAMES).length;
@@ -2205,14 +2207,14 @@ const tLbl=x=>x.charAt(0)+x.slice(1).toLowerCase();
 const tChip=x=>`<span class="tchip"><i style="background:${TYPE_COL[x]||TYPE_COL.OTHER}"></i>${tLbl(x)}</span>`;
 function wrAll(){const set=statMaps.length?new Set(statMaps):null,r={};for(const m of ds.matches){if(m.s||m.y===0.5)continue;if(set&&!set.has(m.m))continue;if(m.a){const e=r[m.a]||(r[m.a]={n:0,w:0});e.n++;e.w+=m.y}if(m.b&&!m.sh){const e=r[m.b]||(r[m.b]={n:0,w:0});e.n++;e.w+=1-m.y}}return r}
 const wrTxt=e=>e&&e.n?Math.round(e.w/e.n*100)+'% ['+e.n+']':'–';
-const REGION={'ACE XERO':'China','TOC':'China','FUT ESPORTS':'EMEA','FUT FREEZONE':'EMEA','HMBLE':'EMEA','NAVI':'EMEA','NOVO ESPORTS':'EMEA','REPLY TOTEM':'EMEA','TEAM HERETICS':'EMEA','ZETA DIVISION':'APAC','CRAZY RACCOON':'APAC','SKCALALAS EA':'APAC','LOUD':'South America','BOUNTY HUNTERS ALLU':'South America','RED CANIDS':'South America','TRIBE GAMING':'North America','TEAM ELEKTROS':'North America','KDS':'North America'};
+const REGION={'ACE XERO':'CHINA','TOC':'CHINA','FUT ESPORTS':'EMEA','FUT FREEZONE':'EMEA','HMBLE':'EMEA','NAVI':'EMEA','NOVO ESPORTS':'EMEA','REPLY TOTEM':'EMEA','TEAM HERETICS':'EMEA','ZETA DIVISION':'APAC','CRAZY RACCOON':'APAC','SKCALALAS EA':'APAC','LOUD':'South America','BOUNTY HUNTERS ALLU':'South America','RED CANIDS':'South America','TRIBE GAMING':'North America','TEAM ELEKTROS':'North America','KDS':'North America'};
 const tcol=t=>REGC[REGION[t]]||'inherit';
-const REGC={'China':'#e4264a','EMEA':'#17a1e9','North America':'#9cca5d','South America':'#f65647','APAC':'#fa01b5'};
+const REGC={'CHINA':'#e4264a','EMEA':'#17a1e9','North America':'#9cca5d','South America':'#f65647','APAC':'#fa01b5'};
 const REGION_DEF=Object.assign({},REGION);
 const WORLDS=['TRIBE GAMING','TEAM ELEKTROS','FUT ESPORTS','HMBLE','REPLY TOTEM','NOVO ESPORTS','ZETA DIVISION','CRAZY RACCOON','BOUNTY HUNTERS ALLU','RED CANIDS'],LCQ=['TEAM HERETICS','NAVI','FUT FREEZONE','KDS','SKCALALAS EA','TOC','ACE XERO','LOUD'];
 const TOUR={};let SELECTED=null;
 const EXTRA_COL=['#f0a53a','#2ec4b6','#b388ff','#ff7eb6','#8bc34a','#4dd0e1','#ffd54f','#a1887f'];
-const REG_ALIAS={'NORTH AMERICA':'North America','NA':'North America','SOUTH AMERICA':'South America','SA':'South America','LATAM':'South America','CHINA':'China','EMEA':'EMEA','EU':'EMEA','EUROPE':'EMEA','APAC':'APAC','ASIA':'APAC'};
+const REG_ALIAS={'NORTH AMERICA':'North America','NA':'North America','SOUTH AMERICA':'South America','SA':'South America','LATAM':'South America','CHINA':'CHINA','EMEA':'EMEA','EU':'EMEA','EUROPE':'EMEA','APAC':'APAC','ASIA':'APAC'};
 const SUBREG={'INDIA':['APAC','India'],'JAPAN':['APAC','Japan'],'KOREA':['APAC','Korea'],'EAST ASIA':['APAC','East Asia'],'SEA':['APAC','SEA'],'OCEANIA':['APAC','Oceania'],'DACH':['EMEA','DACH'],'FRANCE':['EMEA','France'],'SOUTH EUROPE':['EMEA','South Europe'],'NORTH EUROPE':['EMEA','North Europe'],'MENA':['EMEA','MENA'],'NA EAST':['North America','NA East'],'NA WEST':['North America','NA West'],'BRASIL':['South America','Brasil'],'BRAZIL':['South America','Brasil'],'SA WEST':['South America','SA West']};
 const normReg=r=>{r=String(r||'').trim();if(!r)return '';const u=r.toUpperCase();if(SUBREG[u])return SUBREG[u][0];return REG_ALIAS[u]||r};
 const subReg=r=>{r=String(r||'').trim();const u=r.toUpperCase();return SUBREG[u]?SUBREG[u][1]:(REG_ALIAS[u]||r)};
@@ -2246,7 +2248,7 @@ let drawTilesFn=null;
 function grpOrder(teams,W){
   const allT=teams;teams=allT.filter(t=>stOf(t)===0);
   // rev271: inside each group, by region (EMEA, North America, South America, APAC, China, others) and then A-Z
-  const RO=['EMEA','North America','South America','APAC','China'],ro=t=>{const i=RO.indexOf(normReg(REGION[t]||''));return i<0?9:i},srt=l=>l.slice().sort((a,b)=>ro(a)-ro(b)||a.localeCompare(b));
+  const RO=['EMEA','North America','South America','APAC','CHINA'],ro=t=>{const i=RO.indexOf(normReg(REGION[t]||''));return i<0?9:i},srt=l=>l.slice().sort((a,b)=>ro(a)-ro(b)||a.localeCompare(b));
   const base=SELECTED||[...LCQ,...WORLDS,...teams];
   const lab=g=>/team/i.test(g)?g:g+' teams';
   const order=[];for(const t of base){const g=TOUR[t];if(g&&!order.includes(g))order.push(g)}
@@ -5210,7 +5212,7 @@ async function rsSegLoad(){if(RSEG||RSEGt)return;RSEGt=1;
   try{const rows=await gviz('sheet=Picks&range=B2:AD400&headers=0');const U=x=>String(x||'').trim().toUpperCase();let h=-1;for(let i=0;i<rows.length&&h<0;i++)if((rows[i]||[]).some(x=>U(x)==='TEAMS'))h=i;
     if(h>=0){const cab=rows[h].map(U),cT=cab.indexOf('TEAMS'),cR=cab.indexOf('REGION',cT+1);if(cT>=0&&cR>cT)for(let i=h+1;i<rows.length;i++){const n=U(rows[i][cT]),r=String(rows[i][cR]||'').trim();if(n&&r)RSTREG[n]=normReg(r)}}}catch(e){}
   _rsK='';const ae=document.activeElement;if(typeof view!=='undefined'&&view==='stats'&&['roster','stats','players','scout'].includes(tab)&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))){renderDetail();try{ppSbPaint()}catch(e){}}}
-const rsRegShort=r=>({'North America':'NA','South America':'SA','EMEA':'EMEA','APAC':'APAC','China':'China','East Asia':'East Asia','Unknown':'?'}[r]||r);
+const rsRegShort=r=>({'North America':'NA','South America':'SA','EMEA':'EMEA','APAC':'APAC','CHINA':'CHINA','East Asia':'East Asia','Unknown':'?'}[r]||r);
 let _rsK='',_rsC=null;
 function rsCompute(){
   const F=(typeof FULL!=='undefined'&&FULL&&FULL.matches)?FULL:ds;if(!F||!F.matches||!F.matches.length)return null;
@@ -5965,7 +5967,7 @@ function groupTab(){
     return `<section class="u-panel"><header><span class="u-hd">${logo(t,'l20')} ${esc(t)}</span><small>${L.length} ${L.length===1?'match':'matches'} · ${tw}-${tl} sets · <b style="color:${wp>=.53?'#4ade80':wp>.47?'#facc15':'#f87171'}">${pc(tw,tw+tl)}</b></small></header><div class="mb1-sc">${rowsH||'<p class="msg u-none">No sets in this period.</p>'}</div></section>`}).join('');
   const matches=sec('Matches by team',`<div class="mb1">${cols}</div>`,'One column per team, newest first. Click a match to see it set by set. A match = the sets against the same rival on the same day, split when they change from scrim to tournament (or after a pause of over 2 hours); Result = sets won - sets lost. Players in <i style="opacity:.65;text-decoration:underline dotted">dotted italics</i> are pick-ups (not on that team\'s roster). Scroll sideways and down inside the box.');
   // 3) regions
-  const RG=t=>REGION[t]||'',regs0=[...new Set(T.map(RG).filter(Boolean))],allR=['North America','South America','EMEA','APAC','China'].filter(r=>Object.values(REGION).includes(r)),regs=allR.filter(r=>regs0.includes(r)).concat(regs0.filter(r=>!allR.includes(r)));
+  const RG=t=>REGION[t]||'',regs0=[...new Set(T.map(RG).filter(Boolean))],allR=['North America','South America','EMEA','APAC','CHINA'].filter(r=>Object.values(REGION).includes(r)),regs=allR.filter(r=>regs0.includes(r)).concat(regs0.filter(r=>!allR.includes(r)));
   let regH='';
   if(regs.length){
     const pc1=(w,n)=>n?Math.round(100*w/n)+'%':'–';
@@ -8805,7 +8807,7 @@ function triHTML(R){const L=R.tri||[];
 // The picks, the teams and the set come from the API data (skins do not matter). The ban icons are learnt:
 // the first time an icon shows up you fill that ban by hand, and the page recognises it from then on.
 const SH_DX=[-.680,-.425,-.168,.209,.465,.722],SH_NX=[-.693,-.444,-.195,.206,.455,.693],SH_N=16;
-const SH_TZ={'North America':'America/Chicago','South America':'America/Sao_Paulo','EMEA':'Europe/Madrid','APAC':'Asia/Tokyo','China':'Asia/Shanghai'};
+const SH_TZ={'North America':'America/Chicago','South America':'America/Sao_Paulo','EMEA':'Europe/Madrid','APAC':'Asia/Tokyo','CHINA':'Asia/Shanghai'};
 const SHOT={list:[],lib:[],busy:0,msg:'',ocr:null,key:''};
 try{SHOT.list=JSON.parse(store.get('tvt:shots')||'[]')}catch(e){SHOT.list=[]}
 try{SHOT.lib=JSON.parse(store.get('tvt:banlib')||'[]')}catch(e){SHOT.lib=[]}
@@ -9579,8 +9581,8 @@ function tpRender(){
 function tpClose(){TP=null;const o=$('teamov');if(o)o.remove()}
 // rev314: no team chosen -> the teams are listed right there to click (with a region filter)
 let NTR='*';
-function noTeamHTML(){const RG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','China':'China'};let T=[];try{T=allTeams().filter(t=>!rsVT().some(v=>v.name===t))}catch(e){T=allTeams()}
-  const L=T.map(t=>({t,r:RG[lgRegOf(t)]||''})),regs=['APAC','China','EMEA','NA','SA'].filter(r=>L.some(x=>x.r===r));if(NTR!=='*'&&!regs.includes(NTR))NTR='*';
+function noTeamHTML(){const RG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','CHINA':'CHINA'};let T=[];try{T=allTeams().filter(t=>!rsVT().some(v=>v.name===t))}catch(e){T=allTeams()}
+  const L=T.map(t=>({t,r:RG[lgRegOf(t)]||''})),regs=['APAC','CHINA','EMEA','NA','SA'].filter(r=>L.some(x=>x.r===r));if(NTR!=='*'&&!regs.includes(NTR))NTR='*';
   const S=L.filter(x=>NTR==='*'||x.r===NTR).sort((a,b)=>a.t.localeCompare(b.t));
   return `<div class="ntc"><div class="ntc-h">CHOOSE A TEAM</div><div class="ntc-s">No team is selected.</div>${regs.length>1?`<div class="ntc-rg">${['*',...regs].map(r=>`<button type="button" data-ntreg="${r}"${NTR===r?' class="on"':''}>${r==='*'?'All':r}</button>`).join('')}</div>`:''}<div class="ntc-g">${S.map(x=>`<button type="button" class="ntc-t" data-ntpick="${esc(x.t)}">${logo(x.t,'ntc-lg')}<span>${esc(x.t)}</span><small>${x.r}</small></button>`).join('')}</div></div>`}
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-ntreg]');if(r){NTR=r.dataset.ntreg;const c=document.querySelector('#detail .ntc');if(c)c.outerHTML=noTeamHTML();return}
