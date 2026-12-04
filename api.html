@@ -1730,7 +1730,7 @@ function processRows(rows,db,opts){
   }
   const tag2team=tagMap(official),rk=opts.rank||null;
   const dbt=dbTagMap(db,opts.known);
-  const groups=new Map(),names={};let raw=0,idx=0,newFmt=false,anyNoTime=false;
+  const groups=new Map(),names={},NHx={};window.NAMEH=NHx;let raw=0,idx=0,newFmt=false,anyNoTime=false;
   const alias=(()=>{const sd=[];for(const r of rows){if(r.length<22)continue;const q=x=>(x||'').trim();
     sd.push([[q(r[5]),q(r[7]),q(r[9])],[q(r[4]),q(r[6]),q(r[8])]]);sd.push([[q(r[14]),q(r[16]),q(r[18])],[q(r[13]),q(r[15]),q(r[17])]])}
     return buildAlias(sd,tag2team,dbt,official,rk)})();
@@ -1754,6 +1754,8 @@ function processRows(rows,db,opts){
     const A={pl:[t(r[5]),t(r[7]),t(r[9])],nm:[t(r[4]),t(r[6]),t(r[8])],br:[t(r[10]),t(r[11]),t(r[12])],bn:[t(r[26]),t(r[27]),t(r[28])]};
     const B={pl:[t(r[14]),t(r[16]),t(r[18])],nm:[t(r[13]),t(r[15]),t(r[17])],br:[t(r[19]),t(r[20]),t(r[21])],bn:[t(r[29]),t(r[30]),t(r[31])]};
     for(const S of [A,B])S.pl.forEach((g,k)=>{if(g&&S.nm[k])names[g]=S.nm[k]});
+    // rev323: every name each tag has played with, first and last day
+    {const p=ds0.split('-'),key=(+p[2])*10000+(+p[1])*100+(+p[0]);for(const S of [A,B])S.pl.forEach((g,k)=>{const n=S.nm[k];if(!g||!n)return;const o=NHx[g]||(NHx[g]={}),v=o[n];if(!v)o[n]=[key,key];else{if(key<v[0])v[0]=key;if(key>v[1])v[1]=key}})}
     // one fixed order for every copy of a round: players by tag, then the side with the lower tags first
     const cz=S=>{const o=[0,1,2].sort((i,j)=>S.pl[i]<S.pl[j]?-1:S.pl[i]>S.pl[j]?1:i-j);for(const f of ['pl','nm','br','bn'])S[f]=o.map(i=>S[f][i])};cz(A);cz(B);
     let fl=0;if(B.pl.join('|')<A.pl.join('|')){fl=1;for(const f of ['pl','nm','br','bn']){const x=A[f];A[f]=B[f];B[f]=x}}
@@ -5304,7 +5306,7 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
   const vsL=e=>{const V=Object.entries(e.vs).sort((a,b)=>b[1].n-a[1].n),K=V.filter(([k])=>C.TR[k]&&C.TR[k].team),U=V.length-K.length;
   return `<div class="rs-vs">${K.slice(0,3).map(([k])=>`<span title="${esc(C.TR[k].team)}">${rsLogo(C.TR[k].team,'')}</span>`).join('')}${K.length>3?`<small>+${K.length-3}</small>`:''}${U?`<small title="rivals that are not Picks teams">${K.length?'+ ':''}${plural(U,'trio')}</small>`:''}</div>`};
   const act=e=>`<div class="rs-act d${RS.days}">${C.dayList.map(d=>{const n=e.days[d]||0;return `<b class="${n>=10?'hi':n?'on':''}" title="${rsD(d)} · ${n} games"></b>`}).join('')}</div>`;
-  const pls=e=>`<div class="rs-pl">${e.tags.map((g,i)=>{const nw=false;return `<span class="rs-p${nw?' nw':''}" title="${esc(g)}"><i class="${e.tracked[i]?'':'no'}"></i>${esc(e.names[i])}${nw?' <u>NEW</u>':''}</span>`}).join('')}</div>`;
+  const pls=e=>`<div class="rs-pl">${e.tags.map((g,i)=>{const nw=false;return `<span class="rs-p${nw?' nw':''}" title="${esc(g+(nameHistTxt(g)?'\n'+nameHistTxt(g):''))}"><i class="${e.tracked[i]?'':'no'}"></i>${esc(e.names[i])}${nw?' <u>NEW</u>':''}</span>`}).join('')}</div>`;
   const nmT=g=>esc(rsVis(sheetName(g,C.NM[g]||g)||C.NM[g],g));
   const teamC=e=>{const sub=e.team?(e.st==='chg'?`${e.newT.map(nmT).join(', ')} in${e.outT&&e.outT.length?' · '+e.outT.map(nmT).join(', ')+' out':''}`:esc(TOUR[e.team]||'Picks team')):(e.guess?esc(e.guess)+' tag on 2+ players':(e.st==='new'?'first seen '+rsD(e.first):'seen before'));
     if(e.vt)return `<div class="rs-tm">${rsLogo('','')}<div>${esc(e.vt)}<small>${tagB[e.st]} temporary trio · only in this browser</small></div></div>`;
@@ -5513,8 +5515,15 @@ function plFilters(C){const regs=[...new Set(Object.values(C.P).map(e=>e.reg).fi
   return `<div class="rs-t">CANDIDATES</div><div class="rs-seg">${b('all','All')}${b('free','Free agents')}${b('tracked','Tracked')}</div>
   <div class="rs-seg" style="margin-top:6px">${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div>
   <div class="rs-t">MIN. SETS PER PLAYER</div><div class="rs-seg">${[10,20,40].map(n=>`<button type="button" data-plmin="${n}" aria-pressed="${PLS.min===n}">${n}</button>`).join('')}</div>`}
+// rev323: names a player has used (from the games: every game keeps the name of that moment)
+function nameHist(tag){const o=(window.NAMEH||{})[String(tag||'').toUpperCase()]||(window.NAMEH||{})[tag]||{};return Object.entries(o).map(([n,v])=>({n,f:v[0],l:v[1]})).sort((a,b)=>b.l-a.l||b.f-a.f)}
+function nhDay(k){const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return (k%100)+' '+M[Math.floor(k/100)%100-1]+(Math.floor(k/10000)!==new Date().getFullYear()?' '+Math.floor(k/10000):'')}
+function nhSpan(x){return x.f===x.l?nhDay(x.f):nhDay(x.f)+' – '+nhDay(x.l)}
+function nameHistTxt(tag){const L=nameHist(tag);return L.length>1?'Names used: '+L.map(x=>x.n+' ('+nhSpan(x)+')').join(' · '):''}
+function nameHistHTML(tag){const L=nameHist(tag);if(!L.length)return '';return `<div class="nh">${L.map((x,i)=>`<div class="nh-r${i?'':' now'}"><b>${esc(x.n)}</b><span>${nhSpan(x)}</span></div>`).join('')}</div>`}
 function plSimHTML(C){const me=C.P[PLS.p];
   const left=`<div class="rs-box"><div class="rs-h">PLAYER</div>${plPicker(C,'p','Choose a player')}${me?`
+    ${nameHist(me.g).length?`<div class="rs-t">NAMES USED</div>${nameHistHTML(me.g)}`:''}
     <div class="rs-t">MOST PLAYED</div><div class="pl-brs">${plTop(me,6).map(([b,x])=>`<div>${bimg(b,'pl-bi')}<span>${Math.round(100*me.vb[b])}%</span></div>`).join('')}</div>
     <div class="rs-t">CLASS MIX</div>${plClassBar(me)}<div class="pl-leg">${PL_CL.map(c=>`<span><i style="background:${c[2]}"></i>${c[1]}</span>`).join('')}</div>
     <div class="rs-t">PLAYSTYLE · PER GAME</div>${me.sv?`<div class="pl-st"><div><b>${(me.sv.k/Math.max(.3,me.sv.d)).toFixed(2)}</b>K/D</div><div><b>${fmtK(me.sv.dm)}</b>damage</div><div><b>${Math.round(100*me.w/me.n)}%</b>set WR</div><div><b>${me.sv.k.toFixed(1)}</b>kills</div><div><b>${me.sv.d.toFixed(1)}</b>deaths</div><div><b>${fmtK(me.sv.h)}</b>healing</div></div>`:'<p class="pl-mut">No game stats for this player.</p>'}`:''}
@@ -6776,7 +6785,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 // rev307: search: teams, players, brawlers and maps; type / anywhere to open it
 (function(){let IDX=null,sel=0;
   const idx=()=>{if(IDX)return IDX;const o=[];const off=(M&&M.D&&M.D.off)||[];
-    for(const t of off){o.push({k:'team',n:t,d:(REGION[t]||'')+' · '+plural(thSets(t).n,'set'),t});try{for(const p of teamPlayers(t,Engine.playersFor(ds,t,null)))o.push({k:'player',n:p.name,d:t+' · '+plural(p.n,'set'),t,x:(p.tags||[]).join(' ')})}catch(e){}}
+    for(const t of off){o.push({k:'team',n:t,d:(REGION[t]||'')+' · '+plural(thSets(t).n,'set'),t});try{for(const p of teamPlayers(t,Engine.playersFor(ds,t,null)))o.push({k:'player',n:p.name,d:t+' · '+plural(p.n,'set'),t,x:(p.tags||[]).join(' ')+' '+(p.tags||[]).flatMap(g=>nameHist(g).map(h=>h.n)).join(' ')})}catch(e){}}
     try{for(const b of drNames())o.push({k:'brawler',n:b,d:''})}catch(e){}
     try{for(const [md,ms] of (MODELIST||[]))for(const m of ms)o.push({k:'map',n:m,d:md})}catch(e){}
     return IDX=o};
@@ -13604,6 +13613,8 @@ html body .cas-g7 .th-f:not(#_):not(#__):not(#___){display:flex!important;flex-w
 html body .cas-g7 .th-f .nmf:not(#_):not(#__){width:22px!important;height:22px!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center}
 html body .cas-g7 .th-f>span:first-child:not(#_):not(#__){flex-basis:100%;text-align:center;margin:0 0 2px!important}
 html body .cas-g7 .cas-hw:not(#_):not(#__) small,html body .cas-g7 .cas-hw:not(#_):not(#__) span{white-space:normal!important;text-align:center}
+/* rev323: names used */
+.nh{display:flex;flex-direction:column;gap:4px;margin:2px 0 10px}.nh-r{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 8px;background:rgba(255,255,255,.03);border:1px solid #2a2938}.nh-r b{font-weight:700;color:#d9d6e8;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nh-r span{color:#8f8ba8;white-space:nowrap;font-size:12px}.nh-r.now b{color:#fff}
 /* rev307: team header pieces, share image, search */
 .th-l{font-size:13px;color:#9a98ad;margin-top:2px}.th-l b{font-weight:800}
 .th-f{display:flex;align-items:center;gap:4px;margin-top:6px}.th-f>span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d88a3;font-weight:800;margin-right:6px}
