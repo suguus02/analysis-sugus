@@ -5206,7 +5206,10 @@ document.addEventListener('input',e=>{if(typeof tab==='undefined'||tab!=='scout'
 // rev249: a player with more than one account in Picks (two tags in his row) counts as one: every tag becomes the first one
 let _tcSrc=null,_tcMap={},_tcAll={};
 function tagCanon(g){g=String(g||'').toUpperCase();const pp=typeof FULL!=='undefined'&&FULL&&FULL.pickPlayers;
-  if(pp!==_tcSrc){_tcSrc=pp;_tcMap={};_tcAll={};for(const t in pp||{})for(const p of pp[t]||[]){const T=(p.tags||[]).map(x=>String(x).toUpperCase()).filter(Boolean);if(T.length>1){for(const x of T)_tcMap[x]=T[0];_tcAll[T[0]]=T}}}
+  if(pp!==_tcSrc){_tcSrc=pp;_tcMap={};_tcAll={};
+    // rev335: a SEGUIMIENTO row with 2-3 accounts counts as one player too (Picks wins if a tag is in both)
+    try{const SG=typeof RSEG!=='undefined'&&RSEG||{};for(const k in SG){const T=SG[k].grp||[];if(T.length>1&&T[0]===k){for(const x of T)_tcMap[x]=T[0];_tcAll[T[0]]=T}}}catch(e){}
+    for(const t in pp||{})for(const p of pp[t]||[]){const T=(p.tags||[]).map(x=>String(x).toUpperCase()).filter(Boolean);if(T.length>1){for(const x of T)_tcMap[x]=T[0];_tcAll[T[0]]=T}}}
   return _tcMap[g]||g}
 function tagAll(g){tagCanon('');g=String(g||'').toUpperCase();return _tcAll[g]||[g]}
 // ===== rev231: Rosters — who plays with whom (trios of 3 players), tryouts and roster changes, by region.
@@ -5216,8 +5219,15 @@ if(![2,5,10].includes(RS.min))RS.min=5;
 function rsSave(){try{localStorage.setItem('tvt:rs',JSON.stringify({reg:RS.reg,days:RS.days,ty:RS.ty,show:RS.show,min:RS.min,grp:RS.grp,sort:RS.sort,dir:RS.dir}))}catch(e){}}
 var RSEG=null,RSEGt=0,RSTREG={};   // RSTREG: region of every team of the TEAMS table of Picks   // SEGUIMIENTO tab: tag -> {name, raw region, region}
 async function rsSegLoad(){if(RSEG||RSEGt)return;RSEGt=1;
-  try{const rows=await gviz('sheet=SEGUIMIENTO&range=A1:D5000&headers=0');const o={};
-    for(const r of rows||[]){const g=String(r[0]||'').trim().toUpperCase();if(!/^#[0-9A-Z]{3,}$/.test(g))continue;const raw=String(r[2]||'').trim();o[g]={name:String(r[1]||'').trim(),raw,reg:normReg(raw)}}RSEG=o;try{if(FULL&&FULL.names){nmApply(FULL);renderDetail()}}catch(e){}}
+  try{const rows=await gviz('sheet=SEGUIMIENTO&range=A1:F5000&headers=0');const o={};
+    // rev335: new layout NOMBRE | TAG 1 | TAG 2 | TAG 3 | REGIÓN | NOTA (one row per player, up to 3 accounts); the old TAG | NOMBRE | REGIÓN still works
+    const U=x=>String(x||'').trim(),H=(rows&&rows[0]||[]).map(x=>U(x).toUpperCase()),isTag=x=>/^#[0-9A-Z]{3,}$/.test(x);
+    if(H[0]==='TAG'||(!H.includes('NOMBRE')&&rows&&rows.some(r=>isTag(U(r&&r[0]).toUpperCase())))){window.RSEGNEW=false;
+      for(const r of rows||[]){const g=U(r[0]).toUpperCase();if(!isTag(g))continue;const raw=U(r[2]);o[g]={name:U(r[1]),raw,reg:normReg(raw),grp:[g]}}}
+    else{window.RSEGNEW=true;const cN=Math.max(0,H.indexOf('NOMBRE'));let cR=H.findIndex(x=>x.startsWith('REGI'));if(cR<0)cR=4;let cT=H.map((x,j)=>/^TAG/.test(x)?j:-1).filter(j=>j>=0);if(!cT.length)cT=[1,2,3];
+      for(const r of (rows||[]).slice(1)){const tg=cT.map(j=>U(r[j]).toUpperCase().replace(/\s/g,'')).map(g=>g&&g[0]!=='#'?'#'+g:g).filter(isTag);if(!tg.length)continue;const raw=U(r[cR]);
+        for(const g of tg)o[g]={name:U(r[cN]),raw,reg:normReg(raw),grp:tg}}}
+    RSEG=o;_tcSrc=undefined;try{_plK=""}catch(e){}try{if(FULL&&FULL.names){nmApply(FULL);renderDetail()}}catch(e){}}
   catch(e){RSEG={}}
   try{const rows=await gviz('sheet=Picks&range=B2:AD400&headers=0');const U=x=>String(x||'').trim().toUpperCase();let h=-1;for(let i=0;i<rows.length&&h<0;i++)if((rows[i]||[]).some(x=>U(x)==='TEAMS'))h=i;
     if(h>=0){const cab=rows[h].map(U),cT=cab.indexOf('TEAMS'),cR=cab.indexOf('REGION',cT+1);if(cT>=0&&cR>cT)for(let i=h+1;i<rows.length;i++){const n=U(rows[i][cT]),r=String(rows[i][cR]||'').trim();if(n&&r)RSTREG[n]=normReg(r)}}}catch(e){}
@@ -5414,7 +5424,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest)r
   if(sg){e.stopImmediatePropagation();if(sg.disabled)return;const txt=sg.dataset.rscopy||'';const [tag,name,reg]=txt.split('\t');sg.disabled=true;sg.textContent='SAVING…';
     try{const j=await rsPost({action:'seg_add',tag,name,region:reg});sg.textContent='ADDED ✓';sg.title=j.where||'';sg.classList.add('ok')}
     catch(er){const m=String(er.message||er);if(/^already/.test(m)){sg.textContent='ALREADY THERE';sg.title=m;sg.classList.add('ok')}
-      else{try{await navigator.clipboard.writeText(txt);sg.textContent='COPIED (paste it)'}catch(x){sg.textContent='ERROR'}sg.title=m;sg.disabled=false;alertMsg(m)}}
+      else{try{await navigator.clipboard.writeText(window.RSEGNEW?[name,tag,'','',reg].join('\t'):txt);sg.textContent='COPIED (paste it)'}catch(x){sg.textContent='ERROR'}sg.title=m;sg.disabled=false;alertMsg(m)}}
     return}
   const pk=t.closest('[data-rspicks]');if(pk){e.stopImmediatePropagation();RS.form=RS.form===pk.dataset.rspicks?'':pk.dataset.rspicks;RS.open='';renderDetail();return}
   const sv=t.closest('[data-rssave]');if(sv){e.stopImmediatePropagation();const k=sv.dataset.rssave,f=document.querySelector(`[data-rsform="${CSS.escape(k)}"]`);if(!f||sv.disabled)return;
