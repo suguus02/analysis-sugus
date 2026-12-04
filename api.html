@@ -6656,6 +6656,8 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
   else if(e.key==='Enter'){e.preventDefault();const a=box.querySelector('.msl-r.act:not([hidden])')||box.querySelector('.msl-r:not([hidden])');if(a)a.click()}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();msPop='';msPaintPops()}});
 
+// rev334: run a page pass before the next paint (no flicker); if a pass keeps re-triggering itself, the rest waits for the next frame (never hangs)
+window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){armed=true;requestAnimationFrame(()=>{n=0;armed=false})}if(++n<=40)queueMicrotask(f);else requestAnimationFrame(f)}})();
 // rev293: no "how to use it" messages on the page (click…, press…, ↑ ↓…): they only add noise. Data stays; the hint part goes.
 (function(){const RE=/\b(click|clicking|clicks|press|tap|drag|hover)\b|↑ ?↓|\bEsc\b|\bto (open|close|fold|change|choose|see|sort|add|remove|undo)\b/i;
   const SEL='small,.msg,p.foot,.rs-hint,.p3hint,.gm-sub,.uxf-hint,.msl-ft,.u-note,.wb-note,.nmmut,.sub,.cd-hint,.mxs-hint,.tl-src,.dw-note,.lbl small,.toolrow small';
@@ -6672,7 +6674,7 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
     if(!any&&!el.querySelector('img,b,strong,i,em,span'))el.style.display='none'}
   function run(root){if(!root||!root.querySelectorAll)return;root.querySelectorAll(SEL).forEach(clean)}
   let q=false;const go=()=>{q=false;run(document.getElementById('detail'));run(document.getElementById('gmOv'))};
-  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(go)}});
+  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(go)}});
   const start=()=>{const d=document.getElementById('detail');if(!d){setTimeout(start,500);return}mo.observe(document.body,{childList:true,subtree:true});go()};start()})();
 
 // rev302: minimum text size 12px in the page content (tiny 8.5-10.5px labels were hard to read)
@@ -6680,7 +6682,7 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
   for(const el of d.querySelectorAll('*:not([data-fz])')){el.dataset.fz='1';if(/^(SVG|PATH|TEXT|TSPAN|IMG|G|LINE|RECT|CIRCLE|POLYLINE|I)$/i.test(el.tagName)&&el.tagName!=='I')continue;
     let t=false;for(const n of el.childNodes)if(n.nodeType===3&&n.nodeValue.trim().length>1){t=true;break}if(!t)continue;
     const fs=parseFloat(getComputedStyle(el).fontSize);if(fs&&fs<12)el.style.fontSize='12px'}};
-  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(run)}});
+  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(run)}});
   const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 // rev302: Draft prep only shows what has content; the empty boxes go to one row of "+ add" buttons
 window.__p3show=window.__p3show||new Set();
@@ -6694,8 +6696,8 @@ window.__p3show=window.__p3show||new Set();
   const cap=s=>{const t=s.charAt(0)+s.slice(1).toLowerCase();return t.replace(/set ([a-z])$/,(m,x)=>'set '+x.toUpperCase())};
   const items=hid.map(([n])=>`<button type="button" data-p3show="${n.replace(/"/g,'&quot;')}">+ ${cap(n)}</button>`);
   if(noIdeas){items.push('<button type="button" data-p3show="__ban">+ Ban set</button>','<button type="button" data-p3show="__sec">+ Section</button>')}
-  const html=items.length?'<span>Add</span>'+items.join(''):'';if(bar.innerHTML!==html)bar.innerHTML=html;bar.style.display=items.length?'':'none'};
-  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(run)}});
+  const html=items.length?'<span>Add</span>'+items.join(''):'';if(bar.__h!==html){bar.innerHTML=html;bar.__h=html}bar.style.display=items.length?'':'none'};
+  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(run)}});
   const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go();
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-p3show]');if(!b)return;const k=b.dataset.p3show,m=document.querySelector('#detail .p3main');if(!m)return;
     if(k==='__ban'){window.__p3show.add('__sec');const a=m.querySelector('.p3bs .add');run();if(a)a.click();return}
@@ -6762,7 +6764,7 @@ window.__p3show=window.__p3show||new Set();
   const run=()=>{q=false;for(const t of document.querySelectorAll('#detail table:not([data-nr])')){const R=[...t.tBodies].flatMap(b=>[...b.rows]);if(!R.length)continue;t.dataset.nr='1';const n=Math.max(...R.map(r=>r.cells.length));
     for(let c=0;c<n;c++){let num=0,all=0;for(const r of R){const x=r.cells[c];if(!x)continue;const tx=(x.innerText||'').replace(/\s+/g,' ').trim();if(!tx)continue;all++;const first=tx.split(' ')[0];if(NUM.test(tx)||(x.children.length<=2&&NUM.test(first)&&/^\d/.test(first)&&!/[a-z]{4,}/i.test(tx.replace(/(sets?|games?|wins?)/ig,''))))num++}
       if(all&&num/all>=.8){for(const r of R){const x=r.cells[c];if(x)x.classList.add('nr')}const h=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(h&&h.cells[c]&&h.cells.length===n)h.cells[c].classList.add('nr')}}}};
-  const mo=new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(run)}});const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
+  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(run)}});const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 
 // rev307: the same team header pieces everywhere: region · sets · set win rate, and the form of the last 5 matches
 function thSets(t){const L=(ds&&ds.matches||[]).filter(m=>!m.s&&!m.dr&&(m.a===t||m.b===t));const w=L.filter(m=>(m.a===t)===(m.y===1)).length;return {n:L.length,w}}
@@ -11477,7 +11479,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
     try{const on=sb.querySelector('.sb-t.on');const tabN=on?on.textContent.trim():'';const P=[`<span class="cx-t">${tabN.replace(/[<>&]/g,'')}</span>`].concat(window.CTXINFO?window.CTXINFO():[]);
       const h=P.join('<i class="cx-d"></i>');if(bar.innerHTML!==h)bar.innerHTML=h}catch(e){console.error('ctx',e)}}
   let q=0;const run=()=>{q=0;for(const id of ['detail','wbview','statsscope','checkview','sbar'])pass(document.getElementById(id));ctx()};const sched=()=>{clearTimeout(q);q=setTimeout(run,180)};
-  const MO=new MutationObserver(sched);const hook=()=>{for(const id of ['detail','wbview','checkview']){const el=document.getElementById(id);if(el&&!el.__mo){el.__mo=1;MO.observe(el,{childList:true})}}};hook();setInterval(hook,3000);
+  const MO=new MutationObserver(()=>{clearTimeout(q);q=0;run()});const hook=()=>{for(const id of ['detail','wbview','checkview']){const el=document.getElementById(id);if(el&&!el.__mo){el.__mo=1;MO.observe(el,{childList:true})}}};hook();setInterval(hook,3000);
   document.addEventListener('click',sched);document.addEventListener('change',sched);sched();
 })();
 </script>
@@ -13892,6 +13894,8 @@ html body .hmc.e{background:transparent;border-color:transparent;color:#4a4760}
 })();
 </script>
 <style id="rev330">
+/* rev334: fold hints never show (not even for one frame) */
+html body .uxf-hint:not(#_){display:none!important}
 /* rev333: refresh wheel turns while new games load in the background */
 @keyframes qspin{to{transform:rotate(360deg)}}
 #uxRef.qbusy{animation:none}#uxRef.qbusy::first-line{}#uxRef.qbusy{color:transparent!important;position:relative}#uxRef.qbusy::after{content:"⟳";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;animation:qspin 1s linear infinite}
