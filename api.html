@@ -6916,7 +6916,7 @@ async function syncUrl(auto){
   }
 }
 // ---------- Google Sheets (live) + period filter ----------
-const SHEET={server:'Google Sheets',id:window.DATA_SHEET_ID,tab:'CALCULOS TOTAL PICKS',picks:'Picks',chunk:4000,poll:150*1000};
+const SHEET={server:'Google Sheets',id:window.DATA_SHEET_ID,tab:'CALCULOS TOTAL PICKS',picks:'Picks',chunk:4000,poll:120*1000};
 let FULL=null,sheetBusy=false,lastCheck=0;
 let flt2={from:store.get('tvt:from')||null,to:store.get('tvt:to')||null,type:store.get('tvt:type')||'all'};
 const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -8751,7 +8751,7 @@ function chkRun(){
   R.amb=Object.values(amb).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const unres=R.amb.filter(e=>!ovrGet(O,e.k,e.c));
   if(unres.length)R.warn.push(`${plural(unres.length,'lineup')} (${plural(unres.reduce((a,e)=>a+e.n,0),'set')}) fit two teams, each with 2 of the 3 tags. They are counted for the first team until you pick one in "Ambiguous lineups" below.`);
-  {const cu=cupoInfo();if(cu&&cu.pct>=80)(cu.pct>=95?R.bad:R.warn).push(`You follow ${cu.jug} players: about ${num(cu.dia)} API calls a day out of the 20,000 Google allows (${cu.pct}%). Above the limit no new games arrive until the next day: remove some tags from SEGUIMIENTO or Picks.`)}R.n=R.bad.length+R.warn.length;
+  {const cu=null;if(cu&&cu.pct>=80)(cu.pct>=95?R.bad:R.warn).push(`You follow ${cu.jug} players: about ${num(cu.dia)} API calls a day out of the 20,000 Google allows (${cu.pct}%). Above the limit no new games arrive until the next day: remove some tags from SEGUIMIENTO or Picks.`)}R.n=R.bad.length+R.warn.length;
   CHK={key,res:R};return R;
 }
 function chkBadge(){
@@ -8791,7 +8791,7 @@ function checkHTML(){
   const list=(a,empty)=>a.length?`<div class="chk-chips">${a.map(([n,c])=>`<span class="chk-chip">${esc(n)} <small>${c} uses</small></span>`).join('')}</div>`:`<p class="msg">${empty}</p>`;
   return `<section class="panel chk"><h2 class="ttl" style="margin-top:0">Data check</h2>${head}
     <div class="tc-kpis" style="margin:12px 0">${kv('Rounds read',num(ov.rows))}${kv('Sets',num(ov.sets))}${kv('Single games (not counted)',num(ov.singles))}${kv('Duplicate rows ignored',num(ov.dups))}${kv('Sets without time',num(ov.noTime),ov.noTime?'draw':'')}${kv('Latest set',ov.last?fmtDate(ov.last):'–',ov.ago>=3?'draw':'')}</div>
-    <p class="msg" style="margin:0 0 4px">${esc(info)}</p>${(typeof SB!=='undefined'&&SB.on)?`<p class="msg" style="margin:0 0 4px">Games read from: <b>${SB.failed?'Google Sheets':'Supabase'}</b>${SB.failed?` (Supabase not used: ${esc(SB.why==='Supabase session'?'your session is not accepted yet':(SB.why||'error'))})`:''}</p>`:''}${(()=>{const cu=cupoInfo();return cu?`<p class="msg" style="margin:0 0 4px">Players followed: <b>${cu.jug}</b> · about ${num(cu.dia)} API calls a day of 20,000 (<b style="color:${cu.pct>=95?'#e5534b':cu.pct>=80?'#e0b23a':'#4cc36a'}">${cu.pct}%</b>)${cu.caben?` · room for about ${cu.caben} more tags`:' · no room for more tags'}</p>`:''})()}<p class="msg" style="margin:0">Game types: ${tyTxt||'–'}${ov.first?' · first set '+fmtDate(ov.first):''}</p>
+    <p class="msg" style="margin:0 0 4px">${esc(info)}</p>${(typeof SB!=='undefined'&&SB.on)?`<p class="msg" style="margin:0 0 4px">Games read from: <b>${SB.failed?'Google Sheets':'Supabase'}</b>${SB.failed?` (Supabase not used: ${esc(SB.why==='Supabase session'?'your session is not accepted yet':(SB.why||'error'))})`:''}</p>`:''}${(()=>{const cu=cupoInfo();return cu?`<p class="msg" style="margin:0 0 4px">Players followed: <b>${cu.jug}</b> · new games checked every 2 min</p>`:''})()}<p class="msg" style="margin:0">Game types: ${tyTxt||'–'}${ov.first?' · first set '+fmtDate(ov.first):''}</p>
     <h3 class="sec-h">Selected teams (column B)</h3>
     <div class="tablewrap"><table class="rank tiny chk-t"><thead><tr><th>Team</th><th>Tournament</th><th>Region</th><th class="num">Tags</th><th class="num">Sets</th><th class="num">Last set</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="msg">–</td></tr>'}</tbody></table></div>
     <h3 class="sec-h">Trios that play a lot and are not in Picks</h3>${triHTML(R)}
