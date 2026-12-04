@@ -3879,7 +3879,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxdtg]');if(!b)return;const on=store.get('tvt:mxd')!=='1';store.set('tvt:mxd',on?'1':'0');const w=b.closest('.mxd-wrap'),bd=w&&w.querySelector('.mxd-body');if(!bd){renderDetail();return}bd.hidden=!on;b.classList.toggle('on',on);const a=b.querySelector('.mxd-ar');if(a)a.textContent=on?'▾':'▸'});
 // rev327: the day of a team in the team list: matches + sets won/lost, and one framed group of squares per match (green won, red lost)
 function mslDay(r){const ms=(r.ms||[]).slice().sort((a,b)=>a.t-b.t),n=ms.length;
-  return `<span class="msl-day"><span class="msl-dt">${n} ${n===1?'match':'matches'} · <b class="v">${r.w}W</b> <b class="d">${r.l}L</b></span><span class="msl-mg">${ms.map(m=>`<span class="msl-mb${m.T?' tour':''}" title="${m.w}–${m.l}${m.T?' · Tournament':''}">${'<i class="v"></i>'.repeat(m.w)}${'<i class="d"></i>'.repeat(m.l)}</span>`).join('')}</span></span>`}
+  return `<span class="msl-day"><span class="msl-dt">${n} ${n===1?'match':'matches'} · <b class="v">${r.w}W</b> <b class="d">${r.l}L</b></span><span class="msl-mg">${ms.map(m=>`<span class="msl-mb${m.T?' tour':''}" title="${m.w}–${m.l}${m.T?' · Tournament':''}">${(m.q&&m.q.length===m.w+m.l?m.q:[...Array(m.w).fill(1),...Array(m.l).fill(0)]).map(y=>y?'<i class="v"></i>':'<i class="d"></i>').join('')}</span>`).join('')}</span></span>`}
 function datesTab(){
   const IX=msIndex(),dates=Object.keys(IX).sort().reverse().map(d=>({d,n:Object.keys(IX[d]).length,rivals:0}));
   if(!dates.length)return '<p class="msg" style="margin-top:12px">There are no sets in the data for this period.</p>';
@@ -3894,7 +3894,7 @@ function datesTab(){
   const tcards=(()=>{const AL=mxMatches(dateSel,''),T={};
     for(const e of AL){const x=e.sets[0];for(const sd of [0,1]){const nm0=sd?e.b:e.a;if(!nm0&&!MXS.all)continue;const tg=(sd?x.L:!x.L)?x.m.tb:x.m.ta,k=nm0||mxTrioKey(tg);
       if(MXS.reg!=='*'&&mxRegOf(nm0||'',nm0?null:tg)!==MXS.reg)continue;
-      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0,ms:[]});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l;r.ms.push({w:sd?e.l:e.w,l:sd?e.w:e.l,t:e.t0,T:!!e.tour})}}
+      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0,ms:[]});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l;r.ms.push({w:sd?e.l:e.w,l:sd?e.w:e.l,t:e.t0,T:!!e.tour,q:e.sets.filter(z=>!z.m.s).map(z=>{const y=z.L?z.m.y:1-z.m.y;return y===1||y===0?(sd?1-y:y):-1}).filter(y=>y>=0)})}}
     const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1)),TT=R.filter(r=>r.t),TR=R.filter(r=>!r.t);
     const c2=(w,l)=>w>l?'v':w<l?'d':'';
     const row=r=>`<button type="button" class="msl-r${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}" data-q="${esc((r.lb+' '+(r.pp||[]).join(' ')).toLowerCase())}">${logo(r.t||'','l20',r.rg)}<span class="msl-n">${r.t?`<b>${esc(r.t)}</b>`:ppH(r.pp)}</span>${mslDay(r)}</button>`;
@@ -13940,6 +13940,8 @@ html body .hmc.e{background:transparent;border-color:transparent;color:#4a4760}
 })();
 </script>
 <style id="rev330">
+/* rev338: sets in the order played, a line between matches */
+.msl-mg .msl-mb{position:relative}.msl-mg .msl-mb+.msl-mb{margin-left:7px}.msl-mg .msl-mb+.msl-mb::before{content:'';position:absolute;left:-7px;top:50%;width:1px;height:13px;margin-top:-6.5px;background:#6f6b88}
 /* rev334: fold hints never show (not even for one frame) */
 html body .uxf-hint:not(#_){display:none!important}
 /* rev333: refresh wheel turns while new games load in the background */
