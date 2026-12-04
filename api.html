@@ -7206,7 +7206,7 @@ let lastAct=Date.now(),autoWait=false,syncNow=true;
 function autoSync(){
   if(autoWait)return;
   // rev172: right after opening the page (or coming back to it) the new games are loaded at once; later updates still wait until you stop for 15 s
-  const go=async()=>{const now=syncNow;if(sheetBusy||busy||(!now&&Date.now()-lastAct<15000&&!document.hidden)){setTimeout(go,now?300:8000);return}autoWait=false;syncNow=false;await syncSheet()};
+  const go=async()=>{const now=syncNow;if(sheetBusy||busy||(!now&&Date.now()-lastAct<15000&&!document.hidden)){setTimeout(go,now?300:8000);return}autoWait=false;syncNow=false;window.__QUIET=true;try{await syncSheet()}finally{window.__QUIET=false;try{window.ldStatus('')}catch(e){}}};
   autoWait=true;go()}
 async function sheetCheck(){
   if(sheetBusy||busy||!FULL||FULL.source!=='Google Sheets')return;
@@ -12822,7 +12822,9 @@ html body table th:not([style*="color"]):not(#_):not(#__){color:#c9c2d8!importan
  function hide(){if(!ov)return;ov.classList.remove('on','now')}
  window.ldShow=show;window.ldHide=hide;
  // data loading: messages that end with "…" or carry a % are loading steps
- window.ldStatus=function(t,err,pct){if(t&&!err&&(pct!=null||/…\s*$/.test(t)))show(t,pct);else{clearTimeout(hideT);hideT=setTimeout(hide,150)}};
+ window.ldStatus=function(t,err,pct){var r=document.getElementById('uxRef'),ld=t&&!err&&(pct!=null||/…\s*$/.test(t));
+   if(window.__QUIET){if(r)r.classList.toggle('qbusy',!!ld);return} // rev333: automatic refresh = no screen, only the refresh wheel turns
+   if(r)r.classList.remove('qbusy');if(ld)show(t,pct);else{clearTimeout(hideT);hideT=setTimeout(hide,150)}};
  // changing tab / section / team / type: show the screen (it only appears after 1 s), then do the change in the next frame
  var SEL='[data-tab],#sheetbar [data-sb],[data-one],[data-ty],[data-twm]';
  document.addEventListener('click',function(e){if(!e.isTrusted||e.__ldPass||window.__ldPass)return;var t=e.target.closest&&e.target.closest(SEL);if(!t||t.disabled||t.closest('#ldov'))return;
@@ -13890,6 +13892,9 @@ html body .hmc.e{background:transparent;border-color:transparent;color:#4a4760}
 })();
 </script>
 <style id="rev330">
+/* rev333: refresh wheel turns while new games load in the background */
+@keyframes qspin{to{transform:rotate(360deg)}}
+#uxRef.qbusy{animation:none}#uxRef.qbusy::first-line{}#uxRef.qbusy{color:transparent!important;position:relative}#uxRef.qbusy::after{content:"⟳";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;animation:qspin 1s linear infinite}
 /* rev331: sets number in Maps week by week readable */
 html body .hmc small:not(#_){font-size:11px;font-weight:700;color:#c9c6dc;margin-left:6px;opacity:1}html body .hmc small:not(#_)::before{content:"· ";color:#6f6b88}
 .uxchips .grp-rl{flex-basis:100%;font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--gm,#8f8ba8);margin:6px 0 0}.uxchips .grp-rl:first-child{margin-top:0}.uxchips .grp-rl[hidden]{display:none}
