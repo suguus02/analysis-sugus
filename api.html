@@ -174,19 +174,23 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
   try{var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem,k=function(x){return D.test(x)?'api:'+x:x};
     S.getItem=function(x){return g.call(this,k(x))};S.setItem=function(x,v){return s.call(this,k(x),v)};S.removeItem=function(x){return r.call(this,k(x))}}catch(e){}
   function csv(t){return t.split('\n').map(function(l){return l.replace(/^"|"$/g,'').split('","')})}
+  // rev337: the badge reads Supabase (the games are collected there every 2 min), not the sheet
   function pinta(){
-    (window.__gvizRows?window.__gvizRows('sheet=CONFIG&range=A1:B6&headers=0'):fetch('https://docs.google.com/spreadsheets/d/'+window.API_SHEET_ID+'/gviz/tq?tqx=out:csv&sheet=CONFIG&range=A1:B6&headers=0',{cache:'no-store'}).then(function(r){return r.text()}).then(csv))
-    .then(function(rows){
-      var v={};rows.forEach(function(r){v[(r[0]||'').toUpperCase()]=r[1]||''});
+    var U='https://bwwboxtbmpfkwzathwrk.supabase.co',K='sb_publishable_BO-RohlieDUKF4y3jX-Mqw_v0hIqjq6',tok='';try{tok=localStorage.getItem('tvt:sess')||''}catch(e){}
+    var H={apikey:K,Authorization:'Bearer '+K};if(tok)H['x-sesion']=tok;
+    Promise.all([
+      fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:{apikey:K,Authorization:'Bearer '+K},cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
+      tok?fetch(U+'/rest/v1/games?select=id',{headers:Object.assign({Prefer:'count=exact',Range:'0-0'},H),cache:'no-store'}).then(function(r){var c=(r.headers.get('content-range')||'').split('/')[1];return c&&!isNaN(+c)?+c:null}).catch(function(){return null}):Promise.resolve(null)
+    ]).then(function(x){
+      var L=x[0]&&x[0][0],tot=x[1];
       var host=document.querySelector('header.hero .herotext')||document.body,b=document.getElementById('apiBadge');
       if(!b){b=document.createElement('div');b.id='apiBadge';host.appendChild(b)}
-      var e=v['PROBLEMA']||'',esc=function(x){return String(x).replace(/</g,'&lt;')},tot=v['PARTIDAS EN TOTAL']||'0',up=v['ÚLTIMA ACTUALIZACIÓN']||'';
-      var age=(function(){var m=/^(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/.exec(up);if(!m)return 1e9;var d=new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5]);return (Date.now()-d.getTime())/6e4})();
-      var st=e?'bad':(age>40?'warn':'ok');b.className='api-st '+st;
-      b.title=(e?'Problem: '+e+'\n':'')+(up?'Sheet updated '+up+' (Spain time)':'The sheet has not been updated yet')+'\n'+tot+' games from the API';
-      b.innerHTML='<i></i><span>API · '+esc(Number(tot).toLocaleString('es-ES'))+' games'+(e?'<b> · problem</b>':age>40&&up?'<b> · not updated since '+esc(up.slice(-5))+'</b>':'')+'</span>';
-      if(false)b.innerHTML='PARTIDAS DE LA API &middot; '+esc(v['PARTIDAS EN TOTAL']||'0')+' partidas<br><span style="font-weight:400;opacity:.8">'+(v['ÚLTIMA ACTUALIZACIÓN']?'Hoja actualizada '+esc(v['ÚLTIMA ACTUALIZACIÓN'])+' (hora de España)':'La hoja aún no se ha actualizado')+(e?' &middot; <b style="color:#ff8a80">'+esc(e)+'</b>':'')+'</span>';
-    }).catch(function(){})}
+      var age=L?(Date.now()-new Date(L.at).getTime())/6e4:1e9,e=L&&L.problema?String(L.problema):'';
+      var st=e?'bad':(age>15?'warn':'ok');b.className='api-st '+st;
+      var hm=L?new Date(L.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
+      b.title=(e?'Problem: '+e+'\n':'')+(L?'Last check of new games: '+hm:'No check yet');
+      b.innerHTML='<i></i><span>API'+(tot!=null?' · '+Number(tot).toLocaleString('es-ES')+' games':'')+(e?'<b> · problem</b>':age>15&&L?'<b> · no check since '+hm+'</b>':'')+'</span>';
+    })}
   try{var H=window.__UXH;if(H){if(H.f!=null)localStorage.setItem('tvt:from',H.f);if(H.to!=null)localStorage.setItem('tvt:to',H.to);if(H.ty)localStorage.setItem('tvt:type',H.ty)}}catch(e){}
   document.addEventListener('DOMContentLoaded',function(){pinta();setInterval(pinta,120000)});
 })();
