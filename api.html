@@ -3496,8 +3496,8 @@ function plCards(team,key){key=key||'';
   const pc=(w,n)=>n?Math.round(100*w/n):0,col=p=>p>=60?'#4ade80':p>=53?'#86efac':p>47?'#facc15':p>40?'#fca5a5':'#f87171';
   const kdv=p=>{const t=plGameStats(team,p.tags,mf,keep).tot;return t&&t.g?(t.d?t.k/t.d:t.k):-1};PS.sort((a,b)=>kdv(b)-kdv(a));
   const cards=PS.map(p=>{const GS=plGameStats(team,p.tags,mf,keep),t=GS.tot,hs=t.g>0,L=p.list||[];
-    const st=hs?`<div class="u-pst"><div><small>K/D</small><b>${kdS(t)}</b></div><div><small>Dmg / game</small><b>${fmtK(t.dm/t.g)}</b></div><div><small>Star player</small><b>${Math.round(100*t.st/t.g)}%</b></div><div><small>Games</small><b>${t.g}</b></div></div>`:`<div class="u-pst u-pst0">Game stats (K/D, damage…) appear for the new sets read from the API</div>`;
-    const rows=L.map((x,i)=>{const e=GS.B[x.b];return `<div class="u-row"><span class="u-rk">${i+1}</span>${bimg(x.b,'u-ic')}<div class="u-nm"><b>${esc(x.b)}</b>${e&&e.g?`<small class="u-rec">K/D ${kdS(e)} · ${fmtK(e.dm/e.g)} dmg</small>`:''}</div><span class="u-n">${x.n}<small>sets</small></span><span class="u-n">${x.w}<small>wins</small></span><div class="u-wr"><b style="color:${col(pc(x.w,x.n))}">${pc(x.w,x.n)}%</b><span><i style="width:${pc(x.w,x.n)}%;background:${col(pc(x.w,x.n))}"></i></span></div></div>`}).join('');
+    const PFX=pfPlayer(p.tags,r=>keep.has(r.i)&&(!mf||!mf.length||mf.includes(r.m)));const st=hs?`<div class="u-pst"><div title="Performance 0–10 · 5 = average of the same brawler on the same map"><small>Rating</small>${pfB(PFX)}</div><div><small>K/D</small><b>${kdS(t)}</b></div><div><small>Dmg / game</small><b>${fmtK(t.dm/t.g)}</b></div><div><small>Star player</small><b>${Math.round(100*t.st/t.g)}%</b></div><div><small>Games</small><b>${t.g}</b></div></div>`:`<div class="u-pst u-pst0">Game stats (K/D, damage…) appear for the new sets read from the API</div>`;
+    const rows=L.map((x,i)=>{const e=GS.B[x.b];return `<div class="u-row"><span class="u-rk">${i+1}</span>${bimg(x.b,'u-ic')}<div class="u-nm"><b>${esc(x.b)}</b>${e&&e.g?`<small class="u-rec">${(()=>{const y=pfPlayer(p.tags,r=>r.b===x.b&&keep.has(r.i)&&(!mf||!mf.length||mf.includes(r.m)));return pfOk(y)?`<span style="color:${pfCol(y.s)};font-weight:700">${y.s.toFixed(1)}</span> rating · `:''})()}K/D ${kdS(e)} · ${fmtK(e.dm/e.g)} dmg</small>`:''}</div><span class="u-n">${x.n}<small>sets</small></span><span class="u-n">${x.w}<small>wins</small></span><div class="u-wr"><b style="color:${col(pc(x.w,x.n))}">${pc(x.w,x.n)}%</b><span><i style="width:${pc(x.w,x.n)}%;background:${col(pc(x.w,x.n))}"></i></span></div></div>`}).join('');
     const RT=regTags(team),sub=!!RT&&!(p.tags||[]).some(g=>RT.has(g));
     return `<section class="u-panel u-pc"><div class="u-ph">${logo(team,'u-phl')}<div><h3>${esc(p.name)}${sub?' <em>sub</em>':''}</h3><small>${p.n?`${plural(p.n,'set')} · <span style="color:${col(pc(p.w,p.n))}">${pc(p.w,p.n)}% win rate</span> · ${plural(L.length,'brawler')}`:'no sets'}</small></div></div>${st}<div class="u-scroll u-pbr">${rows||'<p class="msg u-none">No sets</p>'}</div></section>`}).join('');
   return `${LU.act?'<p class="u-note" style="margin:0 0 10px">Lineup filter on: the 3 players who played the most sets in the selected lineups.</p>':''}<div class="u-pgrid" style="grid-template-columns:repeat(${Math.min(4,PS.length)},minmax(0,1fr))">${cards}</div>`}
@@ -4729,7 +4729,7 @@ function casterTab(P){
   const chips=(sel,attr)=>`<div class="cas-chips">${G.map(t=>`<button type="button" class="cas-tc${t===sel?' on':''}" style="--c:${attr==='casa'?tcA:tcB}" data-${P?(attr==='casa'?'pra':'prb'):attr}="${esc(t)}" title="${esc(t)}">${logo(t,'l26')}</button>`).join('')}</div>`;
   const wrOn=L=>{const w=L.reduce((a,x)=>a+x.win,0);return {w,n:L.length}};
   const hA=wrOn(RA),hB=wrOn(RB);
-  const hdr=(t,x,col,r)=>`<div class="cas-ht${r?' r':''}" style="--c:${col}" data-caspop="${r?'b':'a'}" title="Click to change the team">${logo(t,'l52')}<div class="cas-hn"><b>${esc(t)}</b><small>${esc(casReg(t))}</small></div><div class="cas-hw"><span style="${x.n?casWr(x.w/x.n,x.n):''}">${casPc(x.w,x.n)}</span><small>${x.w}–${x.n-x.w} on ${many?'these maps':'this map'}</small></div>${thForm(t)}</div>`;
+  const hdr=(t,x,col,r)=>`<div class="cas-ht${r?' r':''}" style="--c:${col}" data-caspop="${r?'b':'a'}" title="Click to change the team">${logo(t,'l52')}<div class="cas-hn"><b>${esc(t)}</b><small>${esc(casReg(t))}</small></div><div class="cas-hw"><span style="${x.n?casWr(x.w/x.n,x.n):''}">${casPc(x.w,x.n)}</span><small>${x.w}–${x.n-x.w} on ${many?'these maps':'this map'}</small></div>${thForm(t)}${(()=>{const y=pfTeam(t);return pfOk(y)?`<div class="th-f pf-team" title="Performance of its players, 0–10 · 5 = average of the same brawler on the same map"><span>Team rating</span>${pfB(y)}</div>`:''})()}</div>`;
   const mimg=IMGS['bg'+mkey(MAP)]||IMGS[mkey(MAP)]||'';
   let p=P&&P.p!=null?P.p:wpTeamProb(A,B,MAP),src=P&&P.src?P.src:'the Team Predictor model';
   if(p==null){const sh=(w,n)=>(w+3)/(n+6),all=t=>{const L=rows.filter(x=>x.t===t);return sh(L.reduce((a,x)=>a+x.win,0),L.length)},hh=(t,o)=>{const L=rows.filter(x=>x.t===t&&x.o===o);return sh(L.reduce((a,x)=>a+x.win,0),L.length)};
@@ -5547,6 +5547,10 @@ function nameHistHTML(tag){const L=nameHist(tag);if(!L.length)return '';return `
 function plSimHTML(C){const me=C.P[PLS.p];
   const left=`<div class="rs-box"><div class="rs-h">PLAYER</div>${plPicker(C,'p','Choose a player')}${me?`
     ${nameHist(me.g).length?`<div class="rs-t">NAMES USED</div>${nameHistHTML(me.g)}`:''}
+    ${(()=>{const x=pfPlayer([me.g]);if(!pfOk(x))return '';const by={};for(const r of pfRows([me.g])){(by[r.b+'|'+r.m]=by[r.b+'|'+r.m]||[]).push(r)}
+      const L=Object.entries(by).map(([k,v])=>({k,x:pfScore(v)})).filter(o=>pfOk(o.x)).sort((a,b)=>b.x.n-a.x.n).slice(0,8);
+      return `<div class="rs-t">PERFORMANCE</div><div class="pf-box"><div class="pf-big" style="color:${pfCol(x.s)}">${x.s.toFixed(1)}<small>out of 10 · 5 = average of the same brawler on the same map · ${x.n} games</small></div><div class="pf-parts">${pfParts(x)}</div></div>
+        ${L.length?`<div class="pf-l"><div class="pf-lh"><span>BRAWLER · MAP</span><span>GAMES</span><span>RATING</span></div>${L.map(o=>{const [b,mp]=o.k.split('|');return `<div class="pf-lr"><div class="pf-bm">${bimg(b,'pf-bi')}<span>${esc(b)}<small>${esc(mp)}</small></span></div><span>${o.x.n}</span>${pfB(o.x)}</div>`}).join('')}</div>`:''}`})()}
     <div class="rs-t">MOST PLAYED</div><div class="pl-brs">${plTop(me,6).map(([b,x])=>`<div>${bimg(b,'pl-bi')}<span>${Math.round(100*me.vb[b])}%</span></div>`).join('')}</div>
     <div class="rs-t">CLASS MIX</div>${plClassBar(me)}<div class="pl-leg">${PL_CL.map(c=>`<span><i style="background:${c[2]}"></i>${c[1]}</span>`).join('')}</div>
     <div class="rs-t">PLAYSTYLE · PER GAME</div>${me.sv?`<div class="pl-st"><div><b>${(me.sv.k/Math.max(.3,me.sv.d)).toFixed(2)}</b>K/D</div><div><b>${fmtK(me.sv.dm)}</b>damage</div><div><b>${Math.round(100*me.w/me.n)}%</b>set WR</div><div><b>${me.sv.k.toFixed(1)}</b>kills</div><div><b>${me.sv.d.toFixed(1)}</b>deaths</div><div><b>${fmtK(me.sv.h)}</b>healing</div></div>`:'<p class="pl-mut">No game stats for this player.</p>'}`:''}
@@ -6641,6 +6645,29 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id==='gmQ'){GMS.q=e.
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gms],[data-gmpg]');if(!t)return;
   if(t.dataset.gmpg){GMS.p+=+t.dataset.gmpg;gmPaint();const w=document.querySelector('.gm-w');if(w&&w.getBoundingClientRect().top<0)w.scrollIntoView({block:'start'});return}
   const [k,v]=t.dataset.gms.split('=');GMS[k]=v;GMS.p=0;t.parentNode.querySelectorAll('[data-gms]').forEach(x=>x.setAttribute('aria-pressed',x===t?'true':'false'));gmPaint()});
+// rev339: performance rating 0–10 (5 = average of the same brawler on the same map). Weights: damage 35 · kills 25 · deaths 25 (fewer = better) · games won 15.
+// Only games inside sets that count (no single games, bots or mirrors). A brawler+map with fewer than 10 games is compared with that brawler on every map.
+const PF_W={dm:.35,k:.25,d:.25,w:.15},PF_MIN=10,PF_SHOW=5;let _pfK='',_pfB=null;
+function pfBase(){const D=ds;if(!D||!D.matches)return null;const L=D.matches,k=L.length+'|'+(L[0]&&L[0].i)+'|'+(L.length&&L[L.length-1].i)+'|'+(typeof _tcSrc!=='undefined'?Object.keys(_tcMap||{}).length:0);if(k===_pfK&&_pfB)return _pfB;
+  const B={},P={},add=(key,q,wr)=>{const e=B[key]||(B[key]={n:0,k:0,d:0,dm:0,w:0});e.n+=q.n;e.k+=q.k;e.d+=q.d;e.dm+=q.dm;e.w+=wr*q.n};
+  for(const m of L){if(m.s||m.sh||!m.gs)continue;const S=setStatsC(m);if(!S)continue;const G=(+m.w||0)+(+m.l||0);if(!G)continue;
+    for(const [T,Bs,wr,tm] of [[m.ta,m.ba,(+m.w||0)/G,m.a],[m.tb,m.bb,(+m.l||0)/G,m.b]]){if(!T||!Bs)continue;
+      T.forEach((g,i)=>{const G2=String(g||'').toUpperCase(),q=S.P[G2]||S.P[g],b=Bs[i];if(!q||!b||!q.n)return;add(b+'|'+m.m,q,wr);add(b+'|*',q,wr);add('*',q,wr);
+        const c=tagCanon(G2);(P[c]||(P[c]=[])).push({b,m:m.m,q,wr,i:m.i,t:tm||''})})}}
+  _pfK=k;_pfB={B,P};return _pfB}
+function pfScore(list){const X=pfBase();if(!X||!list||!list.length)return null;let n=0;const a={dm:0,k:0,d:0,w:0},e={dm:0,k:0,d:0,w:0};
+  for(const r of list){let b=X.B[r.b+'|'+r.m];if(!b||b.n<PF_MIN)b=X.B[r.b+'|*'];if(!b||b.n<PF_MIN)b=X.B['*'];if(!b||!b.n)continue;const q=r.q;n+=q.n;
+    a.dm+=q.dm;a.k+=q.k;a.d+=q.d;a.w+=r.wr*q.n;e.dm+=q.n*b.dm/b.n;e.k+=q.n*b.k/b.n;e.d+=q.n*b.d/b.n;e.w+=q.n*b.w/b.n}
+  if(!n)return null;const cl=x=>Math.max(0,Math.min(2,x)),R={dm:cl(e.dm?a.dm/e.dm:1),k:cl(e.k?a.k/e.k:1),d:cl(a.d>0?e.d/a.d:2),w:cl(e.w?a.w/e.w:1)};
+  const r=PF_W.dm*R.dm+PF_W.k*R.k+PF_W.d*R.d+PF_W.w*R.w;return {s:Math.max(0,Math.min(10,5+(r-1)*20)),n,R}}
+function pfRows(tags,f){const X=pfBase();if(!X)return [];const seen=new Set(),L=[];for(const g of tags||[]){const c=tagCanon(String(g||'').toUpperCase());if(seen.has(c))continue;seen.add(c);for(const r of X.P[c]||[])if(!f||f(r))L.push(r)}return L}
+function pfPlayer(tags,f){return pfScore(pfRows(tags,f))}
+function pfTeam(t){const X=pfBase();if(!X||!t)return null;const L=[];for(const c in X.P)for(const r of X.P[c])if(r.t===t)L.push(r);return pfScore(L)}
+const pfCol=s=>s>=6?'#4ade80':s>=4?'#facc15':'#f87171';
+const pfOk=x=>!!x&&x.n>=PF_SHOW;
+const pfB=x=>pfOk(x)?`<b style="color:${pfCol(x.s)}">${x.s.toFixed(1)}</b>`:'<b>–</b>';
+function pfParts(x){if(!pfOk(x))return '';const row=(l,v)=>{const p=Math.round((v-1)*100),w=Math.min(50,Math.abs(p)*2);return `<div class="pf-r"><span>${l}</span><span class="pf-tr"><i class="${p<0?'n':''}" style="${p<0?'right:50%':'left:50%'};width:${w}%"></i></span><b style="color:${p>=0?'#4ade80':'#f87171'}">${p>=0?'+':''}${p}%</b></div>`};
+  return row('Damage',x.R.dm)+row('Kills',x.R.k)+row('Deaths',x.R.d)+row('Games won',x.R.w)}
 function renderDetail(){
   if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
@@ -13940,6 +13967,19 @@ html body .hmc.e{background:transparent;border-color:transparent;color:#4a4760}
 })();
 </script>
 <style id="rev330">
+/* rev339: performance rating */
+html body .u-pst:not(.u-pst0):not(#_){grid-template-columns:repeat(5,1fr)}
+.pf-box{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;margin:4px 0 8px}
+.pf-big{font-size:34px;font-weight:800;line-height:1}.pf-big small{display:block;font-size:11px;font-weight:500;color:#8f8ba8;margin-top:6px;line-height:1.35}
+.pf-r{display:grid;grid-template-columns:74px 1fr 44px;gap:8px;align-items:center;margin:3px 0;font-size:12px;color:#bfbcd2}.pf-r b{font-size:12px;text-align:right}
+.pf-tr{position:relative;height:7px;background:#2a2838}.pf-tr::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#8f8ba8}
+.pf-tr i{position:absolute;top:0;bottom:0;background:#4ade80}.pf-tr i.n{background:#f87171}
+table.pf-t{table-layout:fixed;width:100%;border-collapse:collapse;margin:2px 0 6px;font-size:12px}table.pf-t th{font-size:10px;color:#8f8ba8;text-align:left;font-weight:700;letter-spacing:.06em;padding:4px 5px;border-bottom:1px solid #2a2838}
+table.pf-t td{padding:4px 5px;border-bottom:1px solid #22202e}table.pf-t .num{text-align:right}.pf-bi{width:18px;height:18px;vertical-align:-4px;margin-right:6px}
+.pf-team b{font-size:15px}
+.pf-l{margin:2px 0 6px;font-size:12px}.pf-lh,.pf-lr{display:grid;grid-template-columns:minmax(0,1fr) 50px 50px;gap:6px;align-items:center;padding:4px 2px;border-bottom:1px solid #22202e}.pf-lh{font-size:10px;font-weight:700;color:#8f8ba8;letter-spacing:.06em;border-bottom-color:#2a2838}.pf-lh span+span,.pf-lr>span,.pf-lr>b{text-align:right}
+table.pf-t th:nth-child(2),table.pf-t th:nth-child(3){width:58px}.pf-bm{display:flex;align-items:center;gap:6px;min-width:0}.pf-bm span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-bm small{display:block;color:#8f8ba8;font-size:11px;overflow:hidden;text-overflow:ellipsis}.pf-bm .pf-bi{margin:0;flex:none}
+
 /* rev338: sets in the order played, a line between matches */
 .msl-mg .msl-mb{position:relative}.msl-mg .msl-mb+.msl-mb{margin-left:7px}.msl-mg .msl-mb+.msl-mb::before{content:'';position:absolute;left:-7px;top:50%;width:1px;height:13px;margin-top:-6.5px;background:#6f6b88}
 /* rev334: fold hints never show (not even for one frame) */
