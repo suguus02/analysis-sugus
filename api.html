@@ -3901,7 +3901,7 @@ function datesTab(){
   // rev280: selector bar (day · team · score · rival) like the Results sheet; the chosen match is shown on the page (same design as the old window)
   const mk=e=>(e.a||(e.at||[]).join(','))+'|'+(e.b||(e.bt||[]).join(','))+'|'+e.t0;
   if(team||mxSelK)msNone=false;
-  let si=L.findIndex(e=>mk(e)===mxSelK);if(si<0&&L.length&&!msNone)si=0;const S=si>=0?L[si]:null;
+  let si=team?L.findIndex(e=>mk(e)===mxSelK):-1;if(si<0&&L.length&&!msNone&&team)si=0;const S=si>=0?L[si]:null;
   if(S){mxSelK=mk(S);try{mgbCtx(S.sets.map(x=>({m:x.m,L:x.L})))}catch(er){}}
   // the chosen team always on the left of the bar and of the list
   const fl=e=>{if(!e)return e;const sw=team&&!isTr&&e.a!==team&&e.b===team;return sw?{...e,a:e.b,b:e.a,ap:e.bp,bp:e.ap,at:e.bt,bt:e.at,w:e.l,l:e.w}:e};
@@ -3926,7 +3926,9 @@ function datesTab(){
 }
 let mxSelK='';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxpick]');if(!b)return;const x=MXL[+b.dataset.mxpick];if(!x)return;
-  mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;msPop='';calOpen=false;renderDetail()});
+  mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;mxAdoptTeam(x);msPop='';calOpen=false;renderDetail()});
+// rev325: with ALL TEAMS no match is shown until one is chosen; choosing it makes its left side the team, so the rival list then shows only that team's matches
+function mxAdoptTeam(x){if(msTeam||!x)return;msTeam=x.a||mxTrioKey(x.at||[]);msTeamLbl=x.a||((x.ap&&x.ap.size)?[...x.ap].slice(0,3).join(' · '):'Trio');msNone=false}
 // rev254: ‹ › go to the previous / next day with matches (also the ← → keys in Match Selector)
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxday]');if(!b||!b.dataset.mxday)return;dateSel=b.dataset.mxday;calMonth=dateSel.slice(0,7);calOpen=false;msPop='';mxOpen=0;renderDetail()});
 document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='stats'||tab!=='match'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
@@ -6838,7 +6840,7 @@ $('detailpanel').addEventListener('click',e=>{
   if(e.target.closest('[data-drshowpk]')){DR.showPk=!DR.showPk;renderDetail();return}
   const dlc=e.target.closest('[data-drlc]');if(dlc){DR.lCoin=dlc.dataset.drlc;renderDetail();return}
   const dgc=e.target.closest('[data-drgc]');if(dgc){DR.gComb=dgc.dataset.drgc;renderDetail();return}
-  const mtc=e.target.closest('[data-mt]');if(mtc){msTeam=mtc.dataset.mt;msTeamLbl=mtc.dataset.mtl||'';rivalSel=0;mxOpen=0;renderDetail();return}
+  const mtc=e.target.closest('[data-mt]');if(mtc){msTeam=mtc.dataset.mt;msTeamLbl=mtc.dataset.mtl||'';if(!msTeam)mxSelK='';rivalSel=0;mxOpen=0;renderDetail();return}
   const dt=e.target.closest('[data-dt]');if(dt){dateTeam=dt.dataset.dt;dateSel=null;rivalSel=0;calMonth=null;renderDetail();return}
   const ri=e.target.closest('[data-ri]');if(ri){rivalSel=+ri.dataset.ri;renderDetail();const t=document.querySelector('.mviewrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
   const dy=e.target.closest('[data-day]');if(dy){dateSel=dy.dataset.day;rivalSel=+(dy.dataset.lri||0);calMonth=dateSel.slice(0,7);calOpen=false;const fromList=!!dy.closest('.recent');renderDetail();if(fromList){const t=document.querySelector('.mpickrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}return}
