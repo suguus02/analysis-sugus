@@ -1623,6 +1623,7 @@ td.pkd{font-family:var(--mono,monospace);font-size:12px;color:#cfcce0}
       <button type="button" class="tabbtn" role="tab" data-tab="prep" aria-selected="false">Draft prep</button>
       <button type="button" class="tabbtn" role="tab" data-tab="roster" aria-selected="false">Rosters</button>
       <button type="button" class="tabbtn" role="tab" data-tab="plab" aria-selected="false">Player Lab</button>
+      <button type="button" class="tabbtn" role="tab" data-tab="games" aria-selected="false">Games</button>
     </div>
     <div id="detail"></div>
   </section>
@@ -3943,7 +3944,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const o=t.closest('[data-mxo]');if(o){mxModal(MXL[+o.dataset.mxo])}});
 function applyView(){
   document.querySelectorAll('.mnav').forEach(b=>b.setAttribute('aria-selected',(b.dataset.view===view||(b.dataset.view==='draft'&&view==='suggest'))?'true':'false'));
-  $('predview').hidden=view!=='pred';$('statsview').hidden=view!=='stats';$('tourview').hidden=view!=='tour';$('checkview').hidden=view!=='check';$('wbview').hidden=view!=='worlds';$('brawlview').hidden=view!=='brawl';$('balview').hidden=view!=='bal';$('draftview').hidden=view!=='draft'&&view!=='suggest';$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster';$('pickpanel').hidden=view==='tour'||view==='check'||view==='worlds'||view==='brawl'||view==='bal'||view==='draft'||view==='suggest'||view==='stats';
+  $('predview').hidden=view!=='pred';$('statsview').hidden=view!=='stats';$('tourview').hidden=view!=='tour';$('checkview').hidden=view!=='check';$('wbview').hidden=view!=='worlds';$('brawlview').hidden=view!=='brawl';$('balview').hidden=view!=='bal';$('draftview').hidden=view!=='draft'&&view!=='suggest';$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster';$('pickpanel').hidden=view==='tour'||view==='check'||view==='worlds'||view==='brawl'||view==='bal'||view==='draft'||view==='suggest'||view==='stats';
   if(view==='check')renderCheck();if(view==='worlds')renderWB();if(view==='brawl'){renderBrawl();brLoad()}if(view==='bal')renderBal();if(view==='tour')renderTour();drSwitch();if(view==='draft'||view==='suggest')drRender();
   $('mapsbox').hidden=view!=='pred';decorateTiles();
 }
@@ -6605,14 +6606,45 @@ function uxFollow(){try{if(tab==='match')return;
   const put=t=>{if(!t||!off.includes(t)||rsVT().some(v=>v.name===t))return;if(tab==='match'){msTeam=t;msTeamLbl=''}else if(tab==='scout'){if(t!==p3Our()){NM.riv=t;nmSave()}}else if(TS.includes(tab)&&scope==='one'){setSelTeams([t])}};
   if(tab!==_fwT){const L=store.get('tvt:follow')||'',vtOn=TS.includes(tab)&&scope==='one'&&oneTeam&&rsVT().some(v=>v.name===oneTeam);if(_fwT!==null&&L&&L!==get()&&!vtOn)put(L);_fwT=tab}
   const v=get();if(v&&v!==_fwV)store.set('tvt:follow',v);_fwV=v}catch(e){}}
+/* rev336: Games — every game as it comes from the API (raw rows: names, tags, brawlers). Only the owner sees this tab. */
+let GMR=null,GMRk='',GMRl=false;const GMS={q:'',ty:'all',reg:'*',p:0};
+function gmIso(d){const m=/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/.exec(d||'');if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const x=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||'');return x?x[0]:''}
+async function gmLoad(){if(GMRl)return;GMRl=true;try{const c=await idbGet('raw');const rows=(c&&c.rows)||[];
+    const tm={};try{const o=pkTagMap(FULL);for(const t in o)for(const g of o[t]||[])if(g)tm[String(g).toUpperCase()]=t}catch(e){}
+    const out=[];for(const r of rows){const d=gmIso(r[0]);if(!d)continue;const side=o=>[0,1,2].map(i=>{const t=String(r[o+1+2*i]||'').toUpperCase();return {n:String(r[o+2*i]||''),t,b:String(r[(o===4?10:19)+i]||''),tm:tm[t]||''}});
+      const A=side(4),B=side(13),res=String(r[3]||'').toLowerCase(),ty=String(r[22]||'').toLowerCase();
+      const s=[...A,...B].map(p=>p.n+' '+p.t+' '+p.tm).join(' ').toLowerCase();
+      out.push({d,tm:String(r[23]||'').slice(0,5),u:String(r[24]||''),mode:String(r[1]||''),map:String(r[2]||''),res,ty,A,B,s})}
+    out.sort((x,y)=>(y.d+(y.u||y.tm)).localeCompare(x.d+(x.u||x.tm)));GMR=out;GMRk=(FULL&&FULL.sheetRows)||rows.length}catch(e){GMR=[]}
+  GMRl=false;if(typeof tab!=='undefined'&&tab==='games')gmPaint(true)}
+function gmMode(m){m=String(m||'');return m.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())}
+function gmReg(g){const tags=[...g.A,...g.B];for(const p of tags){if(p.tm&&REGION[p.tm])return normReg(REGION[p.tm])}const SG=(typeof RSEG!=='undefined'&&RSEG)||{};for(const p of tags){if(SG[p.t]&&SG[p.t].reg)return SG[p.t].reg}return ''}
+function gmRows(){if(!GMR)return [];const a=flt2&&flt2.from||'0000',b=flt2&&flt2.to||'9999',q=GMS.q.trim().toLowerCase();
+  return GMR.filter(g=>g.d>=a&&g.d<=b&&(GMS.ty==='all'||g.ty===GMS.ty)&&(!q||g.s.includes(q))&&(GMS.reg==='*'||(g._r===undefined?(g._r=gmReg(g)):g._r)===GMS.reg))}
+function gmSide(S,q){const tms=S.map(p=>p.tm).filter(Boolean),tc={};tms.forEach(t=>tc[t]=(tc[t]||0)+1);const team=Object.keys(tc).find(t=>tc[t]>=2)||'';
+  return (team?`<div class="gm-tm">${logo(team,'l16')}${esc(team)}</div>`:'')+S.map(p=>{const hit=q&&(p.n+' '+p.t+' '+p.tm).toLowerCase().includes(q);return `<div class="gm-p">${bimg(p.b,'gm-bi')||'<i class="gm-bi"></i>'}<span><b${hit?' class="hl"':''}>${esc(p.n||'–')}</b> <small>${esc(p.t)}</small></span></div>`}).join('')}
+function gmTable(){const L=gmRows(),n=50,pages=Math.max(1,Math.ceil(L.length/n));if(GMS.p>=pages)GMS.p=pages-1;if(GMS.p<0)GMS.p=0;const o=GMS.p*n,q=GMS.q.trim().toLowerCase();
+  const rows=L.slice(o,o+n).map(g=>{const tour=/tourn/.test(g.ty),r=/^vic|^win/.test(g.res)?['v','WIN']:/^def|^los/.test(g.res)?['d','LOSS']:['','DRAW'];
+    return `<tr class="${tour?'tour':''}"><td class="gm-dt">${fmtDate(g.d).replace(/ \d{4}$/,'')}<small>${esc(g.tm)}</small>${tour?'<em class="tb">T</em>':''}</td><td><div class="gm-mp">${mimg(g.map,'gm-mi')}<span>${esc(g.map)}<small>${esc(gmMode(g.mode))}</small></span></div></td><td class="gm-rs ${r[0]}">${r[1]}</td><td>${gmSide(g.A,q)}</td><td>${gmSide(g.B,q)}</td></tr>`}).join('');
+  const pg=L.length>n?`<div class="pgr"><button type="button" data-gmpg="-1"${GMS.p?'':' disabled'}>‹</button><span>${o+1}–${Math.min(L.length,o+n)} <small>of ${num(L.length)}</small></span><button type="button" data-gmpg="1"${GMS.p<pages-1?'':' disabled'}>›</button></div>`:'';
+  return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}</div><div class="tablewrap"><table class="gm-t"><colgroup><col style="width:92px"><col style="width:170px"><col style="width:64px"><col><col></colgroup><thead><tr><th>DATE</th><th>MAP</th><th>RESULT</th><th>SIDE A</th><th>SIDE B</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="msg">No games.</td></tr>'}</tbody></table></div>${pg}`}
+function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk)&&!GMRl)gmLoad();
+  const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
+  const seg=(key,opts)=>`<span class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-gms="${key}=${esc(v)}" aria-pressed="${GMS[key]===v}">${esc(l)}</button>`).join('')}</span>`;
+  return `<div class="gm-w"><div class="gm-bar"><input type="search" class="gm-q" id="gmQ" placeholder="Name, tag or team" value="${esc(GMS.q)}" autocomplete="off">${seg('ty',[['all','All'],['friendly','Friendly'],['tournament','Tournament']])}${seg('reg',[['*','All'],...regs.map(r=>[r,rsRegShort(r)])])}</div><div id="gmBody">${GMR?gmTable():'<p class="msg">Loading games…</p>'}</div></div>`}
+function gmPaint(full){const b=document.getElementById('gmBody');if(!b){return}const h=gmTable();if(b.__h!==h){b.innerHTML=h;b.__h=h}}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='gmQ'){GMS.q=e.target.value;GMS.p=0;clearTimeout(gmPaint._t);gmPaint._t=setTimeout(()=>gmPaint(),180)}});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gms],[data-gmpg]');if(!t)return;
+  if(t.dataset.gmpg){GMS.p+=+t.dataset.gmpg;gmPaint();const w=document.querySelector('.gm-w');if(w&&w.getBoundingClientRect().top<0)w.scrollIntoView({block:'start'});return}
+  const [k,v]=t.dataset.gms.split('=');GMS[k]=v;GMS.p=0;t.parentNode.querySelectorAll('[data-gms]').forEach(x=>x.setAttribute('aria-pressed',x===t?'true':'false'));gmPaint()});
 function renderDetail(){
   if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
   document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));
-  $('statsscope').innerHTML=(tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
-  const nd=tab!=='roster'&&tab!=='plab'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
-  const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
-  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?noTeamHTML():nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():datesTab();
+  $('statsscope').innerHTML=(tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
+  const nd=tab!=='roster'&&tab!=='plab'&&tab!=='games'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
+  const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','games','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
+  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?noTeamHTML():nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():tab==='games'?gmsHTML():datesTab();
   applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();try{uxFold()}catch(e){}selPersist();
 }
 $('statsscope').addEventListener('click',e=>{
@@ -9771,7 +9803,7 @@ body{padding-bottom:50px}
   // [label, main section, Team Stats tab]
   const T=[['Team Stats','stats','stats','Brawlers, bans, players, comps and drafts of one team, two teams compared or several together'],['Match Selector','stats','match','Every scrim and match played, set by set, with bans, picks and player stats'],
            ['Next match','stats','scout','Everything to prepare the match of the week against one rival: map draft, bans, players and staff notes'],
-           ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],
+           ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
            ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (missing tags, odd rows…) to fix in the sheet']];
   const bar=document.getElementById('sheetbar');if(!bar)return;
   bar.innerHTML=T.map((t,i)=>t?`<button type="button" class="sb-t" data-sb="${i}" data-tip="${t[3]||''}">${t[0]}</button>`:'<span class="sb-sep"></span>').join('');
@@ -13925,5 +13957,23 @@ html body #detail table.mx-t tr.mx-tr.tour td:not(#_):not(#__){box-shadow:inset 
 html body #detail table.mx-t tr.mx-tr.tour td:first-child:not(#_):not(#__){box-shadow:inset 0 1.5px 0 #facc15,inset 0 -1.5px 0 #facc15,inset 1.5px 0 0 #facc15!important}
 html body #detail table.mx-t tr.mx-tr.tour td:last-child:not(#_):not(#__){box-shadow:inset 0 1.5px 0 #facc15,inset 0 -1.5px 0 #facc15,inset -1.5px 0 0 #facc15!important}
 html body #detail table.mx-t tr.mx-tr.tour td:not(#_):not(#__)::after{content:none!important}
+</style>
+<style id="rev336">
+#detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
+html body .gm-w :is(.gm-dt,.gm-mp,.gm-mp span,.gm-p,.gm-tm):not(#_){text-align:left!important}
+html body table.gm-t:not(#_){display:table!important;width:100%!important;table-layout:fixed!important}html body table.gm-t thead:not(#_){display:table-header-group!important}html body table.gm-t tbody:not(#_){display:table-row-group!important}html body table.gm-t tr:not(#_){display:table-row!important}html body table.gm-t :is(td,th):not(#_){display:table-cell!important;text-align:left!important}
+.gm-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.gm-q{background:#16151f;border:1px solid #2f2d40;color:#e8e6f0;padding:8px 10px;width:260px;font:inherit;border-radius:0}
+.gm-cnt{font-size:12px;color:#8f8ba8;margin:0 0 6px}
+table.gm-t{width:100%;border-collapse:collapse;table-layout:fixed}
+table.gm-t th{font-size:11px;letter-spacing:.08em;color:#8f8ba8;text-align:left;padding:7px 8px;border-bottom:1px solid #2a2838;font-weight:700}
+table.gm-t td{padding:7px 8px;border-bottom:1px solid #22202e;vertical-align:top;font-size:12.5px}
+table.gm-t tr.tour td{background:rgba(250,204,21,.035)}
+.gm-dt small,.gm-mp small{display:block;color:#8f8ba8;font-size:11.5px}
+.gm-mp{display:flex;gap:8px;align-items:flex-start}.gm-mi{width:30px;height:30px;object-fit:cover;flex:none}
+.gm-rs{font-weight:800}.gm-rs.v{color:#4ade80}.gm-rs.d{color:#f87171}.gm-rs:not(.v):not(.d){color:#8f8ba8}
+.gm-p{display:flex;gap:6px;align-items:center;line-height:1.3;margin:1px 0}.gm-bi{width:20px;height:20px;flex:none;display:block;background:#2a2838;object-fit:contain}
+.gm-p b{font-weight:600;color:#e8e6f0}.gm-p b.hl{background:#3a3412;color:#facc15;padding:0 2px}.gm-p small{color:#8f8ba8;font-family:var(--mono,monospace);font-size:11.5px;user-select:all}
+.gm-tm{display:flex;gap:5px;align-items:center;font-size:11px;font-weight:800;letter-spacing:.06em;color:#bfbcd2;margin-bottom:3px}.gm-tm .l16{width:16px;height:16px;object-fit:contain}
 </style>
 
