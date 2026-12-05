@@ -6244,7 +6244,7 @@ function rivCol(team,cls,D){
   let L=Engine.rivalsFor(dsr,DB,team,rivOn()?400:10,mapsFilter());if(rivOn()){const S=rivSet();L=L.filter(r=>S.has(r.named?r.name:rivKey('',r.tags))).slice(0,10)}
   const items=L.map((r,i)=>{const wr=(r.w+r.l)?r.w/(r.w+r.l):0;
     return `<li class="rival"><span class="rk">${i+1}</span><div>${teamLabel(r,cls)}</div><div class="rstat"><b>${plural(r.n,'set')}</b><span class="msg">${r.w}W · ${r.l}L${r.d?` · ${r.d}D`:''} <span class="${wr>=.55?'pc-g':wr>=.45?'pc-o':'pc-r'}">${Math.round(wr*100)}%</span></span></div></li>`}).join('');
-  return `<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">Most played opponents · top 10${D&&D.luAct?' (lineup filter)':''}</div></div><div class="scroll pds"><ol class="rivals">${items||'<li class="msg">No data</li>'}</ol></div></div>`;
+  return `<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">Most played opponents · top 10${D&&D.luAct?' (lineup filter)':''}</div></div><div class="scroll pds"><ol class="rivals riv2" style="--rr:${Math.max(1,Math.ceil(L.length/2))}">${items||'<li class="msg">No data</li>'}</ol></div></div>`;
 }
 function rivalsTab(){
   const col=(team,cls)=>{
@@ -14110,8 +14110,8 @@ html:not(#_){scroll-padding-top:136px}
 
 /* rev349 */
 html body .u-sb0:not(#_){visibility:hidden}
-html body ol.rivals:not(#_){columns:2 340px;column-gap:18px;column-rule:1px solid #24222f}
-html body ol.rivals>li:not(#_){break-inside:avoid}
+html body ol.rivals.riv2:not(#_):not(#__){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rr),auto);grid-auto-flow:column;column-gap:28px}
+@media (max-width:900px){html body ol.rivals.riv2:not(#_):not(#__){grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row}}
 
 /* rev350: Results rows: own team (only when a pick-up played) on the left, rival on the right, players one under the other */
 html body .mb1-r:not(#_):not(#__){grid-template-columns:62px 70px minmax(0,.6fr) minmax(0,1.3fr) 16px}
