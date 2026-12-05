@@ -3386,7 +3386,9 @@ const volStart=(n,perm)=>Math.max(perm-1,0);
 const rowsSig=rows=>{let h=2166136261,L=0;for(const r of rows){const t=(r||[]).join('\u0001')+'\n';L+=t.length;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}}return (h>>>0).toString(36)+'.'+L};
 // a reload of the data (new rows or edits) never starts while the user is working with the page: it waits until nothing was touched for 15 s
 let lastAct=Date.now(),autoWait=false,syncNow=true;
-['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
+['pointerdown','keydown','wheel','touchstart','scroll'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
+// rev358: moving the mouse also counts as using the page (the refresh waits until you leave it still)
+addEventListener('pointermove',()=>{lastAct=Date.now()},{passive:true,capture:true});
 let _ptK='',_ptV={};
 const tdot=t=>{const n=playedToday()[t];return n?`<i class="tdot" title="Played scrims today · ${plural(n,'game')}"></i>`:''};
 // ===== Drafts =====
@@ -4183,10 +4185,13 @@ async function syncSheet(full){
   }catch(e){setStatus(sheetMsg(e),true)}
   sheetBusy=false;sheetBtns(false);
 }
+// rev358: something is open or being typed in (a list, a popup, a search box): the refresh waits
+function uiBusy(){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='button')return true;if(a&&a.isContentEditable)return true;
+  try{if(msPop)return true}catch(e){}const P=document.querySelector('#fsxpop:not([hidden]),#gmAl,#sbMenu,.msb-btn.open');return !!(P&&P.offsetParent!==null)}
 function autoSync(){
   if(autoWait)return;
   // rev172: right after opening the page (or coming back to it) the new games are loaded at once; later updates still wait until you stop for 15 s
-  const go=async()=>{const now=syncNow;if(sheetBusy||busy||(!now&&Date.now()-lastAct<15000&&!document.hidden)){setTimeout(go,now?300:8000);return}autoWait=false;syncNow=false;window.__QUIET=true;try{await syncSheet()}finally{window.__QUIET=false;try{window.ldStatus('')}catch(e){}}};
+  const go=async()=>{const now=syncNow;if(sheetBusy||busy||(!now&&(Date.now()-lastAct<15000||(uiBusy()&&Date.now()-lastAct<180000))&&!document.hidden)){setTimeout(go,now?300:8000);return}autoWait=false;syncNow=false;window.__QUIET=true;try{await syncSheet()}finally{window.__QUIET=false;try{window.ldStatus('')}catch(e){}}};
   autoWait=true;go()}
 async function sheetCheck(){
   if(sheetBusy||busy||!FULL||FULL.source!=='Google Sheets')return;
@@ -4207,7 +4212,7 @@ async function sheetCheck(){
       else if(sg!==FULL.tailSig){autoSync();return}}
     syncNow=false;
     // rev357: your manual changes were edited (here or on another device): rebuild with them
-    if(SB&&SB.on){await cxLoad();if(CX.sig!==(FULL.cxSig||'')){syncNow=true;autoSync();return}}
+    if(SB&&SB.on){await cxLoad();if(CX.sig!==(FULL.cxSig||'')){autoSync();return}}
     const pk=await readPicks(mcp);
     if(pk&&pk.types.length>20&&JSON.stringify(pk.types)!==JSON.stringify(FULL.btypes||[])){FULL.btypes=pk.types;BTYPE=setTypes(pk.types);idbSet('sheet',{ds:FULL});if(M&&!busy)renderDetail()}
     if(pk&&(JSON.stringify(pk.tags)!==JSON.stringify(FULL.pickTags||null)||JSON.stringify(pk.players)!==JSON.stringify(FULL.pickPlayers||null))){FULL.pickTags=pk.tags;FULL.pickPlayers=pk.players;idbSet('sheet',{ds:FULL});if(M&&!busy&&tab==='players')renderDetail()}
@@ -5643,9 +5648,10 @@ async function sbSend(method,path,body,extra){const tok=sbTok();const r=await fe
 async function cxWrite(items,drop){gmMsg('Saving…');
   try{if(items&&items.length){const by=window.__USER||'';await sbSend('POST','cambios?on_conflict=tipo,clave',items.map(x=>Object.assign({info:'',por:by},x)),{Prefer:'resolution=merge-duplicates,return=minimal'})}
     if(drop&&drop.length){for(let i=0;i<drop.length;i+=200)await sbSend('DELETE','cambios?id=in.('+drop.slice(i,i+200).join(',')+')')}
-    await cxLoad();gmMsg('Saved · updating the page…');gmLoad(true);cxRebuild()}
+    await cxLoad();gmMsg('Saved');setTimeout(()=>{if(GMED&&GMED.msg==='Saved')gmMsg('')},2500);gmLoad(true);cxRebuild()}
   catch(e){console.error(e);gmMsg(/42501|row-level|401|403/.test(String(e.message))?'Not saved: only Admin accounts can make changes.':/404|42P01|cambios/.test(String(e.message))&&/404|does not exist/.test(String(e.message))?'Not saved: the changes table is not ready in Supabase yet.':'Not saved: '+String(e.message).slice(0,120))}}
-function cxRebuild(){syncNow=true;if(typeof autoSync==='function'){if(sheetBusy){setTimeout(cxRebuild,1500);return}window.__QUIET=true;Promise.resolve(syncSheet()).finally(()=>{window.__QUIET=false;try{window.ldStatus('')}catch(e){}gmMsg('')})}}
+// rev358: the rest of the page is recalculated once, when you stop making changes and leave the page still (not after every click)
+function cxRebuild(){clearTimeout(cxRebuild._t);cxRebuild._t=setTimeout(()=>{if(FULL&&FULL.cxSig!==CX.sig)autoSync()},6000)}
 function gmMsg(t){GMED=GMED||{};GMED.msg=t;const m=document.getElementById('gmMsg');if(m){m.textContent=t;m.hidden=!t}}
 function cxFind(tipo,clave){return CX.list.find(c=>c.tipo===tipo&&c.clave===clave)}
 // type: set it, or remove the change when it goes back to what the API said
