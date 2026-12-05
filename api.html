@@ -2443,11 +2443,11 @@ const mxKey=m=>m.d+'|'+m.t+'|'+m.i;
 // a set as a card (match windows): bans in the header with the pick-order coin, stats under each player; click = the big view
 const coinI=(first,cls)=>`<img class="${cls||'coinm'}" src="${first?COIN.blue:COIN.red}" alt="${first?'1st pick':'Last pick'}" title="${first?'1st pick':'Last pick'}">`;
 const cdMS=d=>{d=+d||0;return d?Math.floor(d/60)+':'+String(Math.round(d%60)).padStart(2,'0'):''};
-let CDL=[];
+let CDL=[],CDK=null;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cdsumtg]');if(!b)return;const w=b.closest('.cd-wrap');store.set('tvt:cdsum',store.get('tvt:cdsum')==='1'?'0':'1');if(w&&w.dataset.cdo==null)w.innerHTML=cdGrid()});
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const w=t.closest('.cd-wrap');if(!w)return;
   const mo=t.closest('[data-cdmore]');if(mo){const r=mo.closest('.cd-bs');const on=r.classList.toggle('all');mo.textContent=on?'show less':'+'+r.querySelectorAll('.cdmore').length+' more';return}
-  const bk=t.closest('[data-cdback]');if(bk){delete w.dataset.cdo;w.innerHTML=cdGrid();return}
+  const bk=t.closest('[data-cdback]');if(bk){delete w.dataset.cdo;CDK=null;w.innerHTML=cdGrid();return}
   const g=t.closest('[data-cdgo]');if(g){cdOpen(w,+g.dataset.cdgo);return}
   const c=t.closest('[data-cdi]');if(c)cdOpen(w,+c.dataset.cdi)});
 document.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return;
@@ -5770,9 +5770,11 @@ function cdBanSum(picks,rows){if(!CDL.length)return rows?[]:'';const C=[{},{}],W
 function cdTeamSum(){const B=cdBanSum(false,true),P=cdBanSum(true,true);if(!B.length&&!P.length)return '';const off=store.get('tvt:cdsum')!=='1';
   return `<button type="button" class="cd-sumtg" data-cdsumtg aria-expanded="${!off}"><span>${off?'▸':'▾'}</span> Picks &amp; bans summary <small>${off?'click to show':'click to hide'}</small></button>${off?'':`<div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B[i]||''}${P[i]||''}</div>`).join('')}</div>`}`}
 function cdGrid(){return cdTeamSum()+`<div class="gm-sub">${(()=>{const n=CDL.filter(x=>!x.m.s).length,o=CDL.length-n;return n+' '+(n===1?'set':'sets')+(o?' + '+o+' single game'+(o>1?'s':'')+' (not counted)':'')})()} · click a set to see it big and to set who had the 1st pick and the order of the picks</div><div class="cd-grid mbox">${CDL.map((x,i)=>mxCard(x.m,x.L,i)).join('')}</div>`}
-function cdBody(list){CDL=list;return `<div class="cd-wrap">${cdGrid()}</div>`}
+// rev344: the set you are looking at stays open when the page refreshes (it is reopened before the screen is painted)
+function cdBody(list){CDL=list;const i=CDK?list.findIndex(x=>mxKey(x.m)===CDK):-1;if(i<0){CDK=null;return `<div class="cd-wrap">${cdGrid()}</div>`}
+  queueMicrotask(()=>{const w=document.querySelector('.cd-wrap[data-cdre]');if(w){delete w.dataset.cdre;const y=scrollY,e=MXE;cdOpen(w,i);if(e&&e.key===CDK){MXE=e;try{mxRedraw(e.key)}catch(_){}}window.scrollTo(0,y)}});return `<div class="cd-wrap" data-cdre="1">${cdGrid()}</div>`}
 // one set big, with arrows to go to the previous / next set of the match
-function cdOpen(w,i){const x=CDL[i];if(!x)return;MXE=null;const n=CDL.length;w.dataset.cdo=i;
+function cdOpen(w,i){const x=CDL[i];if(!x)return;MXE=null;CDK=mxKey(x.m);const n=CDL.length;w.dataset.cdo=i;
   const b=(d,c,l)=>`<button type="button" class="${c}" data-cdgo="${i+d}"${i+d<0||i+d>=n?' disabled':''} title="${l}">${d<0?'‹':'›'}</button>`;
   w.innerHTML=`<div class="cd-back"><div class="sx-nav"><button type="button" class="btn quiet" data-cdback>← All the sets</button><div class="sx-mid">${b(-1,'sx-a','Previous set')}<span><b>Set ${i+1}</b> of ${n} · ${esc(x.m.m||'')}</span>${b(1,'sx-a','Next set')}</div><span class="sx-k">← → keys also work</span></div></div><div class="gm-list mx-list sx-wrap">${mxSet(x.m,x.L,true)}${cdGames(x.m,x.L)}${b(-1,'sx-big l','Previous set')}${b(1,'sx-big r','Next set')}</div>`;w.scrollTop=0}
 function mxRedraw(key){const r=MXM[key];if(!r)return;document.querySelectorAll('.mx-s[data-mxk]').forEach(el=>{if(el.dataset.mxk===key){const open=el.classList.contains('open');el.outerHTML=mxSet(r.m,r.L,open)}})}
