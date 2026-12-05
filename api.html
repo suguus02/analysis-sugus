@@ -5492,7 +5492,7 @@ function datesTab(){
     <div class="msb-c msb-pop msb-dd msb-riv${F?(F.l>F.w?' msb-win':F.l<F.w?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><span class="msb-sd r">${F?logo(F.b||'','msb-l',F.b?'':mxSideReg(F,'b')):''}<span class="msb-nm">${F?sideH(F.b,pB(F),'Rival'):'<b>—</b>'}</span></span><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="msl"><div class="msl-hd">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l">${L.map(mrow).join('')}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div></div></div>
     <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
   </div></div>
-  ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
+  ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:L.length?`<div class="msm-day"><div class="msm-dh">${L.length} ${L.length===1?'match':'matches'} this day</div><div class="msm-dg">${L.map(chip).join('')}</div></div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
   ${mxDayTable(dateSel,team)}
     ${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}`;
 }
@@ -14058,6 +14058,16 @@ html body .mx-r.bz-r .mx-bs:not(#_){gap:4px}
 html body .mx-r.bz-r .mx-g:not(#_){font-size:24px}
 html body .mx-r.bz-r :is(.mx-ok,.mx-ko,.mx-dr):not(#_){font-size:20px}
 html body .mx-r.bz-r .mx-md:not(#_){width:24px;height:24px}
+
+/* rev345: Match Selector without a team: every match of the day, to pick one */
+.msm-day{margin-top:14px}.msm-dh{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8f8ba8;text-align:center;margin-bottom:8px}
+.msm-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:6px}.msm-dg .msm-c{justify-content:center}.msm-dg .msm-c .msm-n{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* rev345: on wide screens the page is 1400px wide and centred; the sides are darker */
+@media (min-width:1500px){
+  html body .wrap:not(#_){max-width:1400px!important;margin-left:auto!important;margin-right:auto!important;position:relative;z-index:1}
+  html body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:linear-gradient(90deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.5) calc(50% - 730px),rgba(0,0,0,0) calc(50% - 690px),rgba(0,0,0,0) calc(50% + 690px),rgba(0,0,0,.5) calc(50% + 730px),rgba(0,0,0,.5) 100%)}
+}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
