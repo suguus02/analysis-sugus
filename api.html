@@ -3035,7 +3035,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener('change',e=>{const b=e.target.closest&&e.target.closest('[data-twmsi]');if(!b)return;TWS.ms[b.dataset.twmsi]=b.value;try{store.set('tvt:twms',JSON.stringify(TWS.ms))}catch(x){}renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twwp]');if(!b)return;TWS.wp=b.dataset.twwp;renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twty]');if(!b)return;TWS.ty=b.dataset.twty;renderDetail()});
-new MutationObserver(()=>{if(document.querySelector('img[data-split]:not([data-done])'))twSplitFill()}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if([...document.images].some(i=>i.hasAttribute('data-split')&&!i.hasAttribute('data-done')))twSplitFill()}).observe(document.documentElement,{childList:true,subtree:true});
 // rev191: what went up and down (pick rate of the last 7 days vs the 7 days before) and the favourite first picks; all teams together
 const twTyBtns=()=>`<span class="seg2 tw-ty">${[['all','All games'],['tournament','Tournament'],['friendly','Friendly']].map(([k,l])=>`<button type="button" data-twty="${k}" aria-pressed="${TWS.ty===k}">${l}</button>`).join('')}</span>`;
 // rev192: Worlds prediction images, from the same model as the Worlds bracket tab (and the results set there)
@@ -3088,6 +3088,7 @@ window.__uxState=()=>{let tm='';try{if(view==='stats'){if(tab==='report')tm=RP.t
 // rev254: the last team you looked at follows you between Team Stats (and its sub-tabs), Match Selector and Next match
 let _fwT=null,_fwV='';
 /* rev336: Games — every game as it comes from the API (raw rows: names, tags, brawlers). Only the owner sees this tab. */
+const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TIME'],GM_CH=100;
 let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0};
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='gmQ'){GMS.q=e.target.value;GMS.p=0;clearTimeout(gmPaint._t);gmPaint._t=setTimeout(()=>gmPaint(),180)}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gms],[data-gmpg]');if(!t)return;
@@ -3127,6 +3128,8 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();msPop='';msPaintPops()}});
 
 // rev334: run a page pass before the next paint (no flicker); if a pass keeps re-triggering itself, the rest waits for the next frame (never hangs)
+window.__qsa=(root,sel)=>{if(!root)return [];const w=root.getElementsByClassName('gs-wrap')[0];if(!w)return [...root.querySelectorAll(sel)];const ch=new Set();let a=w;while(a&&a!==root){ch.add(a);a=a.parentElement}if(!a)return [...root.querySelectorAll(sel)];const out=[];const walk=P=>{for(const c of P.children){if(c===w)continue;if(ch.has(c)){walk(c);continue}if(c.matches(sel))out.push(c);for(const x of c.querySelectorAll(sel))out.push(x)}};walk(root);return out};
+window.__gsOnly=rs=>rs.length>0&&rs.every(r=>{const x=r.target;return x&&x.nodeType===1&&x.closest&&x.closest('.gs-wrap')});
 window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){armed=true;requestAnimationFrame(()=>{n=0;armed=false})}if(++n<=40)queueMicrotask(f);else requestAnimationFrame(f)}})();
 // rev293: no "how to use it" messages on the page (click…, press…, ↑ ↓…): they only add noise. Data stays; the hint part goes.
 (function(){const RE=/\b(click|clicking|clicks|press|tap|drag|hover)\b|↑ ?↓|\bEsc\b|\bto (open|close|fold|change|choose|see|sort|add|remove|undo)\b/i;
@@ -3142,21 +3145,21 @@ window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){arme
     const vis=n=>{let x=n.nextSibling;while(x){if(x.nodeType===3&&x.nodeValue.trim())return true;if(x.nodeType===1&&x.style.display!=='none'&&(x.textContent||'').trim())return true;x=x.nextSibling}return false};
     for(const n of N)if(!vis(n))n.nodeValue=n.nodeValue.replace(/\s*·\s*$/,'');
     if(!any&&!el.querySelector('img,b,strong,i,em,span'))el.style.display='none'}
-  function run(root){if(!root||!root.querySelectorAll)return;root.querySelectorAll(SEL).forEach(clean)}
+  function run(root){if(!root||!root.querySelectorAll)return;window.__qsa(root,SEL).forEach(clean)}
   let q=false;const go=()=>{q=false;run(document.getElementById('detail'));run(document.getElementById('gmOv'))};
-  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(go)}});
+  const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(go)}});
   const start=()=>{const d=document.getElementById('detail');if(!d){setTimeout(start,500);return}mo.observe(document.body,{childList:true,subtree:true});go()};start()})();
 
 // rev302: minimum text size 12px in the page content (tiny 8.5-10.5px labels were hard to read)
 (function(){let q=false;const run=()=>{q=false;const d=document.getElementById('detail');if(!d)return;
-  for(const el of d.querySelectorAll('*:not([data-fz])')){el.dataset.fz='1';if(/^(SVG|PATH|TEXT|TSPAN|IMG|G|LINE|RECT|CIRCLE|POLYLINE|I)$/i.test(el.tagName)&&el.tagName!=='I')continue;
+  for(const el of window.__qsa(d,'*:not([data-fz])')){el.dataset.fz='1';if(/^(SVG|PATH|TEXT|TSPAN|IMG|G|LINE|RECT|CIRCLE|POLYLINE|I)$/i.test(el.tagName)&&el.tagName!=='I')continue;
     let t=false;for(const n of el.childNodes)if(n.nodeType===3&&n.nodeValue.trim().length>1){t=true;break}if(!t)continue;
     const fs=parseFloat(getComputedStyle(el).fontSize);if(fs&&fs<12)el.style.fontSize='12px'}};
-  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(run)}});
+  const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(run)}});
   const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 // rev302: Draft prep only shows what has content; the empty boxes go to one row of "+ add" buttons
 window.__p3show=window.__p3show||new Set();
-(function(){let q=false;const run=()=>{q=false;const m=document.querySelector('#detail .p3main');if(!m)return;
+(function(){let q=false;const run=()=>{q=false;const m=document.getElementsByClassName('p3main')[0];if(!m)return;
   const cards=[...m.querySelectorAll('.p3card')];const hid=[];
   for(const c of cards){const h=c.querySelector('h4');const name=h?(h.firstChild?h.firstChild.textContent:h.textContent).trim():'';const full=c.querySelector('img,.p3c:not(.p3add),textarea:not(:placeholder-shown)');
     const show=full||window.__p3show.has(name);c.style.display=show?'':'none';if(!show&&name)hid.push([name,c])}
@@ -3167,7 +3170,7 @@ window.__p3show=window.__p3show||new Set();
   const items=hid.map(([n])=>`<button type="button" data-p3show="${n.replace(/"/g,'&quot;')}">+ ${cap(n)}</button>`);
   if(noIdeas){items.push('<button type="button" data-p3show="__ban">+ Ban set</button>','<button type="button" data-p3show="__sec">+ Section</button>')}
   const html=items.length?'<span>Add</span>'+items.join(''):'';if(bar.__h!==html){bar.innerHTML=html;bar.__h=html}bar.style.display=items.length?'':'none'};
-  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(run)}});
+  const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(run)}});
   const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go();
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-p3show]');if(!b)return;const k=b.dataset.p3show,m=document.querySelector('#detail .p3main');if(!m)return;
     if(k==='__ban'){window.__p3show.add('__sec');const a=m.querySelector('.p3bs .add');run();if(a)a.click();return}
@@ -3194,9 +3197,9 @@ window.__p3show=window.__p3show||new Set();
   function placePP(){const pp=document.getElementById('ppSb'),fs=document.getElementById('fstrip'),P=document.getElementById('fsxpp');if(!fs)return;
     const on=pp&&pp.style.display!=='none'&&typeof tab!=='undefined',isR=on&&tab==='roster',isP=on&&tab==='prep'&&!window.P3ON;
     let inl=document.getElementById('fsxinl');if(!inl){inl=document.createElement('div');inl.id='fsxinl';fs.after(inl)}
-    if(isR){if(pp.parentElement!==inl)inl.appendChild(pp);inl.hidden=false}else{inl.hidden=true}
+    if(isR){if(pp.parentElement!==inl)inl.appendChild(pp);if(inl.hidden)inl.hidden=false}else if(!inl.hidden){inl.hidden=true}
     if(on&&!isR){const p=host();if(p&&pp.parentElement!==p)p.appendChild(pp)}
-    if(P){P.style.display=(on&&!isR)?'':'none';const b=P.querySelector('b');const lab=window.P3ON?'Map':'Map to prepare';P.querySelector('span').textContent=lab;const h2=document.querySelector('#detail .p3hd h2');const v=(h2&&h2.textContent.trim())||((typeof PP!=='undefined'&&PP.map)?PP.map:'Choose');if(b&&b.textContent!==v+' ▾')b.textContent=v+' ▾'}
+    if(P){P.style.display=(on&&!isR)?'':'none';const b=P.querySelector('b');const lab=window.P3ON?'Map':'Map to prepare';{const sp=P.querySelector('span');if(sp&&sp.textContent!==lab)sp.textContent=lab}const h2=(on&&!isR)?(document.getElementsByClassName('p3hd')[0]||{querySelector:()=>null}).querySelector('h2'):null;const v=(h2&&h2.textContent.trim())||((typeof PP!=='undefined'&&PP.map)?PP.map:'Choose');if(b&&b.textContent!==v+' ▾')b.textContent=v+' ▾'}
     if(!on&&open==='pp')close()}
   function labels(){try{placePP()}catch(e){}const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
     {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}const rw=mr&&mr.querySelector('.fsx-rot'),ch=mr&&mr.querySelector('.toolrow>[data-sm=""]');if(rw&&ch){rw.querySelectorAll('[data-sm=""]').forEach(x=>{if(x!==ch)x.remove()});if(ch.parentElement!==rw)rw.appendChild(ch);if(ch.textContent!=='Clear selection')ch.textContent='Clear selection';const hid=ch.getAttribute('aria-pressed')==='true';if(ch.hidden!==hid)ch.hidden=hid}}
@@ -3214,7 +3217,7 @@ window.__p3show=window.__p3show||new Set();
     set('riv',(rv?txt(rv):'All rivals')+' ▾');
     set('maps',(nm?nm+(nm===1?' map':' maps'):(rot?txt(rot):'All maps'))+' ▾');
     set('comp',act(rows[0])+' · '+act(rows[1])+' ▾');
-    document.querySelectorAll('[data-fsxrot]').forEach(x=>{const o=document.querySelectorAll('#uxAllMaps button')[+x.dataset.fsxrot];x.setAttribute('aria-pressed',o&&o.getAttribute('aria-pressed')==='true'?'true':'false')});
+    [...document.getElementsByClassName('fsx-rot')].flatMap(r=>[...r.querySelectorAll('[data-fsxrot]')]).forEach(x=>{const o=document.querySelectorAll('#uxAllMaps button')[+x.dataset.fsxrot];x.setAttribute('aria-pressed',o&&o.getAttribute('aria-pressed')==='true'?'true':'false')});
     C.querySelectorAll('[data-fsx]').forEach(b=>b.classList.toggle('on',!!open&&b.dataset.fsx===openK))}
   function close(){open='';const p=host();if(p)p.hidden=true;labels()}
   function show(k){const p=host();if(!p)return;const which=k==='maps'?'maps':k==='pp'?'pp':'team';if(open===which&&openK===k){close();return}open=which;openK=k;p.hidden=false;p.className='fsx-'+which;
@@ -3231,10 +3234,10 @@ window.__p3show=window.__p3show||new Set();
 (function(){const tick=()=>{const g=[...document.querySelectorAll('#sheetbar .sb-grp')];const i=g.findIndex(x=>x.querySelector('.sb-t.on'));const v=i<0?'0':String(i+1);if(document.body.dataset.grp!==v)document.body.dataset.grp=v};setInterval(tick,400);tick()})();
 // rev306: numbers aligned to the right in every table (columns where the cells are numbers)
 (function(){const NUM=/^[-+]?\d[\d.,]*\s*%?(\s*[–-]\s*\d[\d.,]*%?)?(\s*(sets?|games?|wins?|bans?|picks?))?$/i;let q=false;
-  const run=()=>{q=false;for(const t of document.querySelectorAll('#detail table:not([data-nr])')){const R=[...t.tBodies].flatMap(b=>[...b.rows]);if(!R.length)continue;t.dataset.nr='1';const n=Math.max(...R.map(r=>r.cells.length));
+  const run=()=>{q=false;for(const t of window.__qsa(document.getElementById('detail'),'table:not([data-nr])')){const R=[...t.tBodies].flatMap(b=>[...b.rows]);if(!R.length)continue;t.dataset.nr='1';const n=Math.max(...R.map(r=>r.cells.length));
     for(let c=0;c<n;c++){let num=0,all=0;for(const r of R){const x=r.cells[c];if(!x)continue;const tx=(x.innerText||'').replace(/\s+/g,' ').trim();if(!tx)continue;all++;const first=tx.split(' ')[0];if(NUM.test(tx)||(x.children.length<=2&&NUM.test(first)&&/^\d/.test(first)&&!/[a-z]{4,}/i.test(tx.replace(/(sets?|games?|wins?)/ig,''))))num++}
       if(all&&num/all>=.8){for(const r of R){const x=r.cells[c];if(x)x.classList.add('nr')}const h=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(h&&h.cells[c]&&h.cells.length===n)h.cells[c].classList.add('nr')}}}};
-  const mo=new MutationObserver(()=>{if(!q){q=true;window.__soon(run)}});const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
+  const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(run)}});const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tshare]');if(b)tsShare(b.dataset.tshare)});
 // rev307: search: teams, players, brawlers and maps; type / anywhere to open it
 (function(){let IDX=null,sel=0;
@@ -5582,14 +5585,22 @@ function gmRows(){if(!GMR)return [];const a=flt2&&flt2.from||'0000',b=flt2&&flt2
   return GMR.filter(g=>g.d>=a&&g.d<=b&&(GMS.ty==='all'||g.ty===GMS.ty)&&(!q||g.s.includes(q))&&(GMS.reg==='*'||(g._r===undefined?(g._r=gmReg(g)):g._r)===GMS.reg))}
 function gmSide(S,q){const tms=S.map(p=>p.tm).filter(Boolean),tc={};tms.forEach(t=>tc[t]=(tc[t]||0)+1);const team=Object.keys(tc).find(t=>tc[t]>=2)||'';
   return (team?`<div class="gm-tm">${logo(team,'l16')}${esc(team)}</div>`:'')+S.map(p=>{const hit=q&&(p.n+' '+p.t+' '+p.tm).toLowerCase().includes(q);return `<div class="gm-p">${bimg(p.b,'gm-bi')||'<i class="gm-bi"></i>'}<span><b${hit?' class="hl"':''}>${esc(p.n||'–')}</b> <small>${esc(p.t)}</small></span></div>`}).join('')}
-// rev354: like the sheet: one line per game, everything in one list (no pages) so Ctrl+F finds any name or tag. Long lists are drawn in pieces so the page never freezes.
-function gmLine(g){const r=/^vic|^win/.test(g.res)?'v':/^def|^los/.test(g.res)?'d':'',mc=GSC[String(g.mode||'').toLowerCase()]||'#d9d9d9';
-  const nt=S=>S.map(p=>`<td>${esc(p.n)}</td><td>${esc(p.t)}</td>`).join(''),bb=S=>S.map(p=>`<td>${esc(p.b)}</td>`).join('');
-  return `<tr><td>${esc(g.d.split('-').reverse().join('-'))}</td><td class="gs-md" style="--mc:${mc}">${esc(g.mode)}</td><td>${esc(g.map)}</td><td class="gs-r ${r}">${esc(g.res||'')}</td>${nt(g.A)}${bb(g.A)}${nt(g.B)}${bb(g.B)}<td>${esc(g.ty||'')}</td><td>${esc(g.tm)}</td></tr>`}
-function gmTable(){const L=gmRows(),first=300,my=++GMQ;
-  if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const tb=document.querySelector('#gmBody tbody');if(!tb)return;const end=Math.min(L.length,o+700);tb.insertAdjacentHTML('beforeend',L.slice(o,end).map(gmLine).join(''));if(end<L.length)setTimeout(more(end),0)}}(first),30);
-  const hs=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TIME'];
-  return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}</div><div class="gs-wrap"><table class="gs-t" data-nr="0"><thead><tr>${hs.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${L.slice(0,first).map(gmLine).join('')||'<tr><td colspan="24">No games.</td></tr>'}</tbody></table></div>`}
+// rev354: like the sheet: one line per game, everything in one list (no pages) so Ctrl+F finds any name or tag.
+// rev356: the list is drawn as blocks of 250 rows; the browser only paints the blocks on screen (Ctrl+F still finds all). Column widths are fixed from the longest text, so adding blocks never re-measures the whole list.
+function gmCells(g){const c=[g.d.split('-').reverse().join('-'),g.mode||'',g.map||'',g.res||''];for(const S of [g.A,g.B]){for(let i=0;i<3;i++){const p=S[i]||{};c.push(p.n||'',p.t||'')}for(let i=0;i<3;i++)c.push((S[i]||{}).b||'')}c.push(g.ty||'',g.tm||'');return c}
+function gmLine(g){const r=/^vic|^win/.test(g.res)?'v':/^def|^los/.test(g.res)?'d':'',mc=GSC[String(g.mode||'').toLowerCase()]||'#d9d9d9',c=gmCells(g);
+  let h='<tr>';for(let i=0;i<c.length;i++)h+=i===1?`<td class="gs-md" style="--mc:${mc}">${esc(c[i])}</td>`:i===3?`<td class="gs-r ${r}">${esc(c[i])}</td>`:`<td>${esc(c[i])}</td>`;return h+'</tr>'}
+function gmWidths(L){const cv=gmWidths.cv||(gmWidths.cv=document.createElement('canvas')),x=cv.getContext('2d');
+  const top=GM_HS.map(()=>[]);for(const g of L){const c=gmCells(g);for(let i=0;i<c.length;i++){const t=top[i],s=c[i];if(t.length<4||s.length>t[t.length-1].length){t.push(s);t.sort((p,q)=>q.length-p.length);if(t.length>4)t.pop()}}}
+  return GM_HS.map((h,i)=>{x.font='bold 10pt Arial';let w=x.measureText(h).width;x.font='10pt Arial';for(const s of top[i])w=Math.max(w,x.measureText(s).width);return Math.ceil(w)+12})}
+function gmCols(W){return '<colgroup>'+W.map(w=>`<col style="width:${w}px">`).join('')+'</colgroup>'}
+function gmChunk(L,o,cg){const e=Math.min(L.length,o+GM_CH);return `<div class="gs-ch" style="contain-intrinsic-size:auto ${(e-o)*19}px"><table class="gs-t gs-b" data-nr="0">${cg}<tbody>${L.slice(o,e).map(gmLine).join('')}</tbody></table></div>`}
+function gmTable(){const L=gmRows(),my=++GMQ,first=GM_CH*2;
+  if(!L.length)return `<div class="gm-cnt">0 games</div><div class="gs-wrap"><table class="gs-t" data-nr="0"><tbody><tr><td>No games.</td></tr></tbody></table></div>`;
+  const W=gmWidths(L),cg=gmCols(W),tw=W.reduce((a,b)=>a+b,0);
+  if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-in');if(!w)return;let h='',e=o;while(e<L.length&&e<o+GM_CH*8){h+=gmChunk(L,e,cg);e+=GM_CH}w.insertAdjacentHTML('beforeend',h);if(e<L.length)setTimeout(more(e),16)}}(first),40);
+  let body='';for(let o=0;o<Math.min(first,L.length);o+=GM_CH)body+=gmChunk(L,o,cg);
+  return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}</div><div class="gs-wrap"><div class="gs-in" style="width:${tw}px"><table class="gs-t gs-h" data-nr="0">${cg}<thead><tr>${GM_HS.map(h=>`<th>${h}</th>`).join('')}</tr></thead></table>${body}</div></div>`}
 function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk)&&!GMRl)gmLoad();
   const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
   const seg=(key,opts)=>`<span class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-gms="${key}=${esc(v)}" aria-pressed="${GMS[key]===v}">${esc(l)}</button>`).join('')}</span>`;
@@ -14165,9 +14176,14 @@ html body .grp-sub:not(#_){position:sticky;top:-4px;z-index:1;background:#16151f
 
 /* rev355: Games exactly like the sheet: white, Arial 10pt, black text, mode colours, green victory / red defeat, full screen width */
 html body .gs-wrap:not(#_):not(#__){overflow:auto;max-height:calc(100vh - 230px);background:#fff;border:1px solid #c0c0c0;width:calc(100vw - 24px);margin-left:calc(50% - 50vw + 12px);box-sizing:border-box}
-html body table.gs-t:not(#_):not(#__){border-collapse:collapse;white-space:nowrap;width:max-content!important;min-width:100%!important;table-layout:auto!important;background:#fff}
+html body table.gs-t:not(#_):not(#__){border-collapse:collapse;white-space:nowrap;width:max-content!important;table-layout:fixed!important;background:#fff;margin:0}
+html body table.gs-t.gs-b:not(#_):not(#__){border:0!important;box-shadow:none!important}
+html body table.gs-t.gs-b tr:first-child td:not(#_):not(#__){border-top:0!important}
+html body .gs-ch:not(#_):not(#__){content-visibility:auto}
+html body table.gs-t.gs-h:not(#_):not(#__){position:sticky;top:0;z-index:2}
+html body table.gs-t td:not(#_):not(#__){overflow:hidden;text-overflow:clip}
 html body table.gs-t :is(th,td):not(#_):not(#__){font:10pt Arial,Helvetica,sans-serif!important;color:#000!important;letter-spacing:0!important;text-transform:none!important;text-align:left!important;border:1px solid #e2e2e2;padding:1px 4px!important;height:auto!important;line-height:1.3!important;background-clip:padding-box}
-html body table.gs-t th:not(#_):not(#__){position:sticky;top:0;z-index:2;background:#f3f3f3!important;font-weight:700!important;border-color:#c0c0c0}
+html body table.gs-t th:not(#_):not(#__){background:#f3f3f3!important;font-weight:700!important;border-color:#c0c0c0}
 html body #detail table.gs-t tbody tr td:not(#_):not(#__){background:#fff!important}
 html body #detail table.gs-t tbody tr td.gs-md:not(#_):not(#__){background:var(--mc)!important}
 html body #detail table.gs-t tbody tr td.gs-r.v:not(#_):not(#__){background:#00e01a!important}
