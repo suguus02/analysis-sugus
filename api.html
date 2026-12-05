@@ -6105,7 +6105,7 @@ function bnCalc(team,D,own,trio){const mf=mapsFilter(),mset=mf?new Set(mf):null;
   return {T,F,Lc,ns,ndr,nf,nl,tot:ns+ndr,mf}}
 // comps: one row per set (result, map, bans + picks of each side, coins, rival); click = open the set
 function compRows(items,team0){if(!items||!items.length)return '<p class="msg u-none">No sets match the filters</p>';
-  const bz=L=>(L||[]).filter(Boolean).map(b=>`<span class="bz-b u-sb" title="Ban: ${esc(b)}">${bimg(b,'mx-bni')}</span>`).join('');
+  const bz=L=>{const a=(L||[]).filter(Boolean);return a.length?a.map(b=>`<span class="bz-b u-sb" title="Ban: ${esc(b)}">${bimg(b,'mx-bni')}</span>`).join(''):'<span class="bz-b u-sb u-sb0"></span>'.repeat(3)}; // rev349: no bans -> 3 empty slots, so the picks line up with the other sets
   const nm=(n,g)=>esc(sheetName(g,n)||n||g||'');
   const br=(L,N,T)=>[0,1,2].map(k=>{const p=N&&(N[k]||T&&T[k])?nm(N[k],T&&T[k]):'';return L[k]?`<span class="u-cb" title="${esc(L[k])}${p?' · '+p:''}">${bimg(L[k],'u-ic')}<small>${p||'&nbsp;'}</small></span>`:'<span class="u-cb"><span class="u-cb0"></span><small>&nbsp;</small></span>'}).join('');
   let team=team0;
@@ -14107,6 +14107,11 @@ html body .u-br3 .u-tycol section.u-types>header.uxf-h:not(#_):not(#__){height:5
 html body #fstrip:not(#_):not(#__){position:sticky!important;top:54px;z-index:60;box-shadow:0 8px 14px -8px rgba(0,0,0,.6)}
 html body #fstrip .uxshare:not(#_){margin-right:220px}
 html:not(#_){scroll-padding-top:136px}
+
+/* rev349 */
+html body .u-sb0:not(#_){visibility:hidden}
+html body ol.rivals:not(#_){columns:2 340px;column-gap:18px;column-rule:1px solid #24222f}
+html body ol.rivals>li:not(#_){break-inside:avoid}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
