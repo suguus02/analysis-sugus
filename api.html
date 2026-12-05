@@ -6021,7 +6021,7 @@ function typesHTML(sub,subject,team,cls,wrl,mapCols,active){
     if(br.length===3){const k=br.map(typeOf).sort(tSort).join(' + ');const e=tc[k]||(tc[k]={n:0,w:0});e.n++;e.w+=x.win}}
   const list=Object.entries(tc).map(([k,e])=>({k,n:e.n,w:e.w})).sort((a,b)=>b.n-a.n||b.w-a.w||(a.k<b.k?-1:1)).slice(0,25);
   const rows=list.map((x,i)=>`<tr><td class="rk">${i+1}</td><td class="tcs tcs-v">${x.k.split(' + ').map(tChip).join('')}</td><td class="num">${x.n}</td><td class="num">${x.w}</td><td class="num heat" style="${wrHeat(x.w/x.n)}">${Math.round(x.w/x.n*100)}%${wrBar(x.w/x.n)}</td></tr>`).join('');
-  return `<section class="u-panel u-types"><header><span class="u-hd">Full-team type combinations</span><small>top 25 · 3 brawlers of the same set</small></header>
+  return `<section class="u-panel u-types"><header><span class="u-hd">Full-team type combinations</span></header>
     <div class="tablewrap"><table class="rank typet" style="min-width:480px"><thead><tr><th class="rk"></th><th>Types</th><th class="num">Picks</th><th class="num">Wins</th><th class="num">Win rate<small class="wrl">${wrl}</small></th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="msg">No data</td></tr>'}</tbody></table></div></section>`;
 }
 function recentHTML(team,mf){
@@ -6115,7 +6115,7 @@ function compRows(items,team0){if(!items||!items.length)return '<p class="msg u-
     return `<div class="u-crow${x.s?' solo':''}" data-slk="${x.i}" data-slt="${esc(team)}" title="Click to open the set">
       <div class="u-cres ${r[0]}">${r[1]}<small>${esc(x.sc||'')}</small></div>${mimg(x.map,'u-cmi')}<div class="u-cmeta">${team0?'':`<span class="u-cteam">${logo(team,'l20')}${esc(team)}</span>`}<b>${esc(x.map)}</b><small>${fmtDate(x.d)}${x.ty==='tournament'?' · <i class="u-tt">Tournament</i>':''}</small>${c}</div>
       <div class="u-cside l"><span class="u-cbn">${bz(side(x,true))}</span><span class="u-cbr">${br(x.mine,x.myNames,x.myTags)}</span></div><div class="u-cvs">vs</div><div class="u-cside r"><span class="u-cbr">${br(x.theirs,x.opNames,x.opTags)}</span><span class="u-cbn">${bz(side(x,false))}</span></div>
-      <div class="u-copp">${op?logo(op,'u-lg'):''}<b title="${esc(x.opp||'')}">${esc(op||x.opp||'')}</b></div></div>`}).join('')}</div>`}
+      <div class="u-copp">${op?logo(op,'u-lg'):''}</div></div>`}).join('')}</div>`}
 function piHTML(team){
   if(!team||typeof FULL==='undefined'||!FULL||!FULL.matches)return '';
   if(typeof BAL==='undefined'||!BAL||!BAL.days){if(!_piAsk&&typeof balLoad==='function'){_piAsk=true;setTimeout(()=>{try{balLoad()}catch(e){}},50)}return ''}
@@ -6596,7 +6596,7 @@ function groupTab(){
     const rs=T.map(t=>{let w=0,n=0;for(const x of per[t])if(x.m.d>=a&&x.m.d<=z){n++;w+=x.win}return {t,w,n}}).filter(r=>r.n).sort((x,y)=>y.w/y.n-x.w/x.n||y.n-x.n);
     const mxw=Math.max(...rs.map(r=>r.w/r.n),.01),mnw=Math.min(...rs.map(r=>r.w/r.n),.99);
     return `<div class="gt-wb" style="--wc:${c}"><div class="gt-wh">Week ${i+1}</div><div class="gt-wd"><span>From</span><b>${dd(a)}</b><span>To</span><b>${dd(z)}</b></div>
-      <table class="gt-t gt-wt"><thead><tr><th class="gt-c">Team</th><th class="gt-c">Sets played</th><th class="gt-c">Wins</th><th class="gt-c">Win rate</th></tr></thead><tbody>${rs.map(r=>{const f=mxw>mnw?(r.w/r.n-mnw)/(mxw-mnw):.5;
+      <table class="gt-t gt-wt" data-nr="0"><thead><tr><th class="gt-c">Team</th><th class="gt-c">Sets played</th><th class="gt-c">Wins</th><th class="gt-c">Win rate</th></tr></thead><tbody>${rs.map(r=>{const f=mxw>mnw?(r.w/r.n-mnw)/(mxw-mnw):.5;
         return `<tr><td class="gt-c" title="${esc(r.t)}">${logo(r.t,'l28')}</td><td class="gt-c">${r.n}</td><td class="gt-c">${r.w}</td><td class="gt-c gt-big" style="${wrSoft(r.n?r.w/r.n:0)}">${pc(r.w,r.n)}</td></tr>`}).join('')||'<tr><td colspan="4" class="gt-c msg">No sets</td></tr>'}</tbody></table></div>`}).join('');
   const weekH=sec('Win rate per week',`<div class="gt-scroll gt-wk"><div class="gt-wbs">${blocks}</div></div>`,
     `Weeks of 7 days counted from the start date (${fmtDate(rg.from)}) to the end date (${fmtDate(rg.to)}). In each week the teams are sorted by win rate; the stronger the colour, the higher the win rate within that week.`);
@@ -6609,7 +6609,7 @@ function groupTab(){
   const ptab=(obj,lab)=>{const top=Object.entries(obj).sort((a,b)=>b[1].n-a[1].n||b[1].w-a[1].w).slice(0,20);
     return `<table class="rank"><thead><tr><th class="rk"></th><th>${lab}</th><th class="num">Picks</th><th class="num">Pick rate</th><th class="num">Wins</th><th class="num">Win rate</th></tr></thead><tbody>${top.map(([k,e],i)=>`<tr><td class="rk">${i+1}</td><td>${k.split(' + ').length===2?duoH(k.split(' + ')):`<span class="bnc">${bimg(k,'bi')}<span class="bnm">${esc(k)}</span></span>`}</td><td class="num">${e.n}</td><td class="num">${pc(e.n,NS)}</td><td class="num">${e.w}</td><td class="num heat" style="${wrHeat(e.w/e.n)}">${Math.round(100*e.w/e.n)}%${wrBar(e.w/e.n)}</td></tr>`).join('')}</tbody></table>`};
   const maps=[...rotKeys()].map(k=>{const nm=Object.keys(mp).find(m=>mkey(m)===k)||[...PICKMAPS].find(m=>mkey(m)===k)||k;return [nm,mp[nm]||0]}).sort((a,b)=>b[1]-a[1]);
-  const mapsH=`<table class="rank gt-maps"><thead><tr><th class="rk"></th><th>Map</th><th class="num">Sets</th></tr></thead><tbody>${maps.map(([m,n],i)=>{return `<tr><td class="rk">${i+1}</td><td><span class="gt-tn">${mimg(m,'gt-mi')}${IMGS['mode'+mkey(modeOfMap(m))]?`<img class="gt-mo" src="${IMGS['mode'+mkey(modeOfMap(m))]}" alt="" title="${esc(modeOfMap(m))}">`:''}<b>${esc(m)}</b></span></td><td class="num">${n}</td></tr>`}).join('')}</tbody></table>`;
+  const mapsH=`<div class="gt-maps3">${[0,1,2].map(g=>maps.slice(g*6,g*6+6)).filter(x=>x.length).map((G,g)=>`<table class="rank gt-maps"><thead><tr><th class="rk"></th><th>Map</th><th class="num">Sets</th></tr></thead><tbody>${G.map(([m,n],i0)=>{const i=g*6+i0;return `<tr><td class="rk">${i+1}</td><td><span class="gt-tn">${mimg(m,'gt-mi')}${IMGS['mode'+mkey(modeOfMap(m))]?`<img class="gt-mo" src="${IMGS['mode'+mkey(modeOfMap(m))]}" alt="" title="${esc(modeOfMap(m))}">`:''}<b>${esc(m)}</b></span></td><td class="num">${n}</td></tr>`}).join('')}</tbody></table>`).join('')}</div>`;
   const pmH=sec('Picks and maps of the selected teams together',`<div class="gt-pm">${[['Top 20 picks · '+NS+' team-sets',ptab(pk,'Brawler')],['Top 20 duos (same team)',ptab(du,'Duo')],['Maps · most played first',mapsH]].map(([h,t])=>`<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">${h}</div></div><div class="scroll pds">${t}</div></div>`).join('')}</div>`,
     'Picks: sets of the selected teams where the brawler (or the duo) was used, each team counted on its own. Pick rate = % of those sets. Maps: sets played on each of the 18 rotation maps, with the icon of their mode.');
   const tlH=sec('Timeline',nxTimeline(T,per),'One row per team, one column per day: every square is a set (green won, red lost, yellow border = tournament), in the order they were played. Click a day to open it in Match Selector.');
@@ -14084,6 +14084,29 @@ html body .bz-cpw.l .bz-cp:not(#_)::after{left:-21px;border-right-color:#3d6ff0}
 html body .bz-cpw .bz-cp small:not(#_){display:block;color:#8f8ba8;font-size:11px;margin-top:3px}
 html body .bz-cpd summary:not(#_){cursor:pointer;color:#7aa2ff;font-size:11px;margin-top:4px;list-style:none}html body .bz-cpd summary::before{content:'▸ '}html body .bz-cpd[open] summary::before{content:'▾ '}
 html body .bz-cpw .bz-cp.weak:not(#_){border-color:#4a4860}html body .bz-cpw.r .bz-cp.weak::after{border-left-color:#4a4860}html body .bz-cpw.l .bz-cp.weak::after{border-right-color:#4a4860}
+
+/* rev348: alignment fixes */
+html body .bz-ctls .bz-ctl:not(#_){padding:0!important;margin:0!important;justify-content:flex-start}
+html body .gt-wt td:not(#_){text-align:center!important}
+html body .gt-maps3:not(#_){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:1100px){html body .gt-maps3:not(#_){grid-template-columns:1fr}}
+html body .u-crow:not(#_):not(#__){grid-template-columns:62px 36px 160px minmax(0,1fr) 40px minmax(0,1fr) 44px!important}
+html body .u-crow .u-cb:not(#_):not(#__){width:96px}
+html body .u-crow .u-cb small:not(#_):not(#__){display:block;color:#fff!important;font-size:11px;font-weight:600;max-width:96px;white-space:normal;overflow:visible;text-overflow:clip;word-break:normal;overflow-wrap:anywhere;font-size:10.5px!important;text-align:center}
+html body .u-cf .frow:not(#_){margin:0!important;align-items:center}
+html body .u-cf .bpick summary:not(#_){height:34px;box-sizing:border-box;display:flex;align-items:center}
+html body .u-cf .fgroup .seg2:not(#_){margin:0!important;height:34px;box-sizing:border-box;display:inline-flex;align-items:stretch;padding:0!important}
+html body .u-cf .fgroup .seg2 button:not(#_){height:100%;display:inline-flex;align-items:center}
+html body .u-br3 .pdcol>.toolrow.pdhead:not(#_):not(#__){height:52px!important;min-height:52px!important;box-sizing:border-box;padding-top:0!important;padding-bottom:0!important;align-items:center!important;flex-wrap:nowrap}
+html body .u-br3 .pdcol>.toolrow.pdhead .seg2 button:not(#_):not(#__){padding:3px 9px!important;font-size:11px!important;min-height:0!important;height:26px}
+html body .u-br3 .pdcol>.toolrow.pdhead label:not(#_){font-size:11px;white-space:nowrap}
+html body .u-br3 .u-tycol>.scroll.pds:not(#_):not(#__){padding-top:0!important;margin-top:0!important}
+html body .u-br3 .u-tycol section.u-types:not(#_):not(#__){margin-top:0!important}
+html body .u-br3 .u-tycol section.u-types>header.uxf-h:not(#_):not(#__){height:52px!important;min-height:52px!important;box-sizing:border-box;padding-top:0!important;padding-bottom:0!important}
+/* rev348: the filter bar (period · games type · team · rivals · maps) stays at the top while scrolling */
+html body #fstrip:not(#_):not(#__){position:sticky!important;top:54px;z-index:60;box-shadow:0 8px 14px -8px rgba(0,0,0,.6)}
+html body #fstrip .uxshare:not(#_){margin-right:220px}
+html:not(#_){scroll-padding-top:136px}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
