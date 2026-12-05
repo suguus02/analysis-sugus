@@ -2951,8 +2951,12 @@ let uxHashDone=false;
 const GRP=(()=>{const d={tour:'*',reg:'*',sub:'*'};try{const o=JSON.parse(store.get('tvt:grp')||'{}')||{};if(o.by){if(o.by==='tour'&&o.v)d.tour=o.v;if(o.by==='reg'&&o.v)d.reg=o.v}else Object.assign(d,o)}catch(e){}return d})();
 const grpT=t=>String(TOUR[t]||'').trim(),grpR=t=>REGION[t]||'';
 const GRPQ={};
+// rev353: League | Challengers in each region column of the team picker (remembered)
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-grplv]');if(!b)return;e.preventDefault();e.stopPropagation();const [g,m]=b.dataset.grplv.split(':');
+  let LV={};try{LV=JSON.parse(store.get('tvt:grplv')||'{}')||{}}catch(x){}LV[g]=m;try{store.set('tvt:grplv',JSON.stringify(LV))}catch(x){}
+  document.querySelectorAll('.grpcol[data-g="'+g+'"]').forEach(c=>c.dataset.mode=m)},true);
 document.addEventListener('input',e=>{const i=e.target;if(!i.matches||!i.matches('.grpq'))return;const k=i.dataset.grpq,q=i.value.trim().toLowerCase();GRPQ[k]=i.value;
-  const box=i.closest('.grpk');if(box)box.querySelectorAll('.uxchip[data-t]').forEach(b=>{b.hidden=!!q&&!b.dataset.t.toLowerCase().includes(q)});if(box)box.querySelectorAll('.grp-rl').forEach(l=>{let n=l.nextElementSibling,any=false;while(n&&!n.classList.contains('grp-rl')){if(n.matches('.uxchip[data-t]')&&!n.hidden&&!n.classList.contains('out'))any=true;n=n.nextElementSibling}l.hidden=!any})});
+  const box=i.closest('.grpk');if(box)box.querySelectorAll('.uxchip[data-t]').forEach(b=>{b.hidden=!!q&&!b.dataset.t.toLowerCase().includes(q)});if(box){const gc=box.querySelector('.grpcols');if(gc)gc.classList.toggle('q',!!q)}if(box)box.querySelectorAll('.grp-rl').forEach(l=>{let n=l.nextElementSibling,any=false;while(n&&!n.classList.contains('grp-rl')){if(n.matches('.uxchip[data-t]')&&!n.hidden&&!n.classList.contains('out'))any=true;n=n.nextElementSibling}l.hidden=!any})});
 document.addEventListener('keydown',e=>{const i=e.target;if(!i.matches||!i.matches('.grpq'))return;
   if(e.key==='Enter'){const b=[...i.closest('.grpk').querySelectorAll('.uxchip[data-t]')].find(x=>!x.hidden);if(b){GRPQ[i.dataset.grpq]='';b.click()}e.preventDefault()}
   if(e.key==='Escape'){i.value='';GRPQ[i.dataset.grpq]='';i.dispatchEvent(new Event('input',{bubbles:true}))}});
@@ -4119,7 +4123,7 @@ async function readPicks(mcp){ // Picks sheet: B = selected teams (+ tournament 
       for(const x of [...(cand[n.toUpperCase()]||[]),...(DEFAULT.official[n]||[]),...((DB&&DB.teams&&DB.teams[n])||[])])if(x&&!seen.has(x)){seen.add(x);tg.push(x)}
       if(tg.length>=2||(tg.length&&(plr[n.toUpperCase()]||[]).length===1))off[n]=tg;else missing.push(n);
       const a=sel[n.toUpperCase()]||{},b=tbl[n.toUpperCase()]||{};
-      const m={tour:a.tour||'',region:a.region||b.region||''};if(m.tour||m.region)meta[n]=m;
+      const m={tour:a.tour||b.tour||'',region:a.region||b.region||''};if(m.tour||m.region)meta[n]=m;
     }
     for(const k in cand)if(cand[k].length>=2&&!off[k]&&!selT.some(x=>x.toUpperCase()===k))known[k]=cand[k];
     const tags={};for(const n of selT)tags[n]=(cand[n.toUpperCase()]||[]);
@@ -6514,7 +6518,21 @@ function grpChips(key,label,cur,col,fn,o){o=o||{};cur=(cur||[]).filter(Boolean);
   const ok=t=>!(o.excl||[]).includes(t)&&(!o.only||o.only.includes(t)),RO=['EMEA','North America','South America','APAC','CHINA'],rgO=t=>{const i=RO.indexOf(normReg(REGION[t]||''));return i<0?9:i},T=grpTeams().filter(ok).sort((a,b)=>rgO(a)-rgO(b)||a.localeCompare(b)),extra=cur.filter(t=>!T.includes(t)&&ok(t));
   const qv=(GRPQ[key]||'').toLowerCase(),hid=t=>qv&&!t.toLowerCase().includes(qv)?' hidden':'';
   const sb=T.length+extra.length>8?`<input type="search" class="grpq" data-grpq="${esc(key)}" value="${esc(GRPQ[key]||'')}" placeholder="Search team" autocomplete="off">`:'';
-  return `<div class="uxpick grpk"><label>${label}</label>${sb}<div class="uxchips">${(()=>{const RS={'North America':'NA','South America':'SA'},multi=new Set(T.map(rgO)).size>1;let last=-1;return [...T,...extra].map(t=>{let h='';if(multi&&!extra.includes(t)){const g=rgO(t);if(g!==last){last=g;const any=T.some(x=>rgO(x)===g&&!hid(x));h=`<span class="grp-rl"${any?'':' hidden'}>${g<9?(RS[RO[g]]||RO[g]):'OTHER'}</span>`}}return h+`<button type="button"${hid(t)} class="uxchip${cur.includes(t)?' on':''}${extra.includes(t)?' out':''}" style="--c:${o.colOf?o.colOf(t):col}" data-uxchip="${esc(key)}" data-t="${esc(t)}" title="${esc(t)}${extra.includes(t)?' · not in this group':''}">${logo(t,'l26')}<span class="uxn">${esc(t)}</span></button>`}).join('')})()}${o.tail||''}</div></div>`}
+  // rev353: one column per region (EMEA · NA · SA · APAC · CHINA); in each, League | Challengers (from TOURNAMENT in Picks) and, in Challengers, the subregion (from REGION) as subtitles
+  const chip=t=>`<button type="button"${hid(t)} class="uxchip${cur.includes(t)?' on':''}${extra.includes(t)?' out':''}" style="--c:${o.colOf?o.colOf(t):col}" data-uxchip="${esc(key)}" data-t="${esc(t)}" title="${esc(t)}${extra.includes(t)?' · not in this group':''}">${logo(t,'l26')}<span class="uxn">${esc(t)}</span></button>`;
+  const gs=[...new Set(T.map(rgO))];
+  if(gs.length<2)return `<div class="uxpick grpk"><label>${label}</label>${sb}<div class="uxchips">${[...T,...extra].map(chip).join('')}${o.tail||''}</div></div>`;
+  const TM=(typeof FULL!=='undefined'&&FULL&&FULL.teamMeta)||{},isC=t=>/CHALL/i.test((TM[t]||{}).tour||''),subOf=t=>{const r=String((TM[t]||{}).region||REGION[t]||'').trim().toUpperCase();return SUBREG[r]?SUBREG[r][1]:''};
+  let LV={};try{LV=JSON.parse(store.get('tvt:grplv')||'{}')||{}}catch(e){}
+  const RS={'North America':'NA','South America':'SA'},C5=['EMEA','North America','South America','APAC','CHINA'];
+  const cols=[0,1,2,3,4,9].filter(g=>g<9||gs.includes(9)).map(g=>{const L=T.filter(t=>rgO(t)===g),nL=L.filter(t=>!isC(t)).length,nC=L.length-nL,md=LV[g]||(nL?'L':'C');
+    const lg=L.filter(t=>!isC(t)).map(t=>chip(t).replace('class="uxchip','class="uxchip lv-l')).join('');
+    const subs={};for(const t of L.filter(isC)){const k=subOf(t);(subs[k]=subs[k]||[]).push(t)}
+    const ks=Object.keys(subs).sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b)),many=ks.length>1||(ks.length===1&&ks[0]);
+    const ch=ks.map(k=>(many&&k?`<span class="grp-sub lv-c">${esc(k)}</span>`:many?`<span class="grp-sub lv-c">Other</span>`:'')+subs[k].map(t=>chip(t).replace('class="uxchip','class="uxchip lv-c')).join('')).join('');
+    const nm=g<9?(RS[C5[g]]||C5[g]):'OTHER',rc=g<9?(REGC[C5[g]]||'#6f6b88'):'#6f6b88';
+    return `<div class="grpcol" data-g="${g}" data-mode="${md}"><div class="grpcol-h"><i style="background:${rc}"></i><b>${nm}</b><small>${nL} · ${nC}</small></div><div class="grpcol-sw"><button type="button" data-grplv="${g}:L">League</button><button type="button" data-grplv="${g}:C">Challengers</button></div><div class="grpcol-b">${lg}${ch}</div></div>`}).join('');
+  return `<div class="uxpick grpk grpk5"><label>${label}</label>${sb}<div class="grpcols${qv?' q':''}">${cols}</div>${extra.length?`<div class="uxchips">${extra.map(chip).join('')}</div>`:''}${o.tail?`<div class="uxchips">${o.tail}</div>`:''}</div>`}
 function grpSide(m,t){if(m.a===t)return 'a';if(m.b===t&&!m.sh)return 'b';return ''}
 function gtModal(i){const it=GTM[i];if(!it)return;const {t,e,o}=it,nmOf=g=>esc(sheetName(g,(ds.names||{})[g])||g);
   const hm_=t=>String(Math.floor(t/3600)%24).padStart(2,'0')+':'+String(Math.floor(t%3600/60)).padStart(2,'0');
@@ -14124,6 +14142,23 @@ html body .sx-x:not(#_){width:30px;height:30px;display:inline-flex;align-items:c
 html body .sx-x:hover:not(#_){background:#3a1f26;border-color:#e5484d;color:#f87171}
 /* rev351: region squares centred on the (capital-letter) region names */
 html body .grp-rd:not(#_){vertical-align:baseline;position:relative;top:0}
+
+/* rev353: team picker in region columns */
+html body .grpk5:not(#_){min-width:0;width:100%}
+html body .fsx-team#fsxpop:has(.grpk5):not(#_){width:min(1080px,94vw)!important;max-width:none!important}
+html body #fsxpop:has(.grpk5) .scm-l:not(#_),html body #fsxpop:has(.grpk5) .scmaps:not(#_),html body #fsxpop:has(.grpk5) #statsscope:not(#_){width:auto!important;max-width:none!important}
+html body .grpcols:not(#_){display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}
+html body .grpcol:not(#_){border:1px solid #2a2838;background:rgba(0,0,0,.12);display:flex;flex-direction:column;min-width:0}
+html body .grpcol-h:not(#_){display:flex;align-items:center;gap:6px;padding:7px 8px 5px;font-size:10px;letter-spacing:.1em}
+html body .grpcol-h i{width:8px;height:8px;display:block}html body .grpcol-h b{font-weight:800}html body .grpcol-h small{margin-left:auto;color:#8f8ba8;font-size:10px}
+html body .grpcol-sw:not(#_){display:flex;margin:0 8px 6px;border:1px solid #2f2d40}
+html body .grpcol-sw button:not(#_){flex:1;background:none;border:0;color:#a8a4c8;font:inherit;font-size:10.5px;padding:4px 0;cursor:pointer}
+html body .grpcol[data-mode=L] .grpcol-sw button[data-grplv$=":L"]:not(#_):not(#__),html body .grpcol[data-mode=C] .grpcol-sw button[data-grplv$=":C"]:not(#_):not(#__){background:#3d6ff0;color:#fff}
+html body .grpcol-b:not(#_){max-height:320px;min-height:120px;overflow-y:auto;padding:4px 6px 6px;border-top:1px solid #2a2838;display:flex;flex-direction:column;gap:4px}
+html body .grpcol-b .uxchip:not(#_){width:100%;max-width:none;margin:0}
+html body .grpcols:not(.q) .grpcol[data-mode=L] .lv-c:not(#_):not(#__),html body .grpcols:not(.q) .grpcol[data-mode=C] .lv-l:not(#_):not(#__){display:none!important}
+html body .grpcols.q .grp-sub{display:none}
+html body .grp-sub:not(#_){position:sticky;top:-4px;z-index:1;background:#16151f;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8f8ba8;padding:6px 2px 3px;border-bottom:1px dashed #2a2838}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
