@@ -14265,6 +14265,9 @@ html body .grp-sub:not(#_){position:sticky;top:-4px;z-index:1;background:#16151f
 /* rev355: Games exactly like the sheet: white, Arial 10pt, black text, mode colours, green victory / red defeat, full screen width */
 html body .gs-wrap:not(#_):not(#__){overflow:auto;max-height:calc(100vh - 230px);background:#fff;border:1px solid #c0c0c0;width:calc(100vw - 24px);margin-left:calc(50% - 50vw + 12px);box-sizing:border-box}
 html body table.gs-t:not(#_):not(#__){border-collapse:collapse;white-space:nowrap;width:max-content!important;table-layout:fixed!important;background:#fff;margin:0}
+/* rev359: the blocks and the header take exactly the width of the columns (fixed layout needs a real width; with max-content the browser measured each block on its own) */
+html body .gs-in table.gs-t:not(#_):not(#__){width:100%!important;min-width:0!important;max-width:none!important}
+html body .gs-in:not(#_):not(#__){box-sizing:content-box}
 html body table.gs-t.gs-b:not(#_):not(#__){border:0!important;box-shadow:none!important}
 html body table.gs-t.gs-b tr:first-child td:not(#_):not(#__){border-top:0!important}
 html body .gs-ch:not(#_):not(#__){content-visibility:auto}
