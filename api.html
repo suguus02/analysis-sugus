@@ -14062,12 +14062,15 @@ html body .mx-r.bz-r .mx-md:not(#_){width:24px;height:24px}
 /* rev345: Match Selector without a team: every match of the day, to pick one */
 .msm-day{margin-top:14px}.msm-dh{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8f8ba8;text-align:center;margin-bottom:8px}
 .msm-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:6px}.msm-dg .msm-c{justify-content:center}.msm-dg .msm-c .msm-n{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* rev345: on wide screens the page is 1400px wide and centred; the sides are darker */
-@media (min-width:1500px){
-  html body .wrap:not(#_){max-width:1400px!important;margin-left:auto!important;margin-right:auto!important;position:relative;z-index:1}
+/* rev346: the page keeps its full width with a very small darker margin at the sides */
+@media (min-width:1100px){
+  html body .wrap:not(#_){max-width:calc(100% - 40px)!important;margin-left:auto!important;margin-right:auto!important;position:relative;z-index:1}
   html body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
-    background:linear-gradient(90deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.5) calc(50% - 730px),rgba(0,0,0,0) calc(50% - 690px),rgba(0,0,0,0) calc(50% + 690px),rgba(0,0,0,.5) calc(50% + 730px),rgba(0,0,0,.5) 100%)}
+    background:linear-gradient(90deg,rgba(0,0,0,.45) 0,rgba(0,0,0,0) 20px,rgba(0,0,0,0) calc(100% - 20px),rgba(0,0,0,.45) 100%)}
 }
+/* rev346: one set open in Match Selector: narrower and centred, the sides of the match box shaded */
+html body .gm.cdw:has(.cd-wrap[data-cdo]):not(#_){overflow:hidden}
+html body .cd-wrap[data-cdo]:not(#_){max-width:1180px;margin:0 auto;position:relative;box-shadow:0 0 0 100vmax rgba(0,0,0,.38),0 0 30px 10px rgba(0,0,0,.45);background:var(--bg2,#14131c);padding:0 8px 8px}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
