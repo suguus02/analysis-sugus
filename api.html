@@ -5473,10 +5473,10 @@ function datesTab(){
   const tcards=(()=>{const AL=mxMatches(dateSel,''),T={};
     for(const e of AL){const x=e.sets[0];for(const sd of [0,1]){const nm0=sd?e.b:e.a;if(!nm0&&!MXS.all)continue;const tg=(sd?x.L:!x.L)?x.m.tb:x.m.ta,k=nm0||mxTrioKey(tg);
       if(MXS.reg!=='*'&&(nm0?mxRegOf(nm0,null):mxSideReg0(e,sd?'b':'a'))!==MXS.reg)continue;
-      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0,ms:[]});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l;r.ms.push({w:sd?e.l:e.w,l:sd?e.w:e.l,t:e.t0,T:!!e.tour,q:e.sets.filter(z=>!z.m.s).map(z=>{const y=z.L?z.m.y:1-z.m.y;return y===1||y===0?(sd?1-y:y):-1}).filter(y=>y>=0)})}}
+      const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0,ms:[],q:new Set()});if(!nm0)for(const g0 of tg||[]){const g=String(g0||'').toUpperCase();r.q.add(g.toLowerCase());const n=(ds.names||{})[g]||(ds.names||{})[g0];if(n)r.q.add(String(n).toLowerCase());try{for(const x of nameHist(g))r.q.add(String(x.n).toLowerCase())}catch(er){}}r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l;r.ms.push({w:sd?e.l:e.w,l:sd?e.w:e.l,t:e.t0,T:!!e.tour,q:e.sets.filter(z=>!z.m.s).map(z=>{const y=z.L?z.m.y:1-z.m.y;return y===1||y===0?(sd?1-y:y):-1}).filter(y=>y>=0)})}}
     const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1)),TT=R.filter(r=>r.t),TR=R.filter(r=>!r.t);
     const c2=(w,l)=>w>l?'v':w<l?'d':'';
-    const row=r=>`<button type="button" class="msl-r${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}" data-q="${esc((r.lb+' '+(r.pp||[]).join(' ')).toLowerCase())}">${logo(r.t||'','l20',r.rg)}<span class="msl-n">${r.t?`<b>${esc(r.t)}</b>`:ppH(r.pp)}</span>${mslDay(r)}</button>`;
+    const row=r=>`<button type="button" class="msl-r${r.k===team?' on':''}" data-mt="${esc(r.k)}" data-mtl="${esc(r.lb)}" data-q="${esc((r.lb+' '+(r.pp||[]).join(' ')+' '+[...(r.q||[])].join(' ')).toLowerCase())}">${logo(r.t||'','l20',r.rg)}<span class="msl-n">${r.t?`<b>${esc(r.t)}</b>`:ppH(r.pp)}</span>${mslDay(r)}</button>`;
     return `<div class="msl"><div class="msl-hd">Teams that played on ${fmtDate(dateSel)}${MXS.reg!=='*'?' · '+esc(rsRegShort(MXS.reg)):''}${MXS.all?' · all trios':''}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l"><button type="button" class="msl-r msl-all${!team?' on':''}" data-mt="" data-q="all teams"><span></span><span class="msl-n"><b>ALL TEAMS</b></span><span class="msl-s">${AL.length} ${AL.length===1?'match':'matches'} this day</span><span></span></button>${TT.length?`<div class="msl-g">TEAMS · ${TT.length}</div>`+TT.map(row).join(''):''}${TR.length?`<div class="msl-g">TRIOS · ${TR.length}</div>`+TR.map(row).join(''):''}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div>`})();
   const tn=e=>e.b?`${logo(e.b,'l28')}<b>${esc(e.b)}</b>`:`<span class="mx-pp">${(e.bp&&e.bp.size)?ppH([...e.bp].slice(0,3)):'Rival'}</span>`;
   const rows=L.map((e,i)=>{const op=false;
@@ -5958,9 +5958,11 @@ function mslDay(r){const ms=(r.ms||[]).slice().sort((a,b)=>a.t-b.t),n=ms.length;
 // rev325: with ALL TEAMS no match is shown until one is chosen; choosing it makes its left side the team, so the rival list then shows only that team's matches
 function mxAdoptTeam(x){if(msTeam||!x)return;msTeam=x.a||mxTrioKey(x.at||[]);msTeamLbl=x.a||((x.ap&&x.ap.size)?[...x.ap].slice(0,3).join(' · '):'Trio');msNone=false}
 // rev292: Match Selector lists: search box, ↑ ↓ and Enter, Esc to close
-function mslFilter(box,q){if(!box)return;q=String(q||'').trim().toLowerCase();let g=null,gn=0,n=0;
+// rev361: the search ignores emojis and symbols (윈터⛄️ゆたんぽ = 윈터ゆたんぽ)
+function mslNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}#]/gu,'')}
+function mslFilter(box,q){if(!box)return;q=String(q||'').trim().toLowerCase();const qn=mslNorm(q);let g=null,gn=0,n=0;
   for(const r of box.querySelectorAll('.msl-l>*')){if(r.classList.contains('msl-none'))continue;if(r.classList.contains('msl-g')){if(g)g.hidden=!gn;g=r;gn=0;continue}
-    const ok=!q||(r.dataset.q||'').includes(q);r.hidden=!ok;if(ok){gn++;n++}}
+    const dq=r.dataset.q||'';const ok=!q||dq.includes(q)||(qn&&mslNorm(dq).includes(qn));r.hidden=!ok;if(ok){gn++;n++}}
   if(g)g.hidden=!gn;const no=box.querySelector('.msl-none');if(no)no.hidden=!!n;box.querySelectorAll('.msl-r.act').forEach(x=>x.classList.remove('act'));if(q){const f=box.querySelector('.msl-r:not([hidden])');if(f)f.classList.add('act')}}
 function mslAct(box,d){const V=[...box.querySelectorAll('.msl-r:not([hidden])')];if(!V.length)return;let i=V.findIndex(x=>x.classList.contains('act'));if(i<0)i=V.findIndex(x=>x.classList.contains('on'));
   i=i<0?(d>0?0:V.length-1):Math.max(0,Math.min(V.length-1,i+d));V.forEach(x=>x.classList.remove('act'));V[i].classList.add('act');V[i].scrollIntoView({block:'nearest'})}
