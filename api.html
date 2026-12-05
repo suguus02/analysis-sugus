@@ -3088,7 +3088,7 @@ window.__uxState=()=>{let tm='';try{if(view==='stats'){if(tab==='report')tm=RP.t
 // rev254: the last team you looked at follows you between Team Stats (and its sub-tabs), Match Selector and Next match
 let _fwT=null,_fwV='';
 /* rev336: Games — every game as it comes from the API (raw rows: names, tags, brawlers). Only the owner sees this tab. */
-let GMR=null,GMRk='',GMRl=false;const GMS={q:'',ty:'all',reg:'*',p:0};
+let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0};
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='gmQ'){GMS.q=e.target.value;GMS.p=0;clearTimeout(gmPaint._t);gmPaint._t=setTimeout(()=>gmPaint(),180)}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gms],[data-gmpg]');if(!t)return;
   if(t.dataset.gmpg){GMS.p+=+t.dataset.gmpg;gmPaint();const w=document.querySelector('.gm-w');if(w&&w.getBoundingClientRect().top<0)w.scrollIntoView({block:'start'});return}
@@ -5583,15 +5583,13 @@ function gmRows(){if(!GMR)return [];const a=flt2&&flt2.from||'0000',b=flt2&&flt2
 function gmSide(S,q){const tms=S.map(p=>p.tm).filter(Boolean),tc={};tms.forEach(t=>tc[t]=(tc[t]||0)+1);const team=Object.keys(tc).find(t=>tc[t]>=2)||'';
   return (team?`<div class="gm-tm">${logo(team,'l16')}${esc(team)}</div>`:'')+S.map(p=>{const hit=q&&(p.n+' '+p.t+' '+p.tm).toLowerCase().includes(q);return `<div class="gm-p">${bimg(p.b,'gm-bi')||'<i class="gm-bi"></i>'}<span><b${hit?' class="hl"':''}>${esc(p.n||'–')}</b> <small>${esc(p.t)}</small></span></div>`}).join('')}
 // rev354: like the sheet: one line per game, everything in one list (no pages) so Ctrl+F finds any name or tag. Long lists are drawn in pieces so the page never freezes.
-let GMQ=0;
-function gmLine(g){const tour=/tourn/.test(g.ty),r=/^vic|^win/.test(g.res)?['v','WIN']:/^def|^los/.test(g.res)?['d','LOSS']:['','DRAW'];
-  const tmOf=S=>{const c={};S.forEach(p=>{if(p.tm)c[p.tm]=(c[p.tm]||0)+1});return Object.keys(c).find(t=>c[t]>=2)||''};
-  const side=S=>S.map(p=>`<td class="gs-n">${esc(p.n)}</td><td class="gs-t">${esc(p.t)}</td><td class="gs-b">${esc(p.b)}</td>`).join('');
-  return `<tr${tour?' class="tour"':''}><td class="gs-d">${esc(g.d.split('-').reverse().join('/'))}</td><td>${esc(g.tm)}</td><td class="gs-ty">${tour?'<em class="tb">T</em>':''}</td><td>${esc(gmMode(g.mode))}</td><td class="gs-m">${esc(g.map)}</td><td class="gm-rs ${r[0]}">${r[1]}</td><td class="gs-tm">${esc(tmOf(g.A))}</td>${side(g.A)}<td class="gs-sep"></td><td class="gs-tm">${esc(tmOf(g.B))}</td>${side(g.B)}</tr>`}
+function gmLine(g){const r=/^vic|^win/.test(g.res)?'v':/^def|^los/.test(g.res)?'d':'',mc=GSC[String(g.mode||'').toLowerCase()]||'#d9d9d9';
+  const nt=S=>S.map(p=>`<td>${esc(p.n)}</td><td>${esc(p.t)}</td>`).join(''),bb=S=>S.map(p=>`<td>${esc(p.b)}</td>`).join('');
+  return `<tr><td>${esc(g.d.split('-').reverse().join('-'))}</td><td class="gs-md" style="--mc:${mc}">${esc(g.mode)}</td><td>${esc(g.map)}</td><td class="gs-r ${r}">${esc(g.res||'')}</td>${nt(g.A)}${bb(g.A)}${nt(g.B)}${bb(g.B)}<td>${esc(g.ty||'')}</td><td>${esc(g.tm)}</td></tr>`}
 function gmTable(){const L=gmRows(),first=300,my=++GMQ;
   if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const tb=document.querySelector('#gmBody tbody');if(!tb)return;const end=Math.min(L.length,o+700);tb.insertAdjacentHTML('beforeend',L.slice(o,end).map(gmLine).join(''));if(end<L.length)setTimeout(more(end),0)}}(first),30);
-  const H=(a,b)=>`<th class="gs-tm">${a}</th>${[1,2,3].map(i=>`<th>${b} ${i}</th><th>TAG</th><th>BRAWLER</th>`).join('')}`;
-  return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}</div><div class="gs-wrap"><table class="gs-t" data-nr="0"><thead><tr><th>DATE</th><th>TIME</th><th></th><th>MODE</th><th>MAP</th><th>RESULT</th>${H('TEAM A','A')}<th class="gs-sep"></th>${H('TEAM B','B')}</tr></thead><tbody>${L.slice(0,first).map(gmLine).join('')||'<tr><td colspan="28" class="msg">No games.</td></tr>'}</tbody></table></div>`}
+  const hs=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TIME'];
+  return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}</div><div class="gs-wrap"><table class="gs-t" data-nr="0"><thead><tr>${hs.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${L.slice(0,first).map(gmLine).join('')||'<tr><td colspan="24">No games.</td></tr>'}</tbody></table></div>`}
 function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk)&&!GMRl)gmLoad();
   const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
   const seg=(key,opts)=>`<span class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-gms="${key}=${esc(v)}" aria-pressed="${GMS[key]===v}">${esc(l)}</button>`).join('')}</span>`;
@@ -14165,18 +14163,15 @@ html body .grpcols:not(.q) .grpcol[data-mode=L] .lv-c:not(#_):not(#__),html body
 html body .grpcols.q .grp-sub{display:none}
 html body .grp-sub:not(#_){position:sticky;top:-4px;z-index:1;background:#16151f;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8f8ba8;padding:6px 2px 3px;border-bottom:1px dashed #2a2838}
 
-/* rev354: Games like the sheet */
-html body .gs-wrap:not(#_){overflow:auto;max-height:calc(100vh - 260px);border:1px solid #2a2838}
-html body table.gs-t:not(#_):not(#__){border-collapse:collapse;font-size:11.5px;white-space:nowrap;width:max-content!important;min-width:0!important;table-layout:auto!important}
-html body table.gs-t th:not(#_){position:sticky;top:0;z-index:2;background:#1d1c28;color:#8f8ba8;font-size:10px;letter-spacing:.06em;font-weight:800;text-align:left;padding:6px 8px;border-bottom:1px solid #2a2838}
-html body table.gs-t td:not(#_):not(#__){height:auto!important;line-height:1.3;padding:3px 8px!important;font-size:11.5px!important;border-bottom:1px solid #1f1e2a;color:#e8e6f0;text-align:left}
-html body table.gs-t tr:nth-child(even) td:not(#_){background:rgba(255,255,255,.02)}
-html body table.gs-t td.gs-t:not(#_):not(#__){color:#8f8ba8;font-family:var(--mono,monospace);font-size:11px}
-html body table.gs-t td.gs-b:not(#_):not(#__){color:#c9c6dc}
-html body table.gs-t .gs-tm:not(#_):not(#__){color:#fff;font-weight:700}
-html body table.gs-t .gs-sep:not(#_){width:6px;padding:0;background:#2a2838!important}
-html body table.gs-t tr.tour td:not(#_){background:rgba(250,204,21,.05)}
-html body table.gs-t td.gm-rs.v:not(#_):not(#__){color:#4ade80;font-weight:700}html body table.gs-t td.gm-rs.d:not(#_):not(#__){color:#f87171;font-weight:700}
+/* rev355: Games exactly like the sheet: white, Arial 10pt, black text, mode colours, green victory / red defeat, full screen width */
+html body .gs-wrap:not(#_):not(#__){overflow:auto;max-height:calc(100vh - 230px);background:#fff;border:1px solid #c0c0c0;width:calc(100vw - 24px);margin-left:calc(50% - 50vw + 12px);box-sizing:border-box}
+html body table.gs-t:not(#_):not(#__){border-collapse:collapse;white-space:nowrap;width:max-content!important;min-width:100%!important;table-layout:auto!important;background:#fff}
+html body table.gs-t :is(th,td):not(#_):not(#__){font:10pt Arial,Helvetica,sans-serif!important;color:#000!important;letter-spacing:0!important;text-transform:none!important;text-align:left!important;border:1px solid #e2e2e2;padding:1px 4px!important;height:auto!important;line-height:1.3!important;background-clip:padding-box}
+html body table.gs-t th:not(#_):not(#__){position:sticky;top:0;z-index:2;background:#f3f3f3!important;font-weight:700!important;border-color:#c0c0c0}
+html body #detail table.gs-t tbody tr td:not(#_):not(#__){background:#fff!important}
+html body #detail table.gs-t tbody tr td.gs-md:not(#_):not(#__){background:var(--mc)!important}
+html body #detail table.gs-t tbody tr td.gs-r.v:not(#_):not(#__){background:#00e01a!important}
+html body #detail table.gs-t tbody tr td.gs-r.d:not(#_):not(#__){background:#ff1a1a!important}
 html body #detail table.gs-t tbody tr:not(#_):not(#__){height:auto!important}
 </style>
 <style id="rev336">
