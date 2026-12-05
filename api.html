@@ -5472,7 +5472,7 @@ function datesTab(){
   // rev281: the team list = every side that played this day with the filters on (region, Picks teams / all trios); trios too
   const tcards=(()=>{const AL=mxMatches(dateSel,''),T={};
     for(const e of AL){const x=e.sets[0];for(const sd of [0,1]){const nm0=sd?e.b:e.a;if(!nm0&&!MXS.all)continue;const tg=(sd?x.L:!x.L)?x.m.tb:x.m.ta,k=nm0||mxTrioKey(tg);
-      if(MXS.reg!=='*'&&mxRegOf(nm0||'',nm0?null:tg)!==MXS.reg)continue;
+      if(MXS.reg!=='*'&&(nm0?mxRegOf(nm0,null):mxSideReg0(e,sd?'b':'a'))!==MXS.reg)continue;
       const pp=nm0?[]:[...(sd?e.bp:e.ap)].slice(0,3);const r=T[k]||(T[k]={k,t:nm0,rg:nm0?'':(mxRegOf('',tg)||mxSideReg(e,sd?'b':'a')),pp,lb:nm0||pp.join(' · ')||'Trio',n:0,w:0,l:0,ms:[]});r.n+=e.sets.filter(z=>!z.m.s).length;r.w+=sd?e.l:e.w;r.l+=sd?e.w:e.l;r.ms.push({w:sd?e.l:e.w,l:sd?e.w:e.l,t:e.t0,T:!!e.tour,q:e.sets.filter(z=>!z.m.s).map(z=>{const y=z.L?z.m.y:1-z.m.y;return y===1||y===0?(sd?1-y:y):-1}).filter(y=>y>=0)})}}
     const R=Object.values(T).sort((a,b)=>(!!b.t-!!a.t)||b.n-a.n||(a.lb<b.lb?-1:1)),TT=R.filter(r=>r.t),TR=R.filter(r=>!r.t);
     const c2=(w,l)=>w>l?'v':w<l?'d':'';
@@ -5755,6 +5755,8 @@ function setSelTeams(L){SEL_KEEP=null;L=[...new Set(L.filter(Boolean))];store.se
   else{scope='pool';poolTeams=L}}
 function mxTrioKey(tags){return 'trio:'+(tags||[]).map(g=>tagCanon(g)).sort().join(',')}
 // rev311: region of one side of a match: its own players, else the rival's region (they play in the same region), else the region filter
+// rev360: region of a side without guessing from the filter: its own players, else the team or players it played against
+function mxSideReg0(e,sd){const o=sd==='a'?'b':'a';return mxRegOf('',e[sd+'t'])||(e[o]?mxRegOf(e[o],null):mxRegOf('',e[o+'t']))||''}
 function mxSideReg(e,sd){const o=sd==='a'?'b':'a';return mxRegOf('',e[sd+'t'])||(e[o]?mxRegOf(e[o],null):mxRegOf('',e[o+'t']))||(typeof MXS!=='undefined'&&MXS.reg!=='*'?MXS.reg:'')}
 function mxRegOf(team,tags){if(team)return REGION[team]||(typeof RSTREG!=='undefined'&&RSTREG[String(team).toUpperCase()])||'';
   const off=pkTagMap(FULL),seg=(typeof RSEG!=='undefined'&&RSEG)||{},v={};
