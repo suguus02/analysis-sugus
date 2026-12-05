@@ -5724,7 +5724,7 @@ function mxSet(m,L,open){const key=mxKey(m);MXM[key]={m,L};const nm=g=>sheetName
     if(!P_)return '';if(P_.few)return '<div class="bz-cp"><b>Coin prediction:</b> not enough saved drafts with the coin known yet.</div>';
     const lft=P_.p>=.5;cpSide=lft?'l':'r';const q=lft?P_.p:1-P_.p,sure=q>=.8?'very likely':q>=.65?'probably':'maybe (unclear)',side=lft?'left':'right',tm=(lft?(L?m.a:m.b):(L?m.b:m.a))||(lft?'The left team':'The right team');
     const pro=P_.why.filter(w=>lft?w.v>0:w.v<0),con=P_.why.filter(w=>lft?w.v<0:w.v>0),f=L2=>L2.map(w=>`${esc(w.s==='b'?'left':'right')} banned ${esc(w.txt)}`).join(' · ');
-    return `<div class="bz-cp${q<.65?' weak':''}"><div>${coinI(true,'bz-cpc')}<b>Coin prediction:</b> ${lft?'◀ ':''}<b>${esc(tm)}</b> (${side}) ${sure} had the <b>1st pick</b> · <b>${Math.round(100*q)}%</b>${lft?'':' ▶'}</div>${pro.length?`<small>Why: ${f(pro)}</small>`:''}${con.length?`<small>Against it: ${f(con)}</small>`:''}<small>From ${plural(P_.M.n,'saved draft')} with the coin known${P_.M.nP?' ('+P_.M.nP+' of this balance patch, they weigh more)':''}. Only a guess: press Left or Right had 1st to save it.</small></div>`})();
+    return `<div class="bz-cp${q<.65?' weak':''}"><div>${coinI(true,'bz-cpc')}<b>Coin prediction:</b> ${lft?'◀ ':''}<b>${esc(tm)}</b> (${side}) ${sure} had the <b>1st pick</b> · <b>${Math.round(100*q)}%</b>${lft?'':' ▶'}</div>${pro.length?`<small class="bz-cpw-why">Why: ${pro.map(w=>`${esc(w.s==='b'?'left':'right')} banned ${esc(String(w.txt).replace(/\s*\(.*$/,''))}`).join(' · ')}</small>`:''}<details class="bz-cpd"><summary>details</summary>${pro.length?`<small>Why: ${f(pro)}</small>`:''}${con.length?`<small>Against it: ${f(con)}</small>`:''}<small>From ${plural(P_.M.n,'saved draft')} with the coin known${P_.M.nP?' ('+P_.M.nP+' of this balance patch, they weigh more)':''}.</small></details></div>`})();
   const bmini=L_=>L_.some(Boolean)?`<span class="bz-bans" title="Bans">${L_.filter(Boolean).map(x=>`<span class="bz-b" title="${esc(x)}">${bimg(x,'mx-bni')}</span>`).join('')}</span>`:'<span class="bz-bans"></span>';
   const head=S=>{const f=I.first?I.first===S.s:null;return `<div class="bz-sh${f===true?' f':''}">${f===true?'1st pick':f===false?'Last pick':'&nbsp;'}</div>`};
   const ctl=`<div class="bz-ctl"><span>Pick order</span><span class="seg2"><button type="button" data-mxf="${a.s}" aria-pressed="${lf===true}">◀ Left had 1st</button><button type="button" data-mxf="${b.s}" aria-pressed="${lf===false}">Right had 1st ▶</button><button type="button" data-mxf="" aria-pressed="${!I.first}">Unknown</button></span>
@@ -5734,10 +5734,10 @@ function mxSet(m,L,open){const key=mxKey(m);MXM[key]={m,L};const nm=g=>sheetName
   return `<div class="mx-s${open?' open':''}${m.ty==='tournament'?' tour':''}" data-mxk="${esc(key)}"><div class="mx-r bz-r" data-mxs>${mi?`<img class="mx-md" src="${mi}" alt="" title="${esc(md)}">`:'<span class="mx-md"></span>'}
     ${bmini(a.bn)}<span class="mx-bs">${a.b.map(n=>bimg(n,'mx-b')).join('')}</span><b class="mx-g${ya===1?' w':''}">${a.g??''}</b>${mk(ya)}
     <span class="mx-mid"><span class="bz-mn">${esc(m.m)}</span>${lf===true?'<small class="bz-1">◀ 1st</small>':lf===false?'<small class="bz-1">1st ▶</small>':''}</span>${mk(ya===.5?.5:1-ya)}<b class="mx-g${ya===0?' w':''}">${b.g??''}</b><span class="mx-bs">${b.b.map(n=>bimg(n,'mx-b')).join('')}</span>${bmini(b.bn)}<span class="mx-ch">⌄</span></div>
-    ${ctl}${cpSide?'':coinPred}
-    <div class="bz-wrap"><div class="bz-sp l">${cpSide==='l'?coinPred:''}</div><div class="mx-x bz-x">${bansCol(a)}<div class="mx-col">${head(a)}${a.b.map((n,i)=>card(n,a.tg[i],a.bn[i])).join('')}</div>
+    <div class="bz-ctls">${ctl}</div>
+    <div class="bz-wrap"><div class="bz-sp l"></div><div class="mx-x bz-x">${bansCol(a)}<div class="mx-col">${head(a)}${a.b.map((n,i)=>card(n,a.tg[i],a.bn[i])).join('')}</div>
       <div class="mx-map">${mimg(m.m,'mx-mi')}<span class="mx-tm">${mxHM(m.t)}</span><span class="mx-mn">${esc(m.m)}${ST?`<small>${ST.games} game${ST.games>1?'s':''}${ST.dur?' · '+Math.round(ST.dur/60)+' min':''}</small>`:''}</span></div>
-      <div class="mx-col">${head(b)}${b.b.map((n,i)=>card(n,b.tg[i],b.bn[i])).join('')}</div>${bansCol(b)}</div><div class="bz-sp r">${cpSide==='r'?coinPred:''}</div></div></div>`}
+      <div class="mx-col">${head(b)}${b.b.map((n,i)=>card(n,b.tg[i],b.bn[i])).join('')}</div>${bansCol(b)}</div><div class="bz-sp r"></div></div>${coinPred?`<div class="bz-cpw${cpSide?' '+cpSide:''}">${coinPred}</div>`:''}</div>`}
 function mxCard(m,L,idx){const nm=g=>sheetName(g,(ds.names||{})[g])||g||'—',I=setInfo(m),ST=setStatsC(m);
   const SB=setBans(m),sd=A=>({s:A?'a':'b',b:(A?m.ba:m.bb)||[],tg:(A?m.ta:m.tb)||[],bn:SB[A?'a':'b']}),a=sd(L),b=sd(!L),ya=L?m.y:1-m.y;
   const [sc,st]=ya===1?['win','Victory']:ya===0?['lose','Defeat']:['draw','Draw'];
@@ -14071,6 +14071,19 @@ html body .mx-r.bz-r .mx-md:not(#_){width:24px;height:24px}
 /* rev346: one set open in Match Selector: narrower and centred, the sides of the match box shaded */
 html body .gm.cdw:has(.cd-wrap[data-cdo]):not(#_){overflow:hidden}
 html body .cd-wrap[data-cdo]:not(#_){max-width:1180px;margin:0 auto;position:relative;box-shadow:0 0 0 100vmax rgba(0,0,0,.38),0 0 30px 10px rgba(0,0,0,.45);background:var(--bg2,#14131c);padding:0 8px 8px}
+
+/* rev347: open set shorter: the two controls side by side; coin prediction in a box under the picks, its arrow points at the 1st-pick side */
+html body .bz-ctls:not(#_){display:flex;justify-content:center;align-items:flex-start;gap:28px;flex-wrap:wrap;margin:2px 0 6px}
+html body .bz-ctls .bz-ctl:not(#_){padding:2px 0}
+html body .bz-ctls .bz-ctl.bz-mp:not(#_){margin-top:0}
+html body .bz-cpw:not(#_){display:flex;justify-content:center;margin:12px 0 4px}
+html body .bz-cpw .bz-cp:not(#_){position:relative;max-width:560px;width:100%;margin:0;border:1px solid #3d6ff0;background:#151a2c;padding:9px 14px;font-size:12px;line-height:1.45;box-sizing:border-box}
+html body .bz-cpw.r .bz-cp:not(#_)::after,html body .bz-cpw.l .bz-cp:not(#_)::after{content:'';position:absolute;top:50%;margin-top:-10px;border:10px solid transparent}
+html body .bz-cpw.r .bz-cp:not(#_)::after{right:-21px;border-left-color:#3d6ff0}
+html body .bz-cpw.l .bz-cp:not(#_)::after{left:-21px;border-right-color:#3d6ff0}
+html body .bz-cpw .bz-cp small:not(#_){display:block;color:#8f8ba8;font-size:11px;margin-top:3px}
+html body .bz-cpd summary:not(#_){cursor:pointer;color:#7aa2ff;font-size:11px;margin-top:4px;list-style:none}html body .bz-cpd summary::before{content:'▸ '}html body .bz-cpd[open] summary::before{content:'▾ '}
+html body .bz-cpw .bz-cp.weak:not(#_){border-color:#4a4860}html body .bz-cpw.r .bz-cp.weak::after{border-left-color:#4a4860}html body .bz-cpw.l .bz-cp.weak::after{border-right-color:#4a4860}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
