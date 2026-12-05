@@ -5776,7 +5776,7 @@ function cdBody(list){CDL=list;const i=CDK?list.findIndex(x=>mxKey(x.m)===CDK):-
 // one set big, with arrows to go to the previous / next set of the match
 function cdOpen(w,i){const x=CDL[i];if(!x)return;MXE=null;CDK=mxKey(x.m);const n=CDL.length;w.dataset.cdo=i;
   const b=(d,c,l)=>`<button type="button" class="${c}" data-cdgo="${i+d}"${i+d<0||i+d>=n?' disabled':''} title="${l}">${d<0?'‹':'›'}</button>`;
-  w.innerHTML=`<div class="cd-back"><div class="sx-nav"><button type="button" class="btn quiet" data-cdback>← All the sets</button><div class="sx-mid">${b(-1,'sx-a','Previous set')}<span><b>Set ${i+1}</b> of ${n} · ${esc(x.m.m||'')}</span>${b(1,'sx-a','Next set')}</div><span class="sx-k">← → keys also work</span></div></div><div class="gm-list mx-list sx-wrap">${mxSet(x.m,x.L,true)}${cdGames(x.m,x.L)}${b(-1,'sx-big l','Previous set')}${b(1,'sx-big r','Next set')}</div>`;w.scrollTop=0}
+  w.innerHTML=`<div class="cd-back"><div class="sx-nav"><span></span><div class="sx-mid">${b(-1,'sx-a','Previous set')}<span><b>Set ${i+1}</b> of ${n} · ${esc(x.m.m||'')}</span>${b(1,'sx-a','Next set')}</div><button type="button" class="sx-x" data-cdback title="Back to all the sets" aria-label="Back to all the sets">✕</button></div></div><div class="gm-list mx-list sx-wrap">${mxSet(x.m,x.L,true)}${cdGames(x.m,x.L)}${b(-1,'sx-big l','Previous set')}${b(1,'sx-big r','Next set')}</div>`;w.scrollTop=0}
 function mxRedraw(key){const r=MXM[key];if(!r)return;document.querySelectorAll('.mx-s[data-mxk]').forEach(el=>{if(el.dataset.mxk===key){const open=el.classList.contains('open');el.outerHTML=mxSet(r.m,r.L,open)}})}
 async function setSaveMP(m,v){const old=setDraft(m);if(!old&&!v)return;
   let d=old?drClone(old):{id:setId(m),date:m.d,mode:modeOfMap(m.m),map:m.m,coin:'blue',blue:m.a||'',red:m.b||'',bans:{b:['','',''],r:['','','']},picks:Array(6).fill(''),gb:{b:['',''],r:['','']},winner:'',notes:'',saved:'',kind:'',km:'',dc:'',su:'U',po:'O',mp:''};
@@ -6572,7 +6572,7 @@ function groupTab(){
       const rn=o||top3(e.rv).map(nmOf).join(' / ')||'Rival';
       const tour=e.sets.some(z=>z.m&&z.m.ty==='tournament');
       return `<div class="mb1-r gt-clk${tour?' tour':''}" data-gtm="${gi}" title="Click to see this match set by set"><span class="mb1-d">${fmtDate(e.d).replace(/ \d{4}$/,'')}<small>${mxHM(e.t)}</small>${tour?'<em class="tb">T</em>':''}</span><span class="mb1-res ${res}"><b>${e.w}-${e.l}</b><small>${res==='w'?'WIN':res==='l'?'LOSS':'DRAW'}</small></span>
-        <span class="mb1-op">${logo(o||'?','u-lg')}<span><b>${esc(rn)}</b><small>${pl(top3(e.rv),o)}</small></span></span><span class="mb1-my"><small>${pl(top3(e.my),t)}</small></span><span class="mb1-go">›</span></div>`}).join('');
+        ${(()=>{const my=top3(e.my),sub=my.some(g=>isSub(t,g));return `<span class="mb1-my2">${sub?`<span class="mb1-pl">${pl(my,t)}</span>`:''}</span>`})()}<span class="mb1-op">${logo(o||'?','u-lg')}<span class="mb1-pl">${o?`<b>${esc(o)}</b>`:''}${pl(top3(e.rv),o)}</span></span><span class="mb1-go">›</span></div>`}).join('');
     const wp=tw+tl?tw/(tw+tl):0;
     return `<section class="u-panel"><header><span class="u-hd">${logo(t,'l20')} ${esc(t)}</span><small>${L.length} ${L.length===1?'match':'matches'} · ${tw}-${tl} sets · <b style="color:${wp>=.53?'#4ade80':wp>.47?'#facc15':'#f87171'}">${pc(tw,tw+tl)}</b></small></header><div class="mb1-sc">${rowsH||'<p class="msg u-none">No sets in this period.</p>'}</div></section>`}).join('');
   const matches=sec('Matches by team',`<div class="mb1">${cols}</div>`,'One column per team, newest first. Click a match to see it set by set. A match = the sets against the same rival on the same day, split when they change from scrim to tournament (or after a pause of over 2 hours); Result = sets won - sets lost. Players in <i style="opacity:.65;text-decoration:underline dotted">dotted italics</i> are pick-ups (not on that team\'s roster). Scroll sideways and down inside the box.');
@@ -14112,6 +14112,16 @@ html:not(#_){scroll-padding-top:136px}
 html body .u-sb0:not(#_){visibility:hidden}
 html body ol.rivals:not(#_){columns:2 340px;column-gap:18px;column-rule:1px solid #24222f}
 html body ol.rivals>li:not(#_){break-inside:avoid}
+
+/* rev350: Results rows: own team (only when a pick-up played) on the left, rival on the right, players one under the other */
+html body .mb1-r:not(#_):not(#__){grid-template-columns:62px 70px minmax(0,.6fr) minmax(0,1.3fr) 16px}
+html body .mb1-pl:not(#_){display:flex;flex-direction:column;gap:1px;min-width:0}
+html body .mb1-pl b:not(#_){font-size:12.5px;color:#fff;margin-bottom:1px}
+html body .mb1-pl .gt-p:not(#_){display:block;font-size:12px;color:#e8e6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+html body .mb1-my2:not(#_){min-width:0}
+/* rev350: open set: an X (top right) goes back to all the sets */
+html body .sx-x:not(#_){width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:none;border:1px solid #4a4860;color:#c9c6dc;font-size:15px;cursor:pointer;border-radius:0;justify-self:end}
+html body .sx-x:hover:not(#_){background:#3a1f26;border-color:#e5484d;color:#f87171}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
