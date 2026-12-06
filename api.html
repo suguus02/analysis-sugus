@@ -4235,11 +4235,11 @@ async function sheetCheck(){
     // rev357: your manual changes were edited (here or on another device): rebuild with them
     if(SB&&SB.on){await cxLoad();if(CX.sig!==(FULL.cxSig||'')){autoSync();return}}
     const pk=await readPicks(mcp);
-    if(pk&&pk.types.length>20&&JSON.stringify(pk.types)!==JSON.stringify(FULL.btypes||[])){FULL.btypes=pk.types;BTYPE=setTypes(pk.types);idbSet('sheet',{ds:FULL});if(M&&!busy)renderDetail()}
-    if(pk&&(JSON.stringify(pk.tags)!==JSON.stringify(FULL.pickTags||null)||JSON.stringify(pk.players)!==JSON.stringify(FULL.pickPlayers||null))){FULL.pickTags=pk.tags;FULL.pickPlayers=pk.players;idbSet('sheet',{ds:FULL});if(M&&!busy&&tab==='players')renderDetail()}
+    if(pk&&pk.types.length>20&&JSON.stringify(pk.types)!==JSON.stringify(FULL.btypes||[])){FULL.btypes=pk.types;BTYPE=setTypes(pk.types);idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy)renderDetail()}
+    if(pk&&(JSON.stringify(pk.tags)!==JSON.stringify(FULL.pickTags||null)||JSON.stringify(pk.players)!==JSON.stringify(FULL.pickPlayers||null))){FULL.pickTags=pk.tags;FULL.pickPlayers=pk.players;idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy&&tab==='players')renderDetail()}
     if(pk&&PSIG(pk)!==FULL.picksSig&&!busy){ // the team list changed in the Picks sheet: relabel, no need to read all the rows again
       FULL.official=pk.off;FULL.missing=pk.missing;FULL.picksSig=PSIG(pk);FULL.selected=pk.selected;FULL.teamMeta=pk.meta;FULL.knownTags=pk.known;FULL.rank=pk.rank;
-      Engine.relabel(FULL,DB);await idbSet('sheet',{ds:FULL});build(FULL,true);
+      Engine.relabel(FULL,DB);await idbSet('sheet',{ds:dsClean(FULL)});build(FULL,true);
     }else updateSheetInfo();
   }catch(e){}
 }function cupoInfo(){if(!RSEG){if(!CUPO_W){CUPO_W=true;try{rsSegLoad().then(()=>{const w=setInterval(()=>{if(!RSEG&&RSEGt)return;clearInterval(w);if(RSEG)try{CHK.key=null;if(typeof view!=='undefined'&&view==='check')renderCheck()}catch(e){}},500)})}catch(e){}}return null}
@@ -4260,6 +4260,7 @@ async function engProcess(rows,db,opts){const w=engWorker();
 // not at every refresh: writing it took ~0.7 s of frozen page on a phone. The rows also stay in memory for the next refresh.
 
 function cacheSave(nds,raw){SAVEP={nds,raw};if(Date.now()-SAVEAT>600000)cacheFlush()}
+function dsClean(d){if(!d||!d._m18||!Array.isArray(d._all))return d;const o=Object.assign({},d,{matches:d._all,_m18:0});delete o._all;delete o.excluded;return o}
 async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:DV})}catch(e){}}
 addEventListener('visibilitychange',()=>{if(document.hidden)cacheFlush()});addEventListener("pagehide",()=>{cacheFlush()});
 // the same signature as rowsSig, worked out in small steps so the page keeps answering
@@ -9234,8 +9235,14 @@ function twEvs(){const s=new Set();for(const m of twAllM())if(m.evn)s.add(m.evn)
 function twEvCtl(){const L=twEvs();if(TWS.ev&&!L.includes(TWS.ev))TWS.ev='';return `<label class="tw-ev"><i>Tournament</i><select data-twev="1"><option value="">All games</option>${L.map(n=>`<option${n===TWS.ev?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
 function twWOnly(L){const S=twSel();return L.filter(m=>twPass(m)&&(S.has(twK(m,'a'))||S.has(twK(m,'b'))));let W;try{W=new Set(rivWorlds())}catch(e){return L}if(!W.size)return L;return L.filter(m=>W.has(m.a||m.xa)&&W.has(m.b||m.xb))}
 // rev373: Twitter always uses every map (the All maps / Rotation switch of Team Stats does not apply here); games with bots still never count
-function twAllM(){const F=(typeof FULL!=='undefined'&&FULL)||null;if(F&&Array.isArray(F._all)&&F._all.length){if(twAllM.src!==F._all){twAllM.src=F._all;twAllM.r=F._all.filter(m=>!hasBot(m))}return twAllM.r}
-  return (F&&F.matches&&F.matches.length?F.matches:(ds.matches||[]))}
+function twAllM(){const F=(typeof FULL!=='undefined'&&FULL)||null;if(!F)return ds.matches||[];const cur=F.matches||[],al=Array.isArray(F._all)?F._all:null;
+  if(twAllM.c===cur&&twAllM.a===al)return twAllM.r;
+  // rev375: every game of the loaded data (all maps), never only the copy kept from an earlier visit: the current games always count, the other maps are added on top
+  const k=m=>[m.d,m.t,m.m,(m.ta||[]).join(','),(m.tb||[]).join(','),m.w,m.l].join('|'),seen=new Set(),out=[];
+  for(const m of cur){if(m.sh||hasBot(m))continue;const x=k(m);if(seen.has(x))continue;seen.add(x);out.push(m)}
+  if(al)for(const m of al){if(m.sh||hasBot(m))continue;const x=k(m);if(seen.has(x))continue;seen.add(x);out.push(m)}
+  out.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:(x.t||0)-(y.t||0));
+  twAllM.c=cur;twAllM.a=al;return (twAllM.r=out)}
 function twRg(k){{const P=twPer();return {f:P.f,t:P.t,ty:TWF.ev?'ev':TWF.ty,first:P.f,last:P.t}}if(TWS.ev){const dv=[...new Set(twAllM().filter(m=>m.evn===TWS.ev).map(m=>m.d).filter(Boolean))].sort();return {f:dv[0]||'',t:dv[dv.length-1]||'',ty:'ev',first:dv[0]||'',last:dv[dv.length-1]||''}}
   const days=[...new Set(twAllM().map(m=>m.d).filter(Boolean))].sort(),first=days[0]||'',last=days[days.length-1]||'';
   const r=TWR[k]||(TWR[k]={from:'2026-11-03',to:'',ty:'all'});const f=r.from||first;let t=r.to||last;if(t<f)t=f;return {f,t,ty:r.ty||'all',first,last}}
