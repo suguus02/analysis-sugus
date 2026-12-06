@@ -3051,7 +3051,8 @@ const twTyBtns=()=>`<span class="seg2 tw-ty">${[['all','All games'],['tournament
 // rev192: Worlds prediction images, from the same model as the Worlds bracket tab (and the results set there)
 // rev203: World Finals logo drawn in the look of each style (the others use the original)
 const TW_LOGOS={neon:'assets/6c7740502c04.webp',chalk:'assets/c4d8d2ffb80b.webp',arcade:'assets/637369bc6039.webp',card:'assets/9d33059c8022.webp',tv:'assets/ae707e5fb8f2.webp',news:'assets/43192149d5bf.webp',comic:'assets/1991662c0adb.webp',action:'assets/6bb0e88d760e.webp'};
-const twLogo=()=>TW_LOGOS[TWS.th]||TW_LOGO;
+// rev370: the corner shows the logo of the chosen tournament (uploaded in the Tournament list), nothing otherwise
+const twLogo=()=>(TWF.ev&&CX&&CX.evlogo&&CX.evlogo[TWF.ev])||'';
 // rev219: the Worlds recap uses the same 3D design in every style; each style only changes colours and fonts
 const SG_PAL={
  sugus:{bg:'radial-gradient(ellipse 55% 60% at 70% 62%,rgba(124,77,255,.28) 0%,rgba(124,77,255,0) 70%),#08060D',ink:'#F4F1FA',h1:'#F4F1FA',mut:'#8E8A99',mut2:'#C9BEF0',acc:'#A78BFA',hi:'#CDBBFF',line:'rgba(255,255,255,.1)',line3:'rgba(255,255,255,.4)',
@@ -5671,7 +5672,7 @@ function gmPaint(full){const b=document.getElementById('gmBody');if(!b){return}b
 //   type  : clave = game key, valor = 'tournament' | 'friendly'
 //   hide  : clave = game key (the game counts nowhere; Games still lists it, struck through)
 //   alias : clave = an account tag, valor = the tag it is replaced by (an extra account of a player we already follow)
-function cxIdx(L){const o={list:L||[],type:{},hide:{},alias:{},set:{},add:[],event:{},cell:{}};for(const c of o.list){if(c.tipo==='cell'){const i=String(c.clave).lastIndexOf('§');if(i>0){const k=c.clave.slice(0,i),col=+c.clave.slice(i+1);(o.cell[k]=o.cell[k]||{})[col]=c.valor==null?'':String(c.valor)}continue}if(c.tipo==='add'){try{const r=JSON.parse(c.valor);if(Array.isArray(r)&&r.length>24)o.add.push({id:c.id,k:c.clave,row:r})}catch(e){}continue}if(o[c.tipo])o[c.tipo][c.clave]=c.valor||'1'}o.sig=o.list.map(c=>c.id+':'+c.tipo+':'+c.clave+':'+c.valor).sort().join(',');return o}
+function cxIdx(L){const o={list:L||[],type:{},hide:{},alias:{},set:{},add:[],event:{},cell:{},evlogo:{}};for(const c of o.list){if(c.tipo==='cell'){const i=String(c.clave).lastIndexOf('§');if(i>0){const k=c.clave.slice(0,i),col=+c.clave.slice(i+1);(o.cell[k]=o.cell[k]||{})[col]=c.valor==null?'':String(c.valor)}continue}if(c.tipo==='add'){try{const r=JSON.parse(c.valor);if(Array.isArray(r)&&r.length>24)o.add.push({id:c.id,k:c.clave,row:r})}catch(e){}continue}if(o[c.tipo])o[c.tipo][c.clave]=c.valor||'1'}o.sig=o.list.map(c=>c.id+':'+c.tipo+':'+c.clave+':'+c.valor).sort().join(',');return o}
 function cxKey(r){const T=[5,7,9,14,16,18].map(i=>String(r[i]||'').toUpperCase()).sort().join(',');return String(r[0]||'')+' '+String(r[23]||'')+'|'+T}
 // the same game key can repeat (old rows have no time): the 2nd, 3rd… copy gets #2, #3… in the order of the rows
 function cxKeys(rows){const n=new Map();return rows.map(r=>{let k=cxKey(r);if(!String(r[23]||'').trim()){k+='|'+[1,2,3,10,11,12,19,20,21].map(i=>r[i]||'').join(',');const c=(n.get(k)||0)+1;n.set(k,c);if(c>1)k+='#'+c}return k})}
@@ -9239,8 +9240,9 @@ function twTab(){
   // rev368: the old switches follow the new filters
   TWS.mode=TWF.info;TWS.th=TWF.th;TWS.ev=TWF.ev;TWS.ty=TWF.ev?'tournament':TWF.ty;if(TWF.info==='wr'){const P=twPer();if(P.f===P.t)TWF.info=TWS.mode='mu'}
   const sel=twSel(),SRC=twSrcAll(),map=TWF.map,sw=twBar();
-  if(TWS.mode==='day')return twDay(SRC,sw);if(TWS.mode==='mom')return twMom(SRC,sw);if(TWS.mode==='meta')return twMeta(sw,sel);if(TWS.mode==='wp')return twPredT(SRC,sw);if(TWS.mode==='wr')return twWR(sw);
-  return twMu(SRC,sel,map,sw)}
+  const h=TWS.mode==='day'?twDay(SRC,sw):TWS.mode==='mom'?twMom(SRC,sw):TWS.mode==='meta'?twMeta(sw,sel):TWS.mode==='wp'?twPredT(SRC,sw):TWS.mode==='wr'?twWR(sw):twMu(SRC,sel,map,sw);
+  // rev370: the badges of some styles show the chosen tournament (empty = no badge)
+  return h.replace('id="tc-tw"','id="tc-tw" data-ev="'+esc(String(TWF.ev||'').toUpperCase())+'"')}
 // rev180: recap of one day for everybody (no team is named: only totals of all the sets of that day)
 function twDay(SRC,sw){
   // rev189: its own choice of games (all / tournament / friendly), whatever is chosen at the top of the page
@@ -9252,7 +9254,7 @@ function twDay(SRC,sw){
   const L=Object.values(S),N=L.length,G=L.reduce((a,x)=>a+String(x.q||'').length,0),pk={},bn={};
   L.forEach(x=>{(x.mine||[]).filter(Boolean).forEach(b=>{const e=pk[b]||(pk[b]={n:0,w:0});e.n++;e.w+=x.win});(x.theirs||[]).filter(Boolean).forEach(b=>{const e=pk[b]||(pk[b]={n:0,w:0});e.n++;e.w+=1-x.win});
     new Set([...(x.myBans||[]),...(x.opBans||[])].filter(Boolean)).forEach(b=>bn[b]=(bn[b]||0)+1)});
-  const pc=v=>Math.round(100*v)+'%',nm=x=>esc(String(nx.tc(x)).toUpperCase());
+  const pc=v=>Math.round(100*v)+'%',nm=x=>esc(String(twNm(x)).toUpperCase());
   // rev204: global bans entered in Match Selector for the matches of this day (same game type)
   if(typeof MGBD!=='undefined'&&!MGBD.st&&typeof mgbLoad==='function')mgbLoad().then(()=>{if(TWS.mode==='day'&&tab==='tier')renderDetail()});
   const GB=(()=>{const c={};let n=0;const tyk=TWS.ty==='tournament'?'T':TWS.ty==='friendly'?'F':'';
@@ -9282,7 +9284,7 @@ function twDay(SRC,sw){
   const hl=(k,b,big,sm)=>`<div class="tw-cw"><div class="td-h"><small>${k}</small>${b?bimg(b,'td-hi'):''}<div><b>${b?nm(b):''}</b><em>${big}</em><span>${sm}</span></div></div></div>`;
   const body=N?`<div class="td-cols"><div class="tw-cw"><div class="td-p1"><h4>MOST PICKED <small>% of sets · WR</small></h4>${topP.map(b=>bar(b,pk[b].n,`<em class="td-wr">${pc(pk[b].w/pk[b].n)}</em>`)).join('')}</div></div>
     <div class="tw-cw"><div class="td-p1 td-du"><h4>MOST PLAYED DUOS <small>WR · sets</small></h4>${topD.map(k=>{const [a,b]=k.split('|'),e=DU[k];return `<div class="td-d">${bimg(a,'td-i')}${bimg(b,'td-i')}<b class="td-n">${nm(a)} <i>+</i> ${nm(b)}</b><em class="td-wr">${pc(e.w/e.n)}</em><span class="td-ds">${e.n} sets</span></div>`}).join('')||'<p class="td-none">Not enough sets for duos.</p>'}</div></div><div class="tw-cw"><div class="td-p1 td-bn"><h4>MOST BANNED</h4><div class="td-b2"><div><small class="td-bh">IN DRAFT <i>% of sets</i></small>${topB.map(b=>`<div class="td-br">${bimg(b,'td-i')}<b class="td-n">${nm(b)}</b><em>${pc(bn[b]/Math.max(1,N))}</em></div>`).join('')||'<p class="td-none">No bans saved.</p>'}</div>
-      <div><small class="td-bh">GLOBAL BANS <i>% of matches</i></small>${GB.top.map(b=>`<div class="td-br">${bimg(b,'td-i')}<b class="td-n">${nm(b)}</b><em>${pc(GB.c[b]/Math.max(1,GB.n))}</em></div>`).join('')||'<p class="td-none">No global bans entered in Match Selector.</p>'}</div></div></div></div></div>
+      <div><small class="td-bh">GLOBAL BANS <i>% of matches</i></small>${GB.top.map(b=>`<div class="td-br">${bimg(b,'td-i')}<b class="td-n">${nm(b)}</b><em>${pc(GB.c[b]/Math.max(1,GB.n))}</em></div>`).join('')||'<p class="td-none">—</p>'}</div></div></div></div></div>
     <div class="td-hls">${best?hl('BRAWLER OF THE DAY',best,pc(pk[best].w/pk[best].n),`WR <span class="td-x">·</span> ${pc(pk[best].n/N)} pick rate <span class="td-x">·</span> ${pk[best].n} sets`):''}<div class="tw-cw td-scw"><div class="td-h td-sc"><small>MATCH RESULTS</small>${scK.map(k=>{const G=SL[k]||[],sh=G;return `<div class="td-s"><div class="td-sh"><b>${k}</b><em>${nS?pc((SC[k]||0)/nS):'–'}</em><span>${SC[k]||0} match${(SC[k]||0)===1?'':'es'}</span></div><div class="td-sl${scCmp?' cmp':''}">${sh.map(([w,l])=>scCmp?`<div class="td-g" title="${esc(w)} ${k} ${esc(l)}">${logo(w,'td-lg')}<i>${k}</i>${logo(l,'td-lg')}</div>`:`<div class="td-g">${logo(w,'td-lg')}<b>${esc(w)}</b><i>${k}</i><b class="l">${esc(l)}</b>${logo(l,'td-lg')}</div>`).join('')}</div></div>`}).join('')}</div></div><div class="tw-cw"><div class="td-maps"><small>MAPS PLAYED</small><div class="td-mg">${(()=>{const T=[];const byN={};maps.forEach(m=>(byN[MP[m]]=byN[MP[m]]||[]).push(m));Object.keys(byN).sort((a,b)=>b-a).forEach(n=>{const g=byN[n];for(let i=0;i<g.length;i+=2)T.push([g.slice(i,i+2),+n])});
     const sh=T.slice(0,6),left=T.slice(6).reduce((a,t)=>a+t[0].length,0);
     return sh.map(([g,n])=>{const src=g.map(m=>IMGS[mkey(m)]||'');return `<div class="td-m${g.length>1?' td-m2':''}"><img class="td-mi" data-split="${esc(JSON.stringify(src))}" src="${src[0]}" alt=""><div><b>${g.map(m=>esc(String(m).toUpperCase())).join(' <i>/</i> ')}</b><span>${n} set${n===1?'':'s'}${g.length>1?' each':''}</span></div></div>`}).join('')+'</div>'+(left?`<span class="td-more">+${left} more</span>`:'')})()}</div></div></div>`:'<p class="tw-empty">No sets on this day with these filters.</p>';
@@ -9347,7 +9349,7 @@ function twMeta(sw,sel){
   // first picks: only sets whose draft has the pick order saved
   const FP={};let nF=0;A.forEach(m=>{const I=setInfo(m);if(!I.first||I.po)return;if(!inS(twK(m,I.first)))return;const side=I.first==='a'?m.ba:m.bb,b=(side||[]).find(x=>x&&I.num[mkey(x)]===1);if(!b)return;nF++;const e=FP[b]||(FP[b]={n:0,w:0});e.n++;e.w+=(I.first==='a'?m.y:1-m.y)});
   const topF=Object.keys(FP).sort((x,y)=>FP[y].n-FP[x].n).slice(0,5);
-  const pc=v=>Math.round(100*v)+'%',nm=x=>esc(String(nx.tc(x)).toUpperCase()),sg=v=>(v>0?'+':'')+Math.round(100*v);
+  const pc=v=>Math.round(100*v)+'%',nm=x=>esc(String(twNm(x)).toUpperCase()),sg=v=>(v>0?'+':'')+Math.round(100*v);
   const MO=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],fd=d=>{if(!d)return '';const [y,m,x]=String(d).slice(0,10).split('-');return (+x)+' '+MO[(+m)-1]};
   const tyL=t=>t==='tournament'?'tournament':t==='friendly'?'scrims':'all games';
   const row=(o,k)=>`<div class="tz-r">${bimg(o.b,'td-i')}<b class="td-n">${nm(o.b)}</b><span class="tz-v">${pc(o.p)}<i>→</i><b>${pc(o.a)}</b></span><em class="tz-d ${k}">${k==='u'?'▲':'▼'} ${sg(o.d).replace('-','')} pts</em></div>`;
@@ -9361,7 +9363,7 @@ function twMeta(sw,sel){
 // rev218: new data (stage of each match, Bo5 that went to set 5, brawler variety, most used brawlers, best game / set) and the Sugus style
 function twWR(sw){
   const S0=Object.assign(TWS.wr||(TWS.wr={}),(()=>{const P=twPer();return {from:P.f,to:P.t,ty:TWF.ev?'all':TWF.ty,pg:TWF.pg}})()),pc=v=>Math.round(100*v)+'%',fr=(a,b)=>b?a/b:0;
-  const nm=x=>esc(String(nx.tc(x)).toUpperCase());
+  const nm=x=>esc(String(twNm(x)).toUpperCase());
   const SRC=twWOnly((((typeof FULL!=='undefined'&&FULL&&FULL.matches)||ds.matches)||[])).filter(m=>!m.s&&(m.y===1||m.y===0)&&(TWS.ev||(m.d>=S0.from&&m.d<=S0.to&&(S0.ty==='all'||m.ty===S0.ty))));
   const N=SRC.length,G=SRC.reduce((a,m)=>a+String(m.q||'').length,0);
   // matches: same two teams on the same day; a gap of more than 90 minutes starts a new match
@@ -9409,7 +9411,7 @@ function twWR(sw){
   const stage=z=>z&&STG.has(z)?stgNice(STG.get(z)):(z?fd(z.sets[0].d):'');
   // rev220: the Grand Final is a Bo7 where the upper bracket winner starts 1-0, so it ends level in sets played (e.g. 3-3 = 4-3).
   // It never counts as longest/shortest match or as a set-5 match; a note says so.
-  const GFz=MT.filter(z=>z.hi===z.lo&&z.hi>=3).sort((x,y)=>String(y.sets[0].d).localeCompare(String(x.sets[0].d)))[0]||null;
+  const GFz=null; // rev370: Worlds is over: no Grand Final note
   const GFnote=(()=>{if(!GFz)return '';const ka=tkey(GFz.a),kb=tkey(GFz.b),adv=STG.W&&[ka,kb].includes(STG.W.UF)?STG.W.UF:'';
     const T=k=>esc(String(nx.tc(k===ka?GFz.a:GFz.b)).toUpperCase());
     return adv?`Grand Final not counted here · Bo7 where ${T(adv)} started 1–0 as upper bracket winner · ${GFz.hi}–${GFz.lo} in sets played → ${T(adv)} won ${GFz.hi+1}–${GFz.lo}`
@@ -9432,7 +9434,7 @@ function twWR(sw){
   const plInfo=t=>{const e=PS[t];return e?`${e.z.size} matches · ${e.s.size} sets`:''};
   const pDate=`${fd(S0.from)} – ${fd(S0.to)}`;
   // rev210: always logo + name on each side (right side mirrored), so the right team never disappears
-  const tmN=t=>t&&t!=='?'?esc(String(wbName?wbName(t):t).toUpperCase()):'—',tmL=t=>t&&t!=='?'?logo(t,'td-lg'):'<span class="wr-nl"></span>';
+  const tmN=t=>t&&t!=='?'?esc(String(String(t).startsWith('trio:')?twLabel(t):(wbName?wbName(t):t)).toUpperCase()):'—',tmL=t=>t&&t!=='?'&&!String(t).startsWith('trio:')?logo(t,'td-lg'):'<span class="wr-nl"></span>';
   const tm=(t,r)=>r?`<b class="r">${tmN(t)}</b>${tmL(t)}`:`${tmL(t)}<b>${tmN(t)}</b>`;
   const gTxt=z=>z.sets.reduce((a,m)=>a+String(m.q||'').length,0)+' games';
   const ctl=`<span class="tz-ctl"><span class="seg2">${[['1','The tournament'],['2','Brawlers & players']].map(([k,l])=>`<button type="button" data-twwr="pg=${k}" aria-pressed="${S0.pg===k}">${l}</button>`).join('')}</span><label>from <input type="date" data-twwri="from" value="${esc(S0.from)}"></label><label>to <input type="date" data-twwri="to" value="${esc(S0.to)}"></label><span class="seg2">${[['all','All'],['tournament','Tournament'],['friendly','Friendly']].map(([k,l])=>`<button type="button" data-twwr="ty=${k}" aria-pressed="${S0.ty===k}">${l}</button>`).join('')}</span></span>`;
@@ -9492,7 +9494,7 @@ function twWR(sw){
       const sb=(p,l,r)=>`<div class="sg-sb"><i style="width:${p.toFixed(1)}%"></i><i></i></div><div class="sg-sbl"><span>${l}</span><span>${r}</span></div>`;
       const st=(big,h,p,extra)=>`<div class="sg-s"><b>${big}</b><div><h4>${h}</h4><p>${p}</p>${extra}</div></div>`;
       const msx=Math.max(1,LM?LM.sec:1);
-      const trow=(lab,z)=>z?`<div class="sg-tr"><div><div class="sg-ey">${lab}</div><b>${mmss(z.sec)}</b></div><div class="sg-tb"><i style="width:${Math.max(8,Math.round(300*z.sec/msx))}px"></i><div class="sg-vs" style="left:${Math.max(8,Math.round(300*z.sec/msx))+10}px">${tmL(z.win)}${tmN(z.win)} <em>${z.hi}–${z.lo}</em> ${tmN(z.win===z.a?z.b:z.a)}${tmL(z.win===z.a?z.b:z.a)}<small>${esc(stage(z))}</small></div></div></div>`:'';
+      const trow=(lab,z)=>z?`<div class="sg-tr"><div><div class="sg-ey">${lab}</div><b>${mmss(z.sec)}</b></div><div class="sg-tb"><i style="width:${Math.max(8,Math.round(120*z.sec/msx))}px"></i><div class="sg-vs" style="left:${Math.max(8,Math.round(120*z.sec/msx))+10}px">${tmL(z.win)}${tmN(z.win)} <em>${z.hi}–${z.lo}</em> ${tmN(z.win===z.a?z.b:z.a)}${tmL(z.win===z.a?z.b:z.a)}<small>${esc(stage(z))}</small></div></div></div>`:'';
       return `<article class="sg" id="tc-tw" ${AV}>${cm}${top('The tournament.')}
         <div class="sg-l">${st(pcN(first,nS)+'<i>%</i>','WIN SET 1 → WIN THE MATCH',`${first} of ${nS} matches · ${rev} comebacks · ${rev2} reverse sweep${rev2===1?'':'s'}`,`<div class="sg-wf${nS>16?' sm':''}">${wf}</div>`)}
         ${st(bo5.length?pcN(to5,bo5.length)+'<i>%</i>':'–','WENT TO SET 5',`${to5} of the ${bo5.length} Bo5 matches ended 3-2${GFz?' · Bo7 final not counted':''}`,g5H?`<div class="sg-g5">${g5H}</div>`:'')}
@@ -9569,7 +9571,7 @@ function twMu(SRC,sel,map,sw){
   const P={};items.forEach(x=>new Set((x.mine||[]).filter(Boolean)).forEach(a=>{const e=P[a]||(P[a]={n:0,w:0,vs:{}});e.n++;e.w+=x.win;
     new Set((x.theirs||[]).filter(Boolean)).forEach(c=>{const v=e.vs[c]||(e.vs[c]={n:0,w:0});v.n++;v.w+=x.win})}));
   const top=Object.keys(P).sort((a,c)=>P[c].n-P[a].n).slice(0,6);
-  const nm=x=>esc(String(nx.tc(x)).toUpperCase()),pc=v=>Math.round(100*v)+'%';
+  const nm=x=>esc(String(twNm(x)).toUpperCase()),pc=v=>Math.round(100*v)+'%';
   let MIN=TWF.min;const L=a=>Object.entries(P[a].vs).filter(([c,e])=>e.n>=MIN).map(([c,e])=>({c,v:e.w/e.n,n:e.n}));
   const chip=(o,k)=>`<div class="tw-chip ${k}">${bimg(o.c,'tw-ci')}<span><b>${pc(o.v)}</b><em>${o.n} sets</em></span></div>`;
   const card=a=>{const e=P[a],l=L(a),best=l.slice().sort((p,q)=>q.v-p.v||q.n-p.n).slice(0,3),worst=l.slice().sort((p,q)=>p.v-q.v||q.n-p.n).filter(o=>!best.includes(o)).slice(0,3);
@@ -9609,7 +9611,8 @@ function twPop(k){let h='';const P=twPer();
   if(k==='info')h=TW_INFO.map(([v,l])=>{const dis=v==='wr'&&P.f===P.t;return twOpt('info',v,esc(l),TWF.info===v,dis,dis?'<small>more than 1 day</small>':'')}).join('');
   else if(k==='ty')h=[['all','All'],['tournament','Tournament'],['friendly','Friendly']].map(([v,l])=>twOpt('ty',v,l,TWF.ty===v,!!TWF.ev)).join('');
   else if(k==='ev'){const L=twEvs();h=twOpt('ev','','All games',!TWF.ev)+L.map(n=>{const D=[...new Set(twAllM().filter(m=>m.evn===n).map(m=>m.d))].sort();return twOpt('ev',n,esc(n),TWF.ev===n,0,`<small>${D.length?esc(fmtDate(D[0]).replace(/ \d{4}$/,''))+(D.length>1?' – '+esc(fmtDate(D[D.length-1]).replace(/ \d{4}$/,'')):''):''}</small>`)}).join('')||''}
-  else if(k==='reg')h=TW_REGS.map(([v,l])=>twOpt('reg',v,l,TWF.reg===v)).join('');
+  if(k==='ev'&&TWF.ev){const has=!!(CX.evlogo&&CX.evlogo[TWF.ev]);h+=`<div class="twgrp">LOGO OF ${esc(String(TWF.ev).toUpperCase())}</div><button type="button" class="twopt" data-twlogo="up">${has?'Change logo…':'Upload logo…'}</button>${has?'<button type="button" class="twopt" data-twlogo="rm">Remove logo</button>':''}`}
+  if(k==='reg')h=TW_REGS.map(([v,l])=>twOpt('reg',v,l,TWF.reg===v)).join('');
   else if(k==='teams'){const L=twTeams(),S=new Set(TWF.teams),grp={};L.forEach(e=>(grp[e.reg||'?']=grp[e.reg||'?']||[]).push(e));
     const q=String(TWB.q||'').toLowerCase(),hit=e=>!q||String(e.lab||'').toLowerCase().includes(q)||String(e.n).toLowerCase().includes(q);
     h=`<input type="search" class="twq" data-twq="1" placeholder="Search a team, player or tag" value="${esc(TWB.q||'')}" autocomplete="off"><button type="button" class="twopt${!S.size?' on':''}" data-twteam="*">All teams and trios<small>${L.length}</small></button>`+['EMEA','NA','SA','APAC','CHINA','?',...Object.keys(grp).filter(r=>!['EMEA','NA','SA','APAC','CHINA','?'].includes(r))].filter(r=>grp[r]).map(r=>`<div class="twgrp">${r==='?'?'OTHER':esc(r)}</div>`+grp[r].map(e=>`<button type="button" class="twopt twchk${S.has(e.n)?' on':''}${e.trio?' trio':''}" data-q="${esc(String(e.lab+' '+e.n).toLowerCase())}"${hit(e)?'':' hidden'} data-twteam="${esc(e.n)}"><i class="twbx"></i>${esc(e.lab||twTName(e.n))}<small>${e.c} sets</small></button>`).join('')).join('')}
@@ -9665,8 +9668,8 @@ function twPredT(SRC,sw){const S=(SRC||[]).filter(m=>!m.s&&twK(m,'a')&&twK(m,'b'
   // series = sets of the same two teams that day, one after another
   const L=S.filter(m=>m.d===day).sort((x,y)=>x.t-y.t),SER=[];const open={};
   for(const m of L){const k=[m.a,m.b].sort().join('|');let s=open[k];if(!s||m.t-s.last>gap){s={a:m.a,b:m.b,wa:0,wb:0,t0:m.t,last:m.t,ev:m.evn||''};open[k]=s;SER.push(s)}s.last=m.t;const aw=(m.a===s.a)===(m.y===1);if(aw)s.wa++;else s.wb++}
-  const R=day?twRatBefore(day):{r:{},n:{}};let hits=0,exact=0,nCall=0;const SERx=SER.filter(s=>Math.max(s.wa,s.wb)>=2);
-  const cards=SERx.slice(0,16).map(s=>{const ra=R.r[s.a]||0,rb=R.r[s.b]||0,p=1/(1+Math.exp(rb-ra)),q=1-p,n=Math.max(s.wa,s.wb,1);
+  const R=day?twRatBefore(day):{r:{},n:{}};let hits=0,exact=0,nCall=0;const SERx=SER.filter(s=>Math.max(s.wa,s.wb)>=2&&s.wa!==s.wb).slice(-8);
+  const cards=SERx.map(s=>{const ra=R.r[s.a]||0,rb=R.r[s.b]||0,p=1/(1+Math.exp(rb-ra)),q=1-p,n=Math.max(s.wa,s.wb,1);
     const sc=[];for(let k=0;k<n;k++){sc.push({s:n+'-'+k,v:C(n-1+k,k)*Math.pow(p,n)*Math.pow(q,k)});sc.push({s:k+'-'+n,v:C(n-1+k,k)*Math.pow(q,n)*Math.pow(p,k)})}
     const top=sc.sort((x,y)=>y.v-x.v).slice(0,3),real=s.wa+'-'+s.wb,fa=p>=.5,even=Math.abs(p-.5)<.02,ok=(s.wa>s.wb)===fa,ex=top[0].s===real;if(!even){nCall++;if(ok)hits++;if(ex)exact++}
     const vk=even?'NO FAVOURITE':ok?(ex?'EXACT':'CALLED IT'):'UPSET',few=(R.n[s.a]||0)<3||(R.n[s.b]||0)<3;
@@ -9695,6 +9698,16 @@ function twItems(M,S,map){const out=[];for(const m of M||[]){if(map&&m.m!==map)c
   return out}
 
 document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('[data-twq]');if(!q)return;TWB.q=q.value;const s=q.value.toLowerCase();q.closest('.twpop').querySelectorAll('[data-twteam]:not([data-twteam="*"])').forEach(b=>{b.hidden=!!s&&!(b.dataset.q||'').includes(s)})});
+
+// rev370: logo of a tournament: picked from your computer, made smaller (max 360 px) and kept with your changes
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twlogo]');if(!b||!TWF.ev)return;const ev=TWF.ev;
+  if(b.dataset.twlogo==='rm'){const c=cxFind('evlogo',ev);TWB.open='';if(c)cxWrite([],[c.id]).then(()=>renderDetail());else renderDetail();return}
+  const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,360/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*s));cv.height=Math.max(1,Math.round(im.height*s));const x=cv.getContext('2d');x.drawImage(im,0,0,cv.width,cv.height);
+      let url=cv.toDataURL('image/webp',.9);if(!/^data:image\/webp/.test(url))url=cv.toDataURL('image/png');TWB.open='';cxWrite([{tipo:'evlogo',clave:ev,valor:url,info:ev}],[]).then(ok=>{renderDetail();if(!ok)setTimeout(()=>alertMsg(),0)})};im.onerror=()=>{};im.src=rd.result};rd.readAsDataURL(file)};f.click()});
+function alertMsg(){const m=(GMED&&GMED.msg)||'';if(m&&typeof uxToast==='function')uxToast(m)}
+
+// rev370: a name for a team, trio or brawler in the Twitter images
+function twNm(x){x=String(x||'');return x.startsWith('trio:')?twLabel(x):nx.tc(x)}
 
 
 
@@ -14731,6 +14744,11 @@ html body .twpop .twopt[hidden]:not(#_):not(#__){display:none}
 html body .twpop.twpop-w:not(#_):not(#__){min-width:360px;max-height:480px}
 html body .tk .tk-t b.tk-tri:not(#_):not(#__){font-size:12px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;min-width:0}
 html body .tk .tk-nolg:not(#_):not(#__){display:inline-block;visibility:hidden}
+html body #tc-tw .tw-wl[src=""]:not(#_):not(#__){display:none!important}
+/* rev370: no more Worlds badges: the TV and Action styles show the chosen tournament instead */
+html body .tw-scale.twth-tv:not(#_):not(#__):not(#___) #tc-tw::after,html body .tw-scale.twth-action:not(#_):not(#__):not(#___) #tc-tw::after{content:attr(data-ev)!important}
+html body .tw-scale:not(#_):not(#__):not(#___) #tc-tw[data-ev=""]::after{display:none!important}
+html body #tc-tw .sg-tm .sg-vs:not(#_):not(#__){max-width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
