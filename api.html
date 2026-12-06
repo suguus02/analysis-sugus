@@ -3032,6 +3032,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 // rev368: all the Twitter filters in one place (its own period, separate from the page period)
 const TWF=(()=>{let o={};try{o=JSON.parse(store.get('tvt:twf')||'{}')||{}}catch(e){}return Object.assign({info:'mu',from:'',to:'',m:'',pend:0,ty:'all',ev:'',reg:'*',teams:[],map:'',th:1,min:3,pg:'1'},o)})();
 const TWB={open:''};
+const TWRG={},TW_LGR={EMEA:'EMEA',NA:'North America',SA:'South America',APAC:'APAC',CHINA:'CHINA'};
 const TW_INFO=[['mu','Matchups'],['day','Day recap'],['mom','Momentum'],['meta','Meta shift'],['wp','Predictions'],['wr','Recap']];
 const TW_TH=[[1,'1'],[2,'2'],[3,'3'],['arcade','Arcade'],['card','Card'],['tv','TV'],['news','News'],['neon','Neon'],['chalk','Chalk'],['comic','Comic'],['action','Action']];
 const TW_REGS=[['*','All'],['EMEA','EMEA'],['NA','NA'],['SA','SA'],['APAC','APAC'],['CHINA','CHINA']];
@@ -9242,6 +9243,7 @@ function twTab(){
   const sel=twSel(),SRC=twSrcAll(),map=TWF.map,sw=twBar();
   const h=TWS.mode==='day'?twDay(SRC,sw):TWS.mode==='mom'?twMom(SRC,sw):TWS.mode==='meta'?twMeta(sw,sel):TWS.mode==='wp'?twPredT(SRC,sw):TWS.mode==='wr'?twWR(sw):twMu(SRC,sel,map,sw);
   // rev370: the badges of some styles show the chosen tournament (empty = no badge)
+  requestAnimationFrame(()=>requestAnimationFrame(twFit));
   return h.replace('id="tc-tw"','id="tc-tw" data-ev="'+esc(String(TWF.ev||'').toUpperCase())+'"')}
 // rev180: recap of one day for everybody (no team is named: only totals of all the sets of that day)
 function twDay(SRC,sw){
@@ -9285,7 +9287,7 @@ function twDay(SRC,sw){
   const body=N?`<div class="td-cols"><div class="tw-cw"><div class="td-p1"><h4>MOST PICKED <small>% of sets · WR</small></h4>${topP.map(b=>bar(b,pk[b].n,`<em class="td-wr">${pc(pk[b].w/pk[b].n)}</em>`)).join('')}</div></div>
     <div class="tw-cw"><div class="td-p1 td-du"><h4>MOST PLAYED DUOS <small>WR · sets</small></h4>${topD.map(k=>{const [a,b]=k.split('|'),e=DU[k];return `<div class="td-d">${bimg(a,'td-i')}${bimg(b,'td-i')}<b class="td-n">${nm(a)} <i>+</i> ${nm(b)}</b><em class="td-wr">${pc(e.w/e.n)}</em><span class="td-ds">${e.n} sets</span></div>`}).join('')||'<p class="td-none">Not enough sets for duos.</p>'}</div></div><div class="tw-cw"><div class="td-p1 td-bn"><h4>MOST BANNED</h4><div class="td-b2"><div><small class="td-bh">IN DRAFT <i>% of sets</i></small>${topB.map(b=>`<div class="td-br">${bimg(b,'td-i')}<b class="td-n">${nm(b)}</b><em>${pc(bn[b]/Math.max(1,N))}</em></div>`).join('')||'<p class="td-none">No bans saved.</p>'}</div>
       <div><small class="td-bh">GLOBAL BANS <i>% of matches</i></small>${GB.top.map(b=>`<div class="td-br">${bimg(b,'td-i')}<b class="td-n">${nm(b)}</b><em>${pc(GB.c[b]/Math.max(1,GB.n))}</em></div>`).join('')||'<p class="td-none">—</p>'}</div></div></div></div></div>
-    <div class="td-hls">${best?hl('BRAWLER OF THE DAY',best,pc(pk[best].w/pk[best].n),`WR <span class="td-x">·</span> ${pc(pk[best].n/N)} pick rate <span class="td-x">·</span> ${pk[best].n} sets`):''}<div class="tw-cw td-scw"><div class="td-h td-sc"><small>MATCH RESULTS</small>${scK.map(k=>{const G=SL[k]||[],sh=G;return `<div class="td-s"><div class="td-sh"><b>${k}</b><em>${nS?pc((SC[k]||0)/nS):'–'}</em><span>${SC[k]||0} match${(SC[k]||0)===1?'':'es'}</span></div><div class="td-sl${scCmp?' cmp':''}">${sh.map(([w,l])=>scCmp?`<div class="td-g" title="${esc(w)} ${k} ${esc(l)}">${logo(w,'td-lg')}<i>${k}</i>${logo(l,'td-lg')}</div>`:`<div class="td-g">${logo(w,'td-lg')}<b>${esc(w)}</b><i>${k}</i><b class="l">${esc(l)}</b>${logo(l,'td-lg')}</div>`).join('')}</div></div>`}).join('')}</div></div><div class="tw-cw"><div class="td-maps"><small>MAPS PLAYED</small><div class="td-mg">${(()=>{const T=[];const byN={};maps.forEach(m=>(byN[MP[m]]=byN[MP[m]]||[]).push(m));Object.keys(byN).sort((a,b)=>b-a).forEach(n=>{const g=byN[n];for(let i=0;i<g.length;i+=2)T.push([g.slice(i,i+2),+n])});
+    <div class="td-hls">${best?hl('BRAWLER OF THE DAY',best,pc(pk[best].w/pk[best].n),`WR <span class="td-x">·</span> ${pc(pk[best].n/N)} pick rate <span class="td-x">·</span> ${pk[best].n} sets`):''}<div class="tw-cw td-scw"><div class="td-h td-sc"><small>MATCH RESULTS</small>${scK.map(k=>{const G=SL[k]||[],sh=scAll>12?G.slice(0,6):G,more=G.length-sh.length;return `<div class="td-s"><div class="td-sh"><b>${k}</b><em>${nS?pc((SC[k]||0)/nS):'–'}</em><span>${SC[k]||0} match${(SC[k]||0)===1?'':'es'}</span></div><div class="td-sl${scCmp?' cmp':''}">${sh.map(([w,l])=>scCmp?`<div class="td-g" title="${esc(w)} ${k} ${esc(l)}">${twLg(w,'td-lg')}<i>${k}</i>${twLg(l,'td-lg')}</div>`:`<div class="td-g">${twLg(w,'td-lg')}<b>${esc(w)}</b><i>${k}</i><b class="l">${esc(l)}</b>${twLg(l,'td-lg')}</div>`).join('')}${more?`<span class="td-sm">+${more}</span>`:''}</div></div>`}).join('')}</div></div><div class="tw-cw"><div class="td-maps"><small>MAPS PLAYED</small><div class="td-mg">${(()=>{const T=[];const byN={};maps.forEach(m=>(byN[MP[m]]=byN[MP[m]]||[]).push(m));Object.keys(byN).sort((a,b)=>b-a).forEach(n=>{const g=byN[n];for(let i=0;i<g.length;i+=2)T.push([g.slice(i,i+2),+n])});
     const sh=T.slice(0,6),left=T.slice(6).reduce((a,t)=>a+t[0].length,0);
     return sh.map(([g,n])=>{const src=g.map(m=>IMGS[mkey(m)]||'');return `<div class="td-m${g.length>1?' td-m2':''}"><img class="td-mi" data-split="${esc(JSON.stringify(src))}" src="${src[0]}" alt=""><div><b>${g.map(m=>esc(String(m).toUpperCase())).join(' <i>/</i> ')}</b><span>${n} set${n===1?'':'s'}${g.length>1?' each':''}</span></div></div>`}).join('')+'</div>'+(left?`<span class="td-more">+${left} more</span>`:'')})()}</div></div></div>`:'<p class="tw-empty">No sets on this day with these filters.</p>';
   return `<div class="tw-wrap">${sw}
@@ -9434,7 +9436,7 @@ function twWR(sw){
   const plInfo=t=>{const e=PS[t];return e?`${e.z.size} matches · ${e.s.size} sets`:''};
   const pDate=`${fd(S0.from)} – ${fd(S0.to)}`;
   // rev210: always logo + name on each side (right side mirrored), so the right team never disappears
-  const tmN=t=>t&&t!=='?'?esc(String(String(t).startsWith('trio:')?twLabel(t):(wbName?wbName(t):t)).toUpperCase()):'—',tmL=t=>t&&t!=='?'&&!String(t).startsWith('trio:')?logo(t,'td-lg'):'<span class="wr-nl"></span>';
+  const tmN=t=>t&&t!=='?'?esc(String(String(t).startsWith('trio:')?twLabel(t):(wbName?wbName(t):t)).toUpperCase()):'—',tmL=t=>t&&t!=='?'?(String(t).startsWith('trio:')?twLg(twLabel(t),'td-lg',twRegKey(t)):logo(t,'td-lg')):'<span class="wr-nl"></span>';
   const tm=(t,r)=>r?`<b class="r">${tmN(t)}</b>${tmL(t)}`:`${tmL(t)}<b>${tmN(t)}</b>`;
   const gTxt=z=>z.sets.reduce((a,m)=>a+String(m.q||'').length,0)+' games';
   const ctl=`<span class="tz-ctl"><span class="seg2">${[['1','The tournament'],['2','Brawlers & players']].map(([k,l])=>`<button type="button" data-twwr="pg=${k}" aria-pressed="${S0.pg===k}">${l}</button>`).join('')}</span><label>from <input type="date" data-twwri="from" value="${esc(S0.from)}"></label><label>to <input type="date" data-twwri="to" value="${esc(S0.to)}"></label><span class="seg2">${[['all','All'],['tournament','Tournament'],['friendly','Friendly']].map(([k,l])=>`<button type="button" data-twwr="ty=${k}" aria-pressed="${S0.ty===k}">${l}</button>`).join('')}</span></span>`;
@@ -9672,11 +9674,11 @@ function twPredT(SRC,sw){const S=(SRC||[]).filter(m=>!m.s&&twK(m,'a')&&twK(m,'b'
   const cards=SERx.map(s=>{const ra=R.r[s.a]||0,rb=R.r[s.b]||0,p=1/(1+Math.exp(rb-ra)),q=1-p,n=Math.max(s.wa,s.wb,1);
     const sc=[];for(let k=0;k<n;k++){sc.push({s:n+'-'+k,v:C(n-1+k,k)*Math.pow(p,n)*Math.pow(q,k)});sc.push({s:k+'-'+n,v:C(n-1+k,k)*Math.pow(q,n)*Math.pow(p,k)})}
     const top=sc.sort((x,y)=>y.v-x.v).slice(0,3),real=s.wa+'-'+s.wb,fa=p>=.5,even=Math.abs(p-.5)<.02,ok=(s.wa>s.wb)===fa,ex=top[0].s===real;if(!even){nCall++;if(ok)hits++;if(ex)exact++}
-    const vk=even?'NO FAVOURITE':ok?(ex?'EXACT':'CALLED IT'):'UPSET',few=(R.n[s.a]||0)<3||(R.n[s.b]||0)<3;
+    const vk=even?'50/50':ok?(ex?'EXACT':'CALLED IT'):'UPSET',few=(R.n[s.a]||0)<3||(R.n[s.b]||0)<3;
     const hh=Math.floor(s.t0/3600)%24,mm=Math.floor(s.t0/60)%60,tm=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
     return `<div class="tk"><div class="tk-l"><div class="tk-h"><span>${esc((s.ev||'SERIES').toUpperCase())}</span><small>${tm}${few?' · FEW DATA':''}</small></div>
-      ${[[s.a,p,fa,s.wa>s.wb],[s.b,q,!fa,s.wb>s.wa]].map(([t,v,fv,w])=>`<div class="tk-t${w?'':' l'}">${String(t).startsWith('trio:')?'<span class="tk-lg tk-nolg"></span>':logo(twTName(t),'tk-lg')}<b${String(t).startsWith('trio:')?' class="tk-tri"':''}>${nmT(t)}</b><em class="${fv&&!even?'f':''}">${pc(v)}</em></div>`).join('')}
-      <div class="tk-3">${top.map(x=>`<span class="${x.s===real?'hit':''}"><b>${x.s}</b> ${pc(x.v)}</span>`).join('')}</div></div><div class="tk-r"><small>RESULT</small><div class="tk-sc"><b class="${s.wa>s.wb?'w':''}">${s.wa}</b><i>–</i><b class="${s.wb>s.wa?'w':''}">${s.wb}</b></div><span class="tk-st ${vk==='UPSET'?'ko':vk==='NO FAVOURITE'?'lv':'ok'}">${vk}</span></div></div>`}).join('');
+      ${[[s.a,p,fa,s.wa>s.wb],[s.b,q,!fa,s.wb>s.wa]].map(([t,v,fv,w])=>`<div class="tk-t${w?'':' l'}">${String(t).startsWith('trio:')?twLg(twLabel(t),'tk-lg',twRegKey(t)):logo(twTName(t),'tk-lg')}<b${String(t).startsWith('trio:')?' class="tk-tri"':''}>${nmT(t)}</b><em class="${fv&&!even?'f':''}">${pc(v)}</em></div>`).join('')}
+      <div class="tk-3">${top.map(x=>`<span class="${x.s===real?'hit':''}"><b>${x.s}</b> ${pc(x.v)}</span>`).join('')}</div></div><div class="tk-r"><small>RESULT</small><div class="tk-sc"><b class="${s.wa>s.wb?'w':''}">${s.wa}</b><i>–</i><b class="${s.wb>s.wa?'w':''}">${s.wb}</b></div><span class="tk-st ${vk==='UPSET'?'ko':vk==='50/50'?'lv':'ok'}">${vk}</span></div></div>`}).join('');
   const nn=nCall,sub=[day?twFdR(day,day):'',TWF.ev?esc(String(TWF.ev).toUpperCase()):twTyL(TWF.ty),nn?`${hits}/${nn} WINNERS CALLED`:'',nn?`${exact} EXACT SCORE${exact===1?'':'S'}`:''].filter(Boolean).join(' <span>·</span> ');
   return `<div class="tw-wrap">${sw}
   <div class="tw-scale twth-${TWS.th||1}"><article class="tw-img tp tpv-tk" id="tc-tw"><div class="tw-top"><div><h1>PREDICTION VS RESULT</h1><div class="tw-sub">${sub}</div></div><img class="tw-wl" src="${twLogo()}" alt=""></div>
@@ -9693,7 +9695,7 @@ function twTeams(){const L0=twAllM(),key=[L0.length,TWF.from,TWF.to,TWF.ty,TWF.e
 // the sets of the chosen sides, seen from each side (like Engine.setList, also for trios)
 function twItems(M,S,map){const out=[];for(const m of M||[]){if(map&&m.m!==map)continue;
   for(const sd of ['a','b']){const k=twK(m,sd);if(!S.has(k))continue;const os=sd==='a'?'b':'a',ok=twK(m,os),flip=sd==='b',two=Math.max(m.w||0,m.l||0)<2&&m.w!=null;
-    out.push({i:m.i,d:m.d,map:m.m,ty:m.ty||'',win:flip?(m.y===0.5?0.5:1-m.y):m.y,q:flip?(m.q||'').replace(/[WL]/g,c=>c==='W'?'L':'W'):(m.q||''),sc:flip&&m.sc?m.sc.split('-').reverse().join('-'):(m.sc||''),s:m.s?1:0,
+    TWRG[twLabel(k)]=twSideReg(m,sd);TWRG[twLabel(ok)]=twSideReg(m,os);out.push({i:m.i,d:m.d,map:m.m,ty:m.ty||'',win:flip?(m.y===0.5?0.5:1-m.y):m.y,q:flip?(m.q||'').replace(/[WL]/g,c=>c==='W'?'L':'W'):(m.q||''),sc:flip&&m.sc?m.sc.split('-').reverse().join('-'):(m.sc||''),s:m.s?1:0,
       mine:m['b'+sd],theirs:m['b'+os],myBans:two?null:(m['n'+sd]||null),opBans:two?null:(m['n'+os]||null),myTags:(m['t'+sd]||[]).slice(),opTags:(m['t'+os]||[]).slice(),myTeam:twLabel(k),opTeam:twLabel(ok),opp:twLabel(ok),named:!!m[os]})}}
   return out}
 
@@ -9708,6 +9710,16 @@ function alertMsg(){const m=(GMED&&GMED.msg)||'';if(m&&typeof uxToast==='functio
 
 // rev370: a name for a team, trio or brawler in the Twitter images
 function twNm(x){x=String(x||'');return x.startsWith('trio:')?twLabel(x):nx.tc(x)}
+
+// rev371: logos of trios and teams without a logo in the colour of their region
+function twRegKey(k){k=String(k||'');if(!k.startsWith('trio:'))return REGION[k]?twRegShort(REGION[k]):'';let r='';try{r=mxRegOf('',k.slice(5).split(','))||''}catch(e){}return r?twRegShort(r):''}
+function twLg(t,cls,rg){const r=rg||TWRG[t]||'';return logo(t,cls,r?TW_LGR[r]:undefined)}
+// rev371: the picture keeps its size; if what is inside is taller, it is all scaled down a little (title included) so nothing is cut
+function twFit(){const A=document.getElementById('tc-tw');if(!A)return;let W=A.querySelector(':scope > .tw-fit');
+  if(!W){W=document.createElement('div');W.className='tw-fit';[...A.childNodes].forEach(n=>{if(!(n.classList&&n.classList.contains('tw-foot')))W.appendChild(n)});A.insertBefore(W,A.firstChild)}
+  W.removeAttribute('style');const cs=getComputedStyle(A),pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0,pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0,H=A.clientHeight,F=A.querySelector(':scope > .tw-foot'),fr=F&&getComputedStyle(F).position==='absolute'?F.offsetHeight+24:0,avail=H-pt-pb-fr;
+  const need=W.scrollHeight;if(!avail||need<=avail+2)return;const s=Math.max(.6,avail/need);
+  Object.assign(W.style,{transformOrigin:'left top',transform:`scale(${s})`,boxSizing:'border-box',margin:`${-pt}px ${-pr}px ${-pb}px ${-pl}px`,padding:`${pt}px ${pr}px ${pb}px ${pl}px`,width:(A.clientWidth/s)+'px',height:(H/s)+'px',position:'relative'})}
 
 
 
@@ -14749,6 +14761,9 @@ html body #tc-tw .tw-wl[src=""]:not(#_):not(#__){display:none!important}
 html body .tw-scale.twth-tv:not(#_):not(#__):not(#___) #tc-tw::after,html body .tw-scale.twth-action:not(#_):not(#__):not(#___) #tc-tw::after{content:attr(data-ev)!important}
 html body .tw-scale:not(#_):not(#__):not(#___) #tc-tw[data-ev=""]::after{display:none!important}
 html body #tc-tw .sg-tm .sg-vs:not(#_):not(#__){max-width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* rev371: content scaled to fit the picture */
+
+html body #tc-tw .td-sl .td-sm:not(#_):not(#__){align-self:center;font-size:13px;font-weight:700;opacity:.8;padding:0 6px}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
