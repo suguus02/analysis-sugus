@@ -9243,7 +9243,7 @@ function twTab(){
   const sel=twSel(),SRC=twSrcAll(),map=TWF.map,sw=twBar();
   const h=TWS.mode==='day'?twDay(SRC,sw):TWS.mode==='mom'?twMom(SRC,sw):TWS.mode==='meta'?twMeta(sw,sel):TWS.mode==='wp'?twPredT(SRC,sw):TWS.mode==='wr'?twWR(sw):twMu(SRC,sel,map,sw);
   // rev370: the badges of some styles show the chosen tournament (empty = no badge)
-  requestAnimationFrame(()=>requestAnimationFrame(twFit));
+  Promise.resolve().then(twFit);
   return h.replace('id="tc-tw"','id="tc-tw" data-ev="'+esc(String(TWF.ev||'').toUpperCase())+'"')}
 // rev180: recap of one day for everybody (no team is named: only totals of all the sets of that day)
 function twDay(SRC,sw){
@@ -9258,7 +9258,7 @@ function twDay(SRC,sw){
     new Set([...(x.myBans||[]),...(x.opBans||[])].filter(Boolean)).forEach(b=>bn[b]=(bn[b]||0)+1)});
   const pc=v=>Math.round(100*v)+'%',nm=x=>esc(String(twNm(x)).toUpperCase());
   // rev204: global bans entered in Match Selector for the matches of this day (same game type)
-  if(typeof MGBD!=='undefined'&&!MGBD.st&&typeof mgbLoad==='function')mgbLoad().then(()=>{if(TWS.mode==='day'&&tab==='tier')renderDetail()});
+  if(typeof MGBD!=='undefined'&&!MGBD.st&&typeof mgbLoad==='function')mgbLoad().then(()=>{if(TWS.mode==='day'&&tab==='tier')twSoft()});
   const GB=(()=>{const c={};let n=0;const tyk=TWS.ty==='tournament'?'T':TWS.ty==='friendly'?'F':'';
     for(const k in ((typeof MGBD!=='undefined'&&MGBD.rows)||{})){const p=k.split('|');if(p[0]!==day||(tyk&&p[2]!==tyk))continue;const r=MGBD.rows[k],L=[].concat(...Object.values(r.bans||{}).map(a=>(a||[]).filter(Boolean)));if(!L.length)continue;n++;new Set(L).forEach(b=>c[b]=(c[b]||0)+1)}
     return {c,n,top:Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b)).slice(0,5)}})();
@@ -9390,7 +9390,7 @@ function twWR(sw){
   // bans in draft (from the saved drafts / ban columns)
   const bn={};SRC.forEach(m=>{let B=[];try{const r=setBans(m);B=[].concat(r.a||[],r.b||[])}catch(e){B=[].concat(m.na||[],m.nb||[])}new Set(B.filter(Boolean)).forEach(b=>bn[b]=(bn[b]||0)+1)});
   const topB=Object.keys(bn).sort((a,b)=>bn[b]-bn[a]).slice(0,5);
-  if(typeof MGBD!=='undefined'&&!MGBD.st&&typeof mgbLoad==='function')mgbLoad().then(()=>{if(TWS.mode==='wr'&&tab==='tier')renderDetail()});
+  if(typeof MGBD!=='undefined'&&!MGBD.st&&typeof mgbLoad==='function')mgbLoad().then(()=>{if(TWS.mode==='wr'&&tab==='tier')twSoft()});
   const GB=(()=>{const c={};let n=0;const tyk=S0.ty==='tournament'?'T':S0.ty==='friendly'?'F':'';
     for(const k in ((typeof MGBD!=='undefined'&&MGBD.rows)||{})){const p=k.split('|');if(p[0]<S0.from||p[0]>S0.to||(tyk&&p[2]!==tyk))continue;const L=[].concat(...Object.values(MGBD.rows[k].bans||{}).map(a=>(a||[]).filter(Boolean)));if(!L.length)continue;n++;new Set(L).forEach(b=>c[b]=(c[b]||0)+1)}
     return {c,n,top:Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b)).slice(0,5)}})();
@@ -9631,19 +9631,19 @@ function twCal(){const b=twDays();if(!TWF.m)TWF.m=(TWF.to||b.mx).slice(0,7);cons
   <div class="rc-g">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<span>${x}</span>`).join('')}${cells}</div>
   <div class="rc-q">${[['1','Last day'],['3','Last 3 days'],['7','Last 7 days'],['30','Last 30 days']].map(([n,l])=>`<button type="button" data-twrcq="${n}">${l}</button>`).join('')}</div>
   <div class="rc-lg"><span class="rc-go"><i class="fr"></i>Start date: <b>${F?fmtDate(F):'–'}</b></span><span class="rc-go"><i class="to"></i>End date: <b>${T?fmtDate(T):'–'}</b></span></div></div>`}
-function twRe(){twfSave();renderDetail()}
+function twRe(){twfSave();twSoft()}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
-  const dd=t.closest('[data-twdd]');if(dd){const k=dd.dataset.twdd;TWB.open=TWB.open===k?'':k;delete TWB.f;delete TWB.t;renderDetail();return}
+  const dd=t.closest('[data-twdd]');if(dd){const k=dd.dataset.twdd;TWB.open=TWB.open===k?'':k;delete TWB.f;delete TWB.t;twPopSync();return}
   const s=t.closest('[data-twset]');if(s&&!s.disabled){const k=s.dataset.twset;let v=s.dataset.v;if(k==='min')v=+v;if(k==='th')v=isNaN(+v)?v:+v;TWF[k]=v;TWB.open='';
     if(k==='ev'&&v){const D=[...new Set(twAllM().filter(m=>m.evn===v).map(m=>m.d))].sort();if(D.length){TWF.from=D[0];TWF.to=D[D.length-1];TWF.m=TWF.to.slice(0,7)}}
     if(k==='reg'||k==='ev'||k==='ty')TWF.teams=[];if(k==='info'&&v!=='wr'&&TWF.th==='sugus')TWF.th=1;twRe();return}
-  const tm=t.closest('[data-twteam]');if(tm){const n=tm.dataset.twteam;if(n==='*')TWF.teams=[];else{const S=new Set(TWF.teams);S.has(n)?S.delete(n):S.add(n);TWF.teams=[...S]}twfSave();const sc=(document.querySelector('.twpop')||{}).scrollTop||0;renderDetail();const p=document.querySelector('.twpop');if(p)p.scrollTop=sc;return}
+  const tm=t.closest('[data-twteam]');if(tm){const n=tm.dataset.twteam;if(n==='*')TWF.teams=[];else{const S=new Set(TWF.teams);S.has(n)?S.delete(n):S.add(n);TWF.teams=[...S]}twfSave();twSoft();return}
   if(t.closest('[data-twq]'))return;
-  const cn=t.closest('[data-twrcn]');if(cn){const [Y,Mo]=TWF.m.split('-').map(Number),d=new Date(Date.UTC(Y,Mo-1+Number(cn.dataset.twrcn),1));TWF.m=d.toISOString().slice(0,7);renderDetail();return}
+  const cn=t.closest('[data-twrcn]');if(cn){const [Y,Mo]=TWF.m.split('-').map(Number),d=new Date(Date.UTC(Y,Mo-1+Number(cn.dataset.twrcn),1));TWF.m=d.toISOString().slice(0,7);twPopSync();return}
   const cq=t.closest('[data-twrcq]');if(cq){const b=twDays(),d=new Date(b.mx+'T12:00:00');d.setDate(d.getDate()-(+cq.dataset.twrcq-1));let f=d.toISOString().slice(0,10);if(f<b.mn)f=b.mn;TWF.from=f;TWF.to=b.mx;TWF.m=b.mx.slice(0,7);TWF.teams=[];TWB.open='';delete TWB.f;twRe();return}
-  const cd=t.closest('[data-twrcd]');if(cd&&!cd.disabled){const d=cd.dataset.twrcd;if(TWB.f===undefined||TWB.t){TWB.f=d;TWB.t=''}else{let a=TWB.f,b=d;if(b<a)[a,b]=[b,a];TWF.from=a;TWF.to=b;TWF.teams=[];delete TWB.f;delete TWB.t;TWB.open='';twRe();return}renderDetail();return}
-  if(TWB.open&&!t.closest('.twpop')){TWB.open='';delete TWB.f;delete TWB.t;renderDetail()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TWB.open){TWB.open='';renderDetail()}});
+  const cd=t.closest('[data-twrcd]');if(cd&&!cd.disabled){const d=cd.dataset.twrcd;if(TWB.f===undefined||TWB.t){TWB.f=d;TWB.t='';twPopSync();return}else{let a=TWB.f,b=d;if(b<a)[a,b]=[b,a];TWF.from=a;TWF.to=b;TWF.teams=[];delete TWB.f;delete TWB.t;TWB.open='';twRe();return}renderDetail();return}
+  if(TWB.open&&!t.closest('.twpop')){TWB.open='';delete TWB.f;delete TWB.t;twPopSync()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TWB.open){TWB.open='';twPopSync()}});
 // Copy text: a short text for the tweet, read from the image that is on screen
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twcopy]');if(!b)return;const T=twTweet();const done=()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy text'},1400)};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(T).then(done,()=>{const x=document.createElement('textarea');x.value=T;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done()});else{const x=document.createElement('textarea');x.value=T;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done()}});
@@ -9703,9 +9703,9 @@ document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest
 
 // rev370: logo of a tournament: picked from your computer, made smaller (max 360 px) and kept with your changes
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twlogo]');if(!b||!TWF.ev)return;const ev=TWF.ev;
-  if(b.dataset.twlogo==='rm'){const c=cxFind('evlogo',ev);TWB.open='';if(c)cxWrite([],[c.id]).then(()=>renderDetail());else renderDetail();return}
+  if(b.dataset.twlogo==='rm'){const c=cxFind('evlogo',ev);TWB.open='';if(c)cxWrite([],[c.id]).then(()=>twSoft());else twSoft();return}
   const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,360/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*s));cv.height=Math.max(1,Math.round(im.height*s));const x=cv.getContext('2d');x.drawImage(im,0,0,cv.width,cv.height);
-      let url=cv.toDataURL('image/webp',.9);if(!/^data:image\/webp/.test(url))url=cv.toDataURL('image/png');TWB.open='';cxWrite([{tipo:'evlogo',clave:ev,valor:url,info:ev}],[]).then(ok=>{renderDetail();if(!ok)setTimeout(()=>alertMsg(),0)})};im.onerror=()=>{};im.src=rd.result};rd.readAsDataURL(file)};f.click()});
+      let url=cv.toDataURL('image/webp',.9);if(!/^data:image\/webp/.test(url))url=cv.toDataURL('image/png');TWB.open='';cxWrite([{tipo:'evlogo',clave:ev,valor:url,info:ev}],[]).then(ok=>{twSoft();if(!ok)setTimeout(()=>alertMsg(),0)})};im.onerror=()=>{};im.src=rd.result};rd.readAsDataURL(file)};f.click()});
 function alertMsg(){const m=(GMED&&GMED.msg)||'';if(m&&typeof uxToast==='function')uxToast(m)}
 
 // rev370: a name for a team, trio or brawler in the Twitter images
@@ -9720,6 +9720,18 @@ function twFit(){const A=document.getElementById('tc-tw');if(!A)return;let W=A.q
   W.removeAttribute('style');const cs=getComputedStyle(A),pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0,pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0,H=A.clientHeight,F=A.querySelector(':scope > .tw-foot'),fr=F&&getComputedStyle(F).position==='absolute'?F.offsetHeight+24:0,avail=H-pt-pb-fr;
   const need=W.scrollHeight;if(!avail||need<=avail+2)return;const s=Math.max(.6,avail/need);
   Object.assign(W.style,{transformOrigin:'left top',transform:`scale(${s})`,boxSizing:'border-box',margin:`${-pt}px ${-pr}px ${-pb}px ${-pl}px`,padding:`${pt}px ${pr}px ${pb}px ${pl}px`,width:(A.clientWidth/s)+'px',height:(H/s)+'px',position:'relative'})}
+
+// rev372: no blinking. A list opens and closes inside the bar only; a new filter draws the new picture off screen,
+// waits until its pictures are ready, then swaps it in one go (and fits it before the screen is painted).
+function twPopSync(){const bar=document.querySelector('#detail .twbar');if(!bar){renderDetail();return}
+  bar.querySelectorAll('.twpop').forEach(p=>p.remove());bar.querySelectorAll('[data-twdd]').forEach(b=>b.setAttribute('aria-expanded',String(TWB.open===b.dataset.twdd)));
+  if(TWB.open){const b=bar.querySelector(`[data-twdd="${TWB.open}"]`);if(b)b.insertAdjacentHTML('afterend',twPop(TWB.open))}
+  const q=bar.querySelector('.twpop [data-twq]');if(q&&TWB.open==='teams'&&document.activeElement!==q&&TWB.q)q.focus()}
+let TWSQ=0;
+async function twSoft(){const old=document.querySelector('#detail .tw-wrap');if(!old||typeof tab==='undefined'||tab!=='tier'){renderDetail();return}
+  const my=++TWSQ,sc=(document.querySelector('.twpop')||{}).scrollTop||0,box=document.createElement('div');box.innerHTML=twTab();const nw=box.querySelector('.tw-wrap')||box.firstElementChild;if(!nw){renderDetail();return}
+  const imgs=[...nw.querySelectorAll('img')].filter(i=>i.getAttribute('src'));await Promise.race([Promise.all(imgs.map(i=>i.decode?i.decode().catch(()=>{}):null)),new Promise(r=>setTimeout(r,600))]);
+  if(my!==TWSQ||!old.isConnected)return;old.replaceWith(nw);twFit();try{if(typeof twSplitFill==='function')twSplitFill()}catch(e){}const p=nw.querySelector('.twpop');if(p)p.scrollTop=sc}
 
 
 
