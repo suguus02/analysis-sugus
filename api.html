@@ -3089,6 +3089,7 @@ window.__uxState=()=>{let tm='';try{if(view==='stats'){if(tab==='report')tm=RP.t
 let _fwT=null,_fwV='';
 /* rev336: Games — every game as it comes from the API (raw rows: names, tags, brawlers). Only the owner sees this tab. */
 // rev357: your manual changes (type of a game, hidden games, an extra account joined to a player). Saved in Supabase (table cambios); the games themselves are never changed.
+let RAWM=null,SAVEAT=0,SAVEP=null;
 let CX=(()=>{let L=[];try{L=JSON.parse(localStorage.getItem('tvt:cx')||'[]')||[]}catch(e){}return cxIdx(L)})();let GMED=null;
 const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TIME'],GM_CH=100;
 let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0};
@@ -4147,7 +4148,7 @@ async function syncSheet(full){
     const cr=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
     const cnt=((cr&&cr.payload&&cr.payload.values)||[]).length||1;
     // automatic refreshes keep the rows already downloaded and only read what is new (everything after the permanent row given in the CONFIG tab is read again); Refresh Whole Document reads everything
-    let base=[],from=2;const cache=full?null:await idbGet('raw');
+    let base=[],from=2;const cache=full?null:(RAWM||await idbGet('raw'));
     let note='whole document (no saved copy in this browser yet, so the next refreshes will be quicker)';if(full)note='whole document';
     // old rows were changed in the sheet (days recalculated, bans added…): the saved copy is not valid any more
     if(cache&&DV&&cache.ver!==DV)note='whole document (old rows were updated in the sheet)';
@@ -4169,18 +4170,17 @@ async function syncSheet(full){
     setStatus('Reading teams and players…',false,72);
     const pk=await readPicks(mcp),official=pk?pk.off:DEFAULT.official;
     setStatus('Processing '+num(raw.length)+' rows…',false,78);await new Promise(r=>setTimeout(r,20));
-    await cxLoad();const nds=Engine.processRows(cxApply(raw).map(convRow),DB,{official,typeCol:22,known:pk?pk.known:undefined,rank:pk?pk.rank:undefined});
+    await cxLoad();const nds=await engProcess(cxApply(raw).map(convRow),DB,{official,typeCol:22,known:pk?pk.known:undefined,rank:pk?pk.rank:undefined});
     nds.missing=pk?pk.missing:[];nds.picksSig=pk?PSIG(pk):SIG(official);if(pk){nds.pickTags=pk.tags;nds.pickPlayers=pk.players;nds.selected=pk.selected;nds.teamMeta=pk.meta}
     if(pk&&pk.types.length>20){nds.btypes=pk.types;BTYPE=setTypes(pk.types)}
     if(nds.matches.length<1)throw new Error('only '+nds.matches.length+' valid sets found in the sheet');
-    nds.perm=PM;nds.dver=DV;nds.cxSig=CX.sig;nds.tailSig=rowsSig(raw.slice(volStart(raw.length,PM)));
+    nds.perm=PM;nds.dver=DV;nds.cxSig=CX.sig;nds.tailSig=await rowsSigA(raw.slice(volStart(raw.length,PM)));
     nds.source='Google Sheets';nds.syncedAt=Date.now();nds.sheetRows=raw.length;nds.syncNote=note+' · '+num(rd.length)+' rows read';
-    await idbSet('sheet',{ds:nds});
+    RAWM={rows:raw,ver:DV};cacheSave(nds,raw);
     store.set('tvt:src','sheet');store.del('tvt:ds');
     sheetBusy=false;sheetBtns(false);lastCheck=Date.now();
     setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
     build(nds,true);
-    idbSet('raw',{rows:raw,ver:DV});
     return;
   }catch(e){setStatus(sheetMsg(e),true)}
   sheetBusy=false;sheetBtns(false);
@@ -4207,7 +4207,7 @@ async function sheetCheck(){
       if(FULL.perm&&pm!==FULL.perm){autoSync();return} // the CONFIG row number was changed
       if(GV._ver&&GV._ver!==(FULL.dver||'')){autoSync();return} // old rows were updated in the sheet
       const a=volStart(n,pm)+2,vr=await readSheet(mcp,()=>{},a); // same read as "Refresh games"
-      const sg=rowsSig(vr);
+      const sg=await rowsSigA(vr);
       if(!FULL.tailSig||!FULL.perm){FULL.perm=pm;FULL.tailSig=sg} // data saved by an older version of the page: this is the starting point
       else if(sg!==FULL.tailSig){autoSync();return}}
     syncNow=false;
@@ -4226,6 +4226,23 @@ async function sheetCheck(){
   for(const [k,tg] of Object.entries(Object.assign({},F.knownTags||{},F.official||{}))){if(rk[String(k).toUpperCase()]===2)continue;const g=(tg||[]).filter(t=>t&&!seen.has(t));g.forEach(t=>seen.add(t));if(g.length){n++;T+=g.length}}
   const S=Object.keys(RSEG).filter(t=>!seen.has(t)).length,pv=Math.min(n,60),ciclo=5*pv+(T<=180?T:pv)+S,dia=ciclo*48+1000;
   return{jug:seen.size+S,dia,pct:Math.round(100*dia/20000),caben:Math.max(0,Math.floor((18000-dia)/48))}}
+// rev363: the games are grouped into sets in a background worker, so the page keeps answering taps while it works (on a phone this took 3–4 s of frozen page at every refresh)
+let ENGW=null,ENGWbad=false;
+function engWorker(){if(ENGW||ENGWbad)return ENGW;try{const s=[...document.scripts].find(x=>!x.src&&x.text.includes('root.Engine=API'));if(!s)throw new Error('engine not found');
+  const src='var window=self;\n'+s.text+'\nself.onmessage=function(e){var d=e.data;try{var r=self.Engine.processRows(d.rows,d.db,d.opts);postMessage({id:d.id,r:r,nh:self.NAMEH,mir:self.__MIRROR})}catch(err){postMessage({id:d.id,err:String(err&&err.stack||err)})}};';
+  ENGW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));ENGW.__n=0;ENGW.__q={};ENGW.onmessage=e=>{const d=e.data,p=ENGW.__q[d.id];if(!p)return;delete ENGW.__q[d.id];d.err?p.no(new Error(d.err)):p.ok(d)};ENGW.onerror=e=>{ENGWbad=true;for(const k in ENGW.__q){ENGW.__q[k].no(new Error('worker'));delete ENGW.__q[k]}}}catch(e){ENGWbad=true;ENGW=null}return ENGW}
+async function engProcess(rows,db,opts){const w=engWorker();
+  if(w){try{const d=await new Promise((ok,no)=>{const id=++w.__n;w.__q[id]={ok,no};w.postMessage({id,rows,db,opts})});window.NAMEH=d.nh||{};window.__MIRROR=d.mir||0;return d.r}catch(e){console.warn('worker failed, processing here',e);ENGWbad=true}}
+  return Engine.processRows(rows,db,opts)}
+
+// rev363: the copy kept in this browser (so the page opens fast) is written at most every 10 minutes and when you leave the page,
+// not at every refresh: writing it took ~0.7 s of frozen page on a phone. The rows also stay in memory for the next refresh.
+
+function cacheSave(nds,raw){SAVEP={nds,raw};if(Date.now()-SAVEAT>600000)cacheFlush()}
+async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:DV})}catch(e){}}
+addEventListener('visibilitychange',()=>{if(document.hidden)cacheFlush()});addEventListener("pagehide",()=>{cacheFlush()});
+// the same signature as rowsSig, worked out in small steps so the page keeps answering
+async function rowsSigA(rows){let h=2166136261,L=0,n=0;for(const r of rows){const t=(r||[]).join('\u0001')+'\n';L+=t.length;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}if(++n%2500===0)await new Promise(r=>setTimeout(r,0))}return (h>>>0).toString(36)+'.'+L}
 
 
 function chkRun(){
@@ -5580,7 +5597,7 @@ function periodLabel(){const f=FULL?bounds(FULL):null,a=ds.matches[0]&&ds.matche
 
 
 function gmIso(d){const m=/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/.exec(d||'');if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const x=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||'');return x?x[0]:''}
-async function gmLoad(soft){if(GMRl)return;GMRl=true;try{const c=await idbGet('raw');const rows=(c&&c.rows)||[];
+async function gmLoad(soft){if(GMRl)return;GMRl=true;try{const c=RAWM||await idbGet('raw');const rows=(c&&c.rows)||[];
     const tm={};try{const o=pkTagMap(FULL);for(const t in o)for(const g of o[t]||[])if(g)tm[String(g).toUpperCase()]=t}catch(e){}
     const out=[],K=cxKeys(rows);for(let ri=0;ri<rows.length;ri++){const r0=rows[ri];const d=gmIso(r0[0]);if(!d)continue;const k=K[ri],hid=!!CX.hide[k],r=cxRow(r0,true,k);const side=o=>[0,1,2].map(i=>{const t=String(r[o+1+2*i]||'').toUpperCase();return {n:String(r[o+2*i]||''),t,t0:String(r0[o+1+2*i]||'').toUpperCase(),b:String(r[(o===4?10:19)+i]||''),tm:tm[t]||''}});
       const A=side(4),B=side(13),res=String(r[3]||'').toLowerCase(),ty=String(r[22]||'').toLowerCase();
@@ -5993,7 +6010,7 @@ function applyTeamMeta(d){
     if(e.tour){const v=String(e.tour).trim(),u=v.toUpperCase();TOUR[t]=spell[u]||(spell[u]=v)}}
   SELECTED=sheet?d.selected.slice():null;
   let n=0;for(const t in REGION){const r=REGION[t];if(r&&!REGC[r])REGC[r]=EXTRA_COL[n++%EXTRA_COL.length]}
-  regCss();setTimeout(chkBadge,300);
+  regCss();setTimeout(()=>{(window.requestIdleCallback||(f=>setTimeout(f,1)))(chkBadge,{timeout:8000})},300);
 }
 // a tryout team shows its 3 players (one under the other) next to a small team name
 function tryNames(t){if(stOf(t)!==1)return [];const PL=(FULL&&FULL.pickPlayers&&FULL.pickPlayers[String(t).toUpperCase()])||[];
@@ -13615,7 +13632,7 @@ function items(){var s=bar();if(!s)return[];var was=s.classList.contains('sbm');
   [].forEach.call(s.children,function(c){if(c.id==='sbMob')return;
     if(c.classList.contains('sb-grp')){var i=c.querySelector(':scope>i');var g=i?i.textContent.trim():'';[].forEach.call(c.querySelectorAll('.sb-t'),function(b){if(b.getClientRects().length)out.push({b:b,g:g})})}
     else if(c.classList.contains('sb-t')&&c.getClientRects().length)out.push({b:c,g:''})});
-  if(was)s.classList.add('sbm');return out}
+  if(was)s.classList.add('sbm');try{mo.takeRecords()}catch(e){}return out} // rev363: our own class toggle must not wake the observer again (it looped ~40 times a second on phones)
 function label(b){return (b.textContent||'').replace(/\s+/g,' ').trim()}
 function cur(){var L=items();for(var i=0;i<L.length;i++)if(L[i].b.classList.contains('on'))return L[i];return null}
 function paint(){var s=bar();if(!s)return;if(!MQ.matches){s.classList.remove('sbm');return}
@@ -13635,7 +13652,7 @@ function room(){var s=bar(),c=document.getElementById('ctxbar');if(!s)return;var
   if(c&&vis){c.style.setProperty('top',hs+'px','important')}
   var hc=c&&getComputedStyle(c).display!=='none'?c.getBoundingClientRect().height:0;
   if(vis)document.body.style.setProperty('padding-top',Math.round(hs+hc+22)+'px','important')}
-function tick(){paint();room()}
+function tick(){paint();room();try{mo.takeRecords()}catch(e){}}
 var mo=new MutationObserver(function(){clearTimeout(tick._t);tick._t=setTimeout(tick,30)});
 function start(){var s=bar();if(s)mo.observe(s,{subtree:true,attributes:true,attributeFilter:['class','style'],childList:true});var c=document.getElementById('ctxbar');if(c)mo.observe(c,{childList:true,subtree:true});tick()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
