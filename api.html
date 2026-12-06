@@ -3093,6 +3093,7 @@ let _fwT=null,_fwV='';
 /* rev336: Games — every game as it comes from the API (raw rows: names, tags, brawlers). Only the owner sees this tab. */
 // rev357: your manual changes (type of a game, hidden games, an extra account joined to a player). Saved in Supabase (table cambios); the games themselves are never changed.
 let RAWM=null,SAVEAT=0,SAVEP=null;
+let GMSEL=null,GMDRAG=false,GMSELM=[],GMSEL0=null;
 let CX=(()=>{let L=[];try{L=JSON.parse(localStorage.getItem('tvt:cx')||'[]')||[]}catch(e){}return cxIdx(L)})();let GMED=null;
 const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TOURNAMENT','TIME'],GM_CH=100;
 let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0,mode:'',map:''};
@@ -5643,13 +5644,13 @@ function gmWidths(L){const cv=gmWidths.cv||(gmWidths.cv=document.createElement('
 function gmCols(W){return '<colgroup>'+W.map(w=>`<col style="width:${w}px">`).join('')+'</colgroup>'}
 function gmChunk(L,o,cg){const e=Math.min(L.length,o+GM_CH);return `<div class="gs-ch" style="contain-intrinsic-size:auto ${Math.round((e-o)*(GMED&&GMED.rh||19))}px"><table class="gs-t gs-b" data-nr="0">${cg}<tbody>${L.slice(o,e).map(gmLine).join('')}</tbody></table></div>`}
 function gmKey(){return [GMS.q,GMS.ty,GMS.reg,flt2&&flt2.from,flt2&&flt2.to].join('|')}
-function gmTable(){const L=gmRows(),my=++GMQ;GMED=GMED||{};GMED.L=L;const pos=GMED.pos&&GMED.pos.key===gmKey()?GMED.pos:null;const first=Math.min(L.length,GM_CH*2+(pos?Math.ceil(pos.t/(GMED.rh||19)/GM_CH)*GM_CH:0));
+function gmTable(){const L=gmRows(),my=++GMQ;GMED=GMED||{};if(GMED.L&&(GMED.L.length!==L.length||GMED.L[0]!==L[0]))GMSEL=null;GMSELM=[];GMED.L=L;const pos=GMED.pos&&GMED.pos.key===gmKey()?GMED.pos:null;const first=Math.min(L.length,GM_CH*2+(pos?Math.ceil(pos.t/(GMED.rh||19)/GM_CH)*GM_CH:0));
   setTimeout(()=>{if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-wrap');if(!w)return;const tr=w.querySelector('.gs-b tr');if(tr&&!GMED.rh)GMED.rh=tr.getBoundingClientRect().height||19;if(pos){w.scrollLeft=pos.l;w.scrollTop=pos.t}},0);
   if(!L.length)return `<div class="gm-cnt">0 games</div><div class="gs-wrap"><table class="gs-t" data-nr="0"><tbody><tr><td>No games.</td></tr></tbody></table></div>`;
   const W=gmWidths(L),cg=gmCols(W),tw=W.reduce((a,b)=>a+b,0);
-  if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-in');if(!w)return;let h='',e=o;while(e<L.length&&e<o+GM_CH*8){h+=gmChunk(L,e,cg);e+=GM_CH}w.insertAdjacentHTML('beforeend',h);if(e<L.length)setTimeout(more(e),16)}}(first),40);
+  if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-in');if(!w)return;let h='',e=o;while(e<L.length&&e<o+GM_CH*8){h+=gmChunk(L,e,cg);e+=GM_CH}w.insertAdjacentHTML('beforeend',h);if(GMSEL)gmSelPaint();if(e<L.length)setTimeout(more(e),16)}}(first),40);
   let body='';for(let o=0;o<Math.min(first,L.length);o+=GM_CH)body+=gmChunk(L,o,cg);
-  const nh=L.filter(g=>g.hid).length;return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}${nh?` · ${num(nh)} hidden`:''}${gmEd()&&GMS.q.trim()?`<span class="gm-bulk">Mark the ${num(L.length)} shown as <button type="button" data-gmbulk="tournament">Tournament</button><button type="button" data-gmbulk="friendly">Friendly</button><button type="button" data-gmbulk="api">As the API says</button><span class="gm-bsep">Tournament name</span><input id="gmEvQ" class="gm-evq" list="gmEvL" autocomplete="off"><button type="button" data-gmbulk="ev">Apply</button>${gmEvList()}</span>`:''}</div><div class="gs-wrap"><div class="gs-in" style="width:${tw}px"><table class="gs-t gs-h" data-nr="0">${cg}<thead><tr>${gmHs().map(h=>`<th>${h}</th>`).join('')}</tr></thead></table>${body}</div></div>`}
+  const nh=L.filter(g=>g.hid).length;return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}${nh?` · ${num(nh)} hidden`:''}<span id="gmSelN" class="gm-seln"></span>${gmEd()&&GMS.q.trim()?`<span class="gm-bulk">Mark the ${num(L.length)} shown as <button type="button" data-gmbulk="tournament">Tournament</button><button type="button" data-gmbulk="friendly">Friendly</button><button type="button" data-gmbulk="api">As the API says</button><span class="gm-bsep">Tournament name</span><input id="gmEvQ" class="gm-evq" list="gmEvL" autocomplete="off"><button type="button" data-gmbulk="ev">Apply</button>${gmEvList()}</span>`:''}</div><div class="gs-wrap"><div class="gs-in" style="width:${tw}px"><table class="gs-t gs-h" data-nr="0">${cg}<thead><tr>${gmHs().map(h=>`<th>${h}</th>`).join('')}</tr></thead></table>${body}</div></div>`}
 function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk||GMR.cx!==CX.sig)&&!GMRl)gmLoad();
   const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
   const seg=(key,opts)=>`<span class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-gms="${key}=${esc(v)}" aria-pressed="${GMS[key]===v}">${esc(l)}</button>`).join('')}</span>`;
@@ -5723,11 +5724,14 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
     if(to==='ev'){const v=(document.getElementById('gmEvQ')||{}).value||'';cxSetEvent(L,v.trim());return}
     if(to==='api'){const drop=L.map(g=>cxFind('type',g.k)).filter(Boolean).map(c=>c.id);if(drop.length)cxWrite([],drop);return}cxSetType(L,to);return}
   const td=t.closest('td');if(!td)return;const g=gmGame(td);if(!g)return;
+  if(td.classList.contains('gs-hd')){if(g.add){cxWrite([],[g.add]);return}cxHide(g,!g.hid);return}
+  if(td.classList.contains('gs-st')){cxSet(g,!g.fs);return}});
+// rev367: TYPE, TOURNAMENT and the tags are changed with a double click (one click selects the cell, as in Google Sheets)
+function gmCellEdit(td,g){
   if(td.classList.contains('gs-ev')){gmEvBox(td,g);return}
   if(td.classList.contains('gs-ty')){cxSetType([g],g.ty==='tournament'?'friendly':'tournament');return}
-  if(td.classList.contains('gs-hd')){if(g.add){cxWrite([],[g.add]);return}cxHide(g,!g.hid);return}
-  if(td.classList.contains('gs-st')){cxSet(g,!g.fs);return}
-  if(td.classList.contains('gs-tg')){const idx=[...td.parentNode.children].indexOf(td),map={5:0,7:1,9:2,14:3,16:4,18:5},P=[...g.A.slice(0,3),...g.B.slice(0,3)],p=P[map[idx]];if(p&&p.t0)gmAliasBox(td,g,p)}});
+  if(td.classList.contains('gs-tg')){const idx=[...td.parentNode.children].indexOf(td),map={5:0,7:1,9:2,14:3,16:4,18:5},P=[...g.A.slice(0,3),...g.B.slice(0,3)],p=P[map[idx]];if(p&&p.t0)gmAliasBox(td,g,p)}}
+document.addEventListener('dblclick',e=>{const td=e.target.closest&&e.target.closest('#gmBody table.gs-b td');if(!td||!gmEd())return;const g=gmGame(td);if(g){window.getSelection&&window.getSelection().removeAllRanges();gmCellEdit(td,g)}});
 document.addEventListener('keydown',e=>{const d=document.getElementById('gmAl');if(!d)return;if(e.key==='Escape')gmAliasClose();else if(e.key==='Enter'&&e.target.id==='gmEvI'&&d.__g){e.preventDefault();cxSetEvent([d.__g],e.target.value);gmAliasClose()}else if(e.key==='Enter'&&e.target.id==='gmAlI'){e.preventDefault();cxAlias(d.__tag,e.target.value);gmAliasClose()}});
 // rev364: add a game by hand (games the API no longer gives). Saved as a change; the page treats it like any other game.
 const GM_TZ={NA:'America/Chicago',SA:'America/Sao_Paulo',EMEA:'Europe/Madrid',APAC:'Asia/Tokyo',CHINA:'Asia/Shanghai'};
@@ -5793,6 +5797,34 @@ function gmModeSel(){const s=new Set();for(const g of GMR||[])if(g.mode)s.add(g.
   return `<select class="gm-sel" data-gmf="mode"${bg?` style="background:${bg}"`:''}><option value="">All modes</option>${[...s].sort().map(m=>`<option value="${esc(m)}"${m===GMS.mode?' selected':''}>${esc(m)}</option>`).join('')}</select>`}
 function gmMapSel(){const s=new Set();for(const g of GMR||[])if(g.map&&(!GMS.mode||g.mode===GMS.mode))s.add(g.map);if(GMS.map)s.add(GMS.map);
   return `<select class="gm-sel" data-gmf="map"><option value="">All maps</option>${[...s].sort().map(m=>`<option value="${esc(m)}"${m===GMS.map?' selected':''}>${esc(m)}</option>`).join('')}</select>`}
+
+// rev367: select cells like in Google Sheets: click, drag or Shift+click; Ctrl+C copies them (tabs between cells), ready to paste in a sheet.
+// Click on a header selects the whole column of the games shown. Arrows move, Shift+arrows extend, Esc clears.
+function gmPos(td){const tr=td.parentNode,gi=+tr.dataset.gi,L=(GMED&&GMED.L)||[];let ix=GMED.ix;if(!ix||ix.L!==L){ix=GMED.ix=new Map();ix.L=L;L.forEach((g,p)=>ix.set(g.i,p))}return {r:ix.get(gi),c:td.cellIndex}}
+function gmSelBox(){if(!GMSEL)return null;const a=GMSEL.a,b=GMSEL.b;return {r0:Math.min(a.r,b.r),r1:Math.max(a.r,b.r),c0:Math.min(a.c,b.c),c1:Math.max(a.c,b.c)}}
+function gmSelPaint(){for(const el of GMSELM)el.classList.remove('gs-sel','gs-act');GMSELM=[];const B=gmSelBox();if(!B)return;const L=GMED.L||[];
+  const body=document.getElementById('gmBody');if(!body)return;
+  for(const tr of body.querySelectorAll('table.gs-b tr[data-gi]')){const p=GMED.ix&&GMED.ix.get(+tr.dataset.gi);if(p==null||p<B.r0||p>B.r1)continue;
+    for(let c=B.c0;c<=B.c1&&c<tr.cells.length;c++){const td=tr.cells[c];td.classList.add('gs-sel');GMSELM.push(td)}
+    if(p===GMSEL.a.r){const td=tr.cells[GMSEL.a.c];if(td){td.classList.add('gs-act');GMSELM.push(td)}}}
+  const n=(B.r1-B.r0+1)*(B.c1-B.c0+1),m=document.getElementById('gmSelN');if(m)m.textContent=n>1?num(B.r1-B.r0+1)+' × '+(B.c1-B.c0+1)+' selected':''}
+function gmSelTSV(){const B=gmSelBox();if(!B)return '';const L=GMED.L||[],out=[];for(let r=B.r0;r<=B.r1&&r<L.length;r++){const c=gmCells(L[r]);out.push(c.slice(B.c0,B.c1+1).join('\t'))}return out.join('\n')}
+function gmSelInList(el){return el.closest&&el.closest('#gmBody table.gs-t')}
+document.addEventListener('mousedown',e=>{if(e.button!==0)return;const th=e.target.closest&&e.target.closest('#gmBody table.gs-h th');
+  if(th){const L=GMED&&GMED.L||[];if(!L.length)return;e.preventDefault();GMSEL={a:{r:0,c:th.cellIndex},b:{r:L.length-1,c:th.cellIndex}};if(e.shiftKey&&GMSEL0)GMSEL.a={r:0,c:GMSEL0.c};GMSEL0={c:th.cellIndex};gmPos(document.querySelector('#gmBody table.gs-b td')||th);gmSelPaint();return}
+  const td=e.target.closest&&e.target.closest('#gmBody table.gs-b td');if(!td){if(GMSEL&&!(e.target.closest&&e.target.closest('.gm-w')))return;if(GMSEL&&!(e.target.closest&&e.target.closest('#gmAl,.gm-bar,.gma,.gcx'))){GMSEL=null;gmSelPaint()}return}
+  if(td.classList.contains('gs-hd')||td.classList.contains('gs-st'))return;
+  e.preventDefault();const p=gmPos(td);if(p.r==null)return;if(e.shiftKey&&GMSEL)GMSEL.b=p;else GMSEL={a:p,b:p};GMDRAG=true;gmSelPaint();const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur()});
+document.addEventListener('mousemove',e=>{if(!GMDRAG)return;const w=document.querySelector('#gmBody .gs-wrap');if(w){const r=w.getBoundingClientRect();if(e.clientY>r.bottom-30)w.scrollTop+=20;else if(e.clientY<r.top+50)w.scrollTop-=20;if(e.clientX>r.right-30)w.scrollLeft+=20;else if(e.clientX<r.left+30)w.scrollLeft-=20}
+  const td=e.target.closest&&e.target.closest('#gmBody table.gs-b td');if(!td)return;const p=gmPos(td);if(p.r==null)return;if(GMSEL.b.r!==p.r||GMSEL.b.c!==p.c){GMSEL.b=p;cancelAnimationFrame(gmSelPaint._f);gmSelPaint._f=requestAnimationFrame(gmSelPaint)}});
+document.addEventListener('mouseup',()=>{GMDRAG=false});
+document.addEventListener('copy',e=>{if(!GMSEL||!document.getElementById('gmBody'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const s=window.getSelection&&String(window.getSelection());if(s)return;
+  const t=gmSelTSV();if(!t)return;e.preventDefault();e.clipboardData.setData('text/plain',t);const m=document.getElementById('gmSelN');if(m){const o=m.textContent;m.textContent='Copied';setTimeout(()=>{m.textContent=o},1200)}});
+document.addEventListener('keydown',e=>{if(!GMSEL||!document.getElementById('gmBody'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(document.getElementById('gmAl'))return;
+  const L=GMED.L||[],nc=gmHs().length;if(e.key==='Escape'){GMSEL=null;gmSelPaint();return}
+  const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!mv)return;e.preventDefault();
+  const base=e.shiftKey?GMSEL.b:GMSEL.a,n={r:Math.max(0,Math.min(L.length-1,base.r+mv[0])),c:Math.max(0,Math.min(nc-1,base.c+mv[1]))};if(e.shiftKey)GMSEL.b=n;else GMSEL={a:n,b:n};gmSelPaint();
+  const w=document.querySelector('#gmBody .gs-wrap'),tr=document.querySelector(`#gmBody tr[data-gi="${L[n.r]&&L[n.r].i}"]`);if(w&&tr){const td=tr.cells[n.c];if(td){const r=td.getBoundingClientRect(),q=w.getBoundingClientRect();if(r.bottom>q.bottom)w.scrollTop+=r.bottom-q.bottom+4;if(r.top<q.top+24)w.scrollTop-=q.top+24-r.top;if(r.right>q.right)w.scrollLeft+=r.right-q.right+4;if(r.left<q.left)w.scrollLeft-=q.left-r.left}}});
 
 
 function setTypes(list){BNAMES=list.map(x=>x[0]);const m={};RAR_SHEET={};for(const x of list){const r=rarNorm(x[2]);if(r)RAR_SHEET[mkey(x[0])]=r}for(const [b,x] of list){const k=mkey(b),tt=String(x||'').trim().toUpperCase().replace('ASSASIN','ASSASSIN');if(k&&tt)m[k]=tt}return m}
@@ -14449,6 +14481,13 @@ html body .tw-ev select option:not(#_):not(#__){color:#000}
 html body .gm-sel:not(#_):not(#__){height:34px;padding:2px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a3f55);font:inherit;font-size:13px;border-radius:0;width:140px}
 html body .gm-sel option:not(#_):not(#__){color:#000;background:#fff}
 html body .gm-bar .gm-q:not(#_):not(#__){width:190px!important;min-width:0!important;flex:0 0 190px!important}
+/* rev367: cells selected like in Google Sheets */
+html body #gmBody table.gs-t:not(#_):not(#__){user-select:none;-webkit-user-select:none}
+html body #detail table.gs-t tbody tr td.gs-sel:not(#_):not(#__){box-shadow:inset 0 0 0 999px rgba(26,115,232,.16)}
+html body #detail table.gs-t tbody tr td.gs-act:not(#_):not(#__){box-shadow:inset 0 0 0 2px #1a73e8,inset 0 0 0 999px rgba(26,115,232,.08)}
+html body #gmBody table.gs-h th:not(#_):not(#__){cursor:s-resize}
+html body #gmBody table.gs-b td:not(#_):not(#__){cursor:cell}
+html body .gm-seln:not(#_):not(#__){margin-left:12px;color:#8ab4f8}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
