@@ -3095,7 +3095,9 @@ let _fwT=null,_fwV='';
 let RAWM=null,SAVEAT=0,SAVEP=null;
 let CX=(()=>{let L=[];try{L=JSON.parse(localStorage.getItem('tvt:cx')||'[]')||[]}catch(e){}return cxIdx(L)})();let GMED=null;
 const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TOURNAMENT','TIME'],GM_CH=100;
-let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0};
+let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0,mode:'',map:''};
+// rev366: mode and map filters in Games
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-gmf]');if(!s)return;const k=s.dataset.gmf;GMS[k]=s.value;if(k==='mode'){GMS.map='';const m=document.querySelector('[data-gmf=map]');if(m)m.outerHTML=gmMapSel()}const md=document.querySelector('[data-gmf=mode]');if(md)md.style.background=GMS.mode?(GSC[GMS.mode.toLowerCase()]||''):'';gmPaint()});
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='gmQ'){GMS.q=e.target.value;GMS.p=0;clearTimeout(gmPaint._t);gmPaint._t=setTimeout(()=>gmPaint(),180)}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gms],[data-gmpg]');if(!t)return;
   if(t.dataset.gmpg){GMS.p+=+t.dataset.gmpg;gmPaint();const w=document.querySelector('.gm-w');if(w&&w.getBoundingClientRect().top<0)w.scrollIntoView({block:'start'});return}
@@ -5611,7 +5613,7 @@ async function gmLoad(soft){if(GMRl)return;GMRl=true;try{const c=RAWM||await idb
 function gmMode(m){m=String(m||'');return m.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())}
 function gmReg(g){const tags=[...g.A,...g.B];for(const p of tags){if(p.tm&&REGION[p.tm])return normReg(REGION[p.tm])}const SG=(typeof RSEG!=='undefined'&&RSEG)||{};for(const p of tags){if(SG[p.t]&&SG[p.t].reg)return SG[p.t].reg}return ''}
 function gmRows(){if(!GMR)return [];const a=flt2&&flt2.from||'0000',b=flt2&&flt2.to||'9999',q=GMS.q.trim().toLowerCase();
-  return GMR.filter(g=>g.d>=a&&g.d<=b&&(GMS.ty==='all'||g.ty===GMS.ty)&&(!q||g.s.includes(q))&&(GMS.reg==='*'||(g._r===undefined?(g._r=gmReg(g)):g._r)===GMS.reg))}
+  return GMR.filter(g=>g.d>=a&&g.d<=b&&(GMS.ty==='all'||g.ty===GMS.ty)&&(!GMS.mode||g.mode===GMS.mode)&&(!GMS.map||g.map===GMS.map)&&(!q||g.s.includes(q))&&(GMS.reg==='*'||(g._r===undefined?(g._r=gmReg(g)):g._r)===GMS.reg))}
 function gmSide(S,q){const tms=S.map(p=>p.tm).filter(Boolean),tc={};tms.forEach(t=>tc[t]=(tc[t]||0)+1);const team=Object.keys(tc).find(t=>tc[t]>=2)||'';
   return (team?`<div class="gm-tm">${logo(team,'l16')}${esc(team)}</div>`:'')+S.map(p=>{const hit=q&&(p.n+' '+p.t+' '+p.tm).toLowerCase().includes(q);return `<div class="gm-p">${bimg(p.b,'gm-bi')||'<i class="gm-bi"></i>'}<span><b${hit?' class="hl"':''}>${esc(p.n||'–')}</b> <small>${esc(p.t)}</small></span></div>`}).join('')}
 // rev354: like the sheet: one line per game, everything in one list (no pages) so Ctrl+F finds any name or tag.
@@ -5651,7 +5653,7 @@ function gmTable(){const L=gmRows(),my=++GMQ;GMED=GMED||{};GMED.L=L;const pos=GM
 function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk||GMR.cx!==CX.sig)&&!GMRl)gmLoad();
   const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
   const seg=(key,opts)=>`<span class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-gms="${key}=${esc(v)}" aria-pressed="${GMS[key]===v}">${esc(l)}</button>`).join('')}</span>`;
-  return `<div class="gm-w"><div class="gm-bar"><input type="search" class="gm-q" id="gmQ" placeholder="Name, tag or team" value="${esc(GMS.q)}" autocomplete="off">${seg('ty',[['all','All'],['friendly','Friendly'],['tournament','Tournament']])}${seg('reg',[['*','All'],...regs.map(r=>[r,rsRegShort(r)])])}${gmEd()?`<button type="button" class="gm-cxb gm-addb" data-gmadd="1">Add a game</button><button type="button" class="gm-cxb" data-gmcx="open" aria-pressed="${!!(GMED&&GMED.open)}">My changes (${CX.list.length})</button><span id="gmMsg" class="gm-msg"${GMED&&GMED.msg?'':' hidden'}>${esc(GMED&&GMED.msg||'')}</span>`:''}</div>${gmEd()&&GMED&&GMED.addK?gmAddHTML(GMED.addK):''}${gmEd()&&GMED&&GMED.open?gmCxList():''}<div id="gmBody">${GMR?gmTable():'<p class="msg">Loading games…</p>'}</div></div>`}
+  return `<div class="gm-w"><div class="gm-bar"><input type="search" class="gm-q" id="gmQ" placeholder="Name, tag or team" value="${esc(GMS.q)}" autocomplete="off">${seg('ty',[['all','All'],['friendly','Friendly'],['tournament','Tournament']])}${seg('reg',[['*','All'],...regs.map(r=>[r,rsRegShort(r)])])}${gmModeSel()}${gmMapSel()}${gmEd()?`<button type="button" class="gm-cxb gm-addb" data-gmadd="1">Add a game</button><button type="button" class="gm-cxb" data-gmcx="open" aria-pressed="${!!(GMED&&GMED.open)}">My changes (${CX.list.length})</button><span id="gmMsg" class="gm-msg"${GMED&&GMED.msg?'':' hidden'}>${esc(GMED&&GMED.msg||'')}</span>`:''}</div>${gmEd()&&GMED&&GMED.addK?gmAddHTML(GMED.addK):''}${gmEd()&&GMED&&GMED.open?gmCxList():''}<div id="gmBody">${GMR?gmTable():'<p class="msg">Loading games…</p>'}</div></div>`}
 function gmPaint(full){const b=document.getElementById('gmBody');if(!b){return}b.innerHTML=gmTable()}
 // rev357: manual changes layer. The games are never changed: the page applies this list when it reads them.
 //   type  : clave = game key, valor = 'tournament' | 'friendly'
@@ -5688,7 +5690,7 @@ function cxAlias(tag,to){tag=String(tag||'').toUpperCase();to=String(to||'').toU
   if(!to||to===tag){if(c)cxWrite([],[c.id]);return}if(!/^#[0-9A-Z]{3,}$/.test(to)){gmMsg('That is not a tag.');return}cxWrite([{tipo:'alias',clave:tag,valor:to,info:''}],[])}
 // rev357: after a change only the rows on the page are redrawn (the list keeps its place)
 function gmPatch(){const B=document.getElementById('gmBody');if(!B||!GMR)return;for(const tr of B.querySelectorAll('tr[data-gi]')){const g=GMR[+tr.dataset.gi];if(!g)continue;const h=gmLine(g);if(tr.outerHTML!==h)tr.outerHTML=h}}
-function gmBarSync(){const b=document.querySelector('.gm-cxb[data-gmcx]');if(b)b.textContent='My changes ('+CX.list.length+')';const p=document.getElementById('gmCxP');if(p)p.outerHTML=gmCxList()}
+function gmBarSync(){{const m=document.querySelector('[data-gmf=mode]');if(m&&document.activeElement!==m)m.outerHTML=gmModeSel();const p=document.querySelector('[data-gmf=map]');if(p&&document.activeElement!==p)p.outerHTML=gmMapSel()}const b=document.querySelector('.gm-cxb[data-gmcx]');if(b)b.textContent='My changes ('+CX.list.length+')';const p=document.getElementById('gmCxP');if(p)p.outerHTML=gmCxList()}
 function gmGame(el){const tr=el.closest('tr[data-gi]');return tr&&GMR?GMR[+tr.dataset.gi]:null}
 function gmTagName(tag){try{return sheetName(tag,'')}catch(e){return ''}}
 // the list of your changes, newest first, each one can be undone
@@ -5786,6 +5788,11 @@ function gmEvBox(td,g){gmAliasClose();const d=document.createElement('div');d.id
   d.innerHTML=`<div class="gmal-h"><b>Tournament</b> ${esc(g.d.split('-').reverse().join('-'))} · ${esc(g.map)}</div><input id="gmEvI" list="gmEvL" value="${esc(g.ev)}" autocomplete="off">${gmEvList()}<div class="gmal-b"><button type="button" data-gmev="ok">Apply</button>${g.ev?'<button type="button" data-gmev="rm">Remove</button>':''}<button type="button" data-gmev="x">Cancel</button></div>`;
   d.__g=g;document.body.appendChild(d);const r=td.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-300,r.left))+'px';d.style.top=(r.bottom+window.scrollY+4)+'px';const i=d.querySelector('input');i.focus();i.select()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gmAl [data-gmev]');if(!b)return;const d=document.getElementById('gmAl'),g=d&&d.__g,a=b.dataset.gmev;if(g&&a==='ok')cxSetEvent([g],document.getElementById('gmEvI').value);else if(g&&a==='rm')cxSetEvent([g],'');gmAliasClose()},true);
+
+function gmModeSel(){const s=new Set();for(const g of GMR||[])if(g.mode)s.add(g.mode);if(GMS.mode)s.add(GMS.mode);const bg=GMS.mode?(GSC[GMS.mode.toLowerCase()]||''):'';
+  return `<select class="gm-sel" data-gmf="mode"${bg?` style="background:${bg}"`:''}><option value="">All modes</option>${[...s].sort().map(m=>`<option value="${esc(m)}"${m===GMS.mode?' selected':''}>${esc(m)}</option>`).join('')}</select>`}
+function gmMapSel(){const s=new Set();for(const g of GMR||[])if(g.map&&(!GMS.mode||g.mode===GMS.mode))s.add(g.map);if(GMS.map)s.add(GMS.map);
+  return `<select class="gm-sel" data-gmf="map"><option value="">All maps</option>${[...s].sort().map(m=>`<option value="${esc(m)}"${m===GMS.map?' selected':''}>${esc(m)}</option>`).join('')}</select>`}
 
 
 function setTypes(list){BNAMES=list.map(x=>x[0]);const m={};RAR_SHEET={};for(const x of list){const r=rarNorm(x[2]);if(r)RAR_SHEET[mkey(x[0])]=r}for(const [b,x] of list){const k=mkey(b),tt=String(x||'').trim().toUpperCase().replace('ASSASIN','ASSASSIN');if(k&&tt)m[k]=tt}return m}
@@ -14438,6 +14445,10 @@ html body .tw-ev:not(#_):not(#__){display:inline-flex;align-items:center;gap:6px
 html body .tw-ev i:not(#_):not(#__){font-style:normal;font-size:12px;opacity:.8}
 html body .tw-ev select:not(#_):not(#__){height:30px;padding:2px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a3f55);font:inherit;font-size:13px;border-radius:0}
 html body .tw-ev select option:not(#_):not(#__){color:#000}
+/* rev366: mode and map filters */
+html body .gm-sel:not(#_):not(#__){height:34px;padding:2px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a3f55);font:inherit;font-size:13px;border-radius:0;width:140px}
+html body .gm-sel option:not(#_):not(#__){color:#000;background:#fff}
+html body .gm-bar .gm-q:not(#_):not(#__){width:190px!important;min-width:0!important;flex:0 0 190px!important}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
