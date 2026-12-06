@@ -9229,7 +9229,9 @@ function tlDef(){TL.since='custom';if(!TL.from&&!TL.to&&typeof RC!=='undefined'&
 function twEvs(){const s=new Set();for(const m of twAllM())if(m.evn)s.add(m.evn);return [...s].sort((a,b)=>a.localeCompare(b))}
 function twEvCtl(){const L=twEvs();if(TWS.ev&&!L.includes(TWS.ev))TWS.ev='';return `<label class="tw-ev"><i>Tournament</i><select data-twev="1"><option value="">All games</option>${L.map(n=>`<option${n===TWS.ev?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
 function twWOnly(L){const S=twSel();return L.filter(m=>twPass(m)&&(S.has(twK(m,'a'))||S.has(twK(m,'b'))));let W;try{W=new Set(rivWorlds())}catch(e){return L}if(!W.size)return L;return L.filter(m=>W.has(m.a||m.xa)&&W.has(m.b||m.xb))}
-function twAllM(){return (typeof FULL!=='undefined'&&FULL&&FULL.matches&&FULL.matches.length?FULL.matches:(ds.matches||[]))}
+// rev373: Twitter always uses every map (the All maps / Rotation switch of Team Stats does not apply here); games with bots still never count
+function twAllM(){const F=(typeof FULL!=='undefined'&&FULL)||null;if(F&&Array.isArray(F._all)&&F._all.length){if(twAllM.src!==F._all){twAllM.src=F._all;twAllM.r=F._all.filter(m=>!hasBot(m))}return twAllM.r}
+  return (F&&F.matches&&F.matches.length?F.matches:(ds.matches||[]))}
 function twRg(k){{const P=twPer();return {f:P.f,t:P.t,ty:TWF.ev?'ev':TWF.ty,first:P.f,last:P.t}}if(TWS.ev){const dv=[...new Set(twAllM().filter(m=>m.evn===TWS.ev).map(m=>m.d).filter(Boolean))].sort();return {f:dv[0]||'',t:dv[dv.length-1]||'',ty:'ev',first:dv[0]||'',last:dv[dv.length-1]||''}}
   const days=[...new Set(twAllM().map(m=>m.d).filter(Boolean))].sort(),first=days[0]||'',last=days[days.length-1]||'';
   const r=TWR[k]||(TWR[k]={from:'2026-11-03',to:'',ty:'all'});const f=r.from||first;let t=r.to||last;if(t<f)t=f;return {f,t,ty:r.ty||'all',first,last}}
