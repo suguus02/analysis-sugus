@@ -3110,6 +3110,7 @@ let GMSEL=null,GMDRAG=false,GMSELM=[],GMSEL0=null;const GMUN=[],GMRE=[];
 // Games column -> sheet row position (22 type and 23 tournament have their own kind of change)
 const GM_COLRAW={0:0,1:1,2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,11:11,12:12,13:13,14:14,15:15,16:16,17:17,18:18,19:19,20:20,21:21,24:23};
 let CX=(()=>{let L=[];try{L=JSON.parse(localStorage.getItem('tvt:cx')||'[]')||[]}catch(e){}return cxIdx(L)})();let GMED=null;
+let GMLZ=null;
 const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TOURNAMENT','TIME'],GM_CH=100;
 let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0,mode:'',map:''};
 // rev366: mode and map filters in Games
@@ -5622,8 +5623,8 @@ function gmIso(d){const m=/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/.exec(d||'');if(
 async function gmLoad(soft){if(GMRl)return;GMRl=true;try{const c=RAWM||await idbGet('raw');let rows=(c&&c.rows)||[];
     const tm={};try{const o=pkTagMap(FULL);for(const t in o)for(const g of o[t]||[])if(g)tm[String(g).toUpperCase()]=t}catch(e){}
     const out=[],K=cxKeys(rows);GMED=GMED||{};GMED.tm=tm;const AD={};for(const a of CX.add){AD[rows.length]=a.id;K.push(a.k);rows=rows.concat([a.row])}
-    for(let ri=0;ri<rows.length;ri++){const g=gmMake(rows[ri],K[ri],AD[ri]||0,tm);if(g)out.push(g)}
-    out.sort((x,y)=>(y.d+(y.u||y.tm)).localeCompare(x.d+(x.u||x.tm)));out.forEach((g,i)=>g.i=i);GMR=out;GMR.cx=CX.sig;GMRk=(FULL&&FULL.sheetRows)||rows.length}catch(e){GMR=[]}
+    const WT=[];for(let ri=0;ri<rows.length;ri++){const g=gmMake(rows[ri],K[ri],AD[ri]||0,tm);if(g){g._s=g.d+(g.u||g.tm||'');out.push(g);gmWAcc(WT,g)}if(ri%800===799)await new Promise(r=>setTimeout(r,0))}
+    out.sort((x,y)=>y._s<x._s?-1:y._s>x._s?1:0);out.forEach((g,i)=>g.i=i);GMR=out;GMR._w=gmWidths(out,WT);GMR.cx=CX.sig;GMRk=(FULL&&FULL.sheetRows)||0}catch(e){GMR=[]}
   GMRl=false;if(typeof tab!=='undefined'&&tab==='games'){if(soft&&document.querySelector('#gmBody .gs-in'))gmPatch();else gmPaint(true)}gmBarSync()}
 // rev369: the cells of a row as Games shows them (25 columns), from a sheet row
 function gmRawCells(r){const up=x=>String(x||'').toUpperCase(),s=x=>String(x==null?'':x),d=gmIso(r[0]);
@@ -5656,18 +5657,27 @@ function gmLine(g){const r=/^vic|^win/.test(g.res)?'v':/^def|^los/.test(g.res)?'
     const cl=[i===1?'gs-md':'',i===3?'gs-r '+r:'',i===0&&g.add?'gs-addd':'',ch?'gs-ed':''].filter(Boolean).join(' ');
     h+=`<td${cl?` class="${cl}"`:''}${i===1?` style="--mc:${mc}"`:''}${ti?` title="${esc(ti)}"`:''}>${esc(c[i])}</td>`}
   return h+'</tr>'}
-function gmWidths(L){const cv=gmWidths.cv||(gmWidths.cv=document.createElement('canvas')),x=cv.getContext('2d');
-  const HS=gmHs(),top=HS.map(()=>[]);for(const g of L){const c=gmCells(g);for(let i=0;i<c.length;i++){const t=top[i],s=c[i];if(t.length<4||s.length>t[t.length-1].length){t.push(s);t.sort((p,q)=>q.length-p.length);if(t.length>4)t.pop()}}}
-  return HS.map((h,i)=>{x.font='bold 10pt Arial';let w=x.measureText(h).width;x.font='10pt Arial';for(const s of top[i])w=Math.max(w,x.measureText(s).width);return Math.ceil(w)+12})}
+function gmWAcc(top,g){const c=gmCells(g);for(let i=0;i<c.length;i++){const t=top[i]||(top[i]=[]),s=c[i];if(t.length<4||s.length>t[t.length-1].length){t.push(s);t.sort((p,q)=>q.length-p.length);if(t.length>4)t.pop()}}}
+function gmWidths(L,top0){const cv=gmWidths.cv||(gmWidths.cv=document.createElement('canvas')),x=cv.getContext('2d');
+  const HS=gmHs(),top=top0||[];if(!top0)for(const g of L)gmWAcc(top,g);
+  return HS.map((h,i)=>{x.font='bold 10pt Arial';let w=x.measureText(h).width;x.font='10pt Arial';for(const s of top[i]||[])w=Math.max(w,x.measureText(s).width);return Math.ceil(w)+12})}
 function gmCols(W){return '<colgroup>'+W.map(w=>`<col style="width:${w}px">`).join('')+'</colgroup>'}
 function gmChunk(L,o,cg){const e=Math.min(L.length,o+GM_CH);return `<div class="gs-ch" style="contain-intrinsic-size:auto ${Math.round((e-o)*(GMED&&GMED.rh||19))}px"><table class="gs-t gs-b" data-nr="0">${cg}<tbody>${L.slice(o,e).map(gmLine).join('')}</tbody></table></div>`}
+function gmPh(L,o){const n=Math.min(L.length,o+GM_CH)-o,h=Math.round(n*(GMED&&GMED.rh||19));return `<div class="gs-ch gs-ph" data-o="${o}" style="height:${h}px;contain-intrinsic-size:auto ${h}px"></div>`}
+function gmFill(els){const Z=GMED&&GMED.lz;if(!Z||Z.my!==GMQ)return;let n=0;for(const el of els){if(!el.isConnected||!el.classList.contains('gs-ph'))continue;const o=+el.dataset.o;if(GMLZ)GMLZ.unobserve(el);el.outerHTML=gmChunk(Z.L,o,Z.cg);n++}if(n&&GMSEL)gmSelPaint()}
+function gmLzWatch(){if(GMLZ){GMLZ.disconnect();GMLZ=null}const w=document.querySelector('#gmBody .gs-wrap');if(!w)return;const tr=w.querySelector('.gs-b tr');if(tr){const h=tr.getBoundingClientRect().height;if(h&&Math.abs(h-(GMED.rh||19))>.5){GMED.rh=h;for(const el of w.querySelectorAll('.gs-ph')){const n=Math.min(GMED.lz.L.length,+el.dataset.o+GM_CH)-(+el.dataset.o),x=Math.round(n*h)+'px';el.style.height=x;el.style.containIntrinsicSize='auto '+x}}}
+  if(typeof IntersectionObserver==='undefined'){gmFill([...w.querySelectorAll('.gs-ph')]);return}
+  GMLZ=new IntersectionObserver(es=>{const v=es.filter(e=>e.isIntersecting).map(e=>e.target);if(v.length)gmFill(v)},{root:w,rootMargin:'900px 0px'});for(const el of w.querySelectorAll('.gs-ph'))GMLZ.observe(el)}
+// draws the block that holds row r (before going to it with the keys or the editor)
+function gmEnsure(r){const B=document.getElementById('gmBody');if(!B||r==null||r<0)return;const el=B.querySelector(`.gs-ph[data-o="${Math.floor(r/GM_CH)*GM_CH}"]`);if(el)gmFill([el])}
 function gmKey(){return [GMS.q,GMS.ty,GMS.reg,flt2&&flt2.from,flt2&&flt2.to].join('|')}
 function gmTable(){const L=gmRows(),my=++GMQ;GMED=GMED||{};if(GMED.L&&(GMED.L.length!==L.length||(GMED.L[0]&&L[0]&&GMED.L[0].k!==L[0].k)))GMSEL=null;GMED.ix=null;GMSELM=[];GMED.L=L;const pos=GMED.pos&&GMED.pos.key===gmKey()?GMED.pos:null;const first=Math.min(L.length,GM_CH*2+(pos?Math.ceil(pos.t/(GMED.rh||19)/GM_CH)*GM_CH:0));
   setTimeout(()=>{if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-wrap');if(!w)return;const tr=w.querySelector('.gs-b tr');if(tr&&!GMED.rh)GMED.rh=tr.getBoundingClientRect().height||19;if(pos){w.scrollLeft=pos.l;w.scrollTop=pos.t}},0);
   if(!L.length)return `<div class="gm-cnt">0 games</div><div class="gs-wrap"><table class="gs-t" data-nr="0"><tbody><tr><td>No games.</td></tr></tbody></table></div>`;
-  const W=gmWidths(L),cg=gmCols(W),tw=W.reduce((a,b)=>a+b,0);
-  if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-in');if(!w)return;let h='',e=o;while(e<L.length&&e<o+GM_CH*8){h+=gmChunk(L,e,cg);e+=GM_CH}w.insertAdjacentHTML('beforeend',h);if(GMSEL)gmSelPaint();if(e<L.length)setTimeout(more(e),16)}}(first),40);
-  let body='';for(let o=0;o<Math.min(first,L.length);o+=GM_CH)body+=gmChunk(L,o,cg);
+  const W=(GMR&&GMR._w)||(GMR?(GMR._w=gmWidths(GMR)):gmWidths(L)),cg=gmCols(W),tw=W.reduce((a,b)=>a+b,0);
+  // rev376: only the blocks near the screen are drawn; the rest are empty boxes of the same height, filled when you scroll to them
+  GMED.lz={L,cg,my};setTimeout(()=>{if(my===GMQ)gmLzWatch()},0);
+  const pc=pos?Math.floor(pos.t/(GMED.rh||19)/GM_CH)*GM_CH:0;let body='';for(let o=0;o<L.length;o+=GM_CH)body+=(o<GM_CH*2||(pos&&o>=pc-GM_CH&&o<=pc+GM_CH*2))?gmChunk(L,o,cg):gmPh(L,o);
   const nh=L.filter(g=>g.hid).length;return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}${nh?` · ${num(nh)} hidden`:''}<span id="gmSelN" class="gm-seln"></span>${gmEd()&&GMS.q.trim()?`<span class="gm-bulk">Mark the ${num(L.length)} shown as <button type="button" data-gmbulk="tournament">Tournament</button><button type="button" data-gmbulk="friendly">Friendly</button><button type="button" data-gmbulk="api">As the API says</button><span class="gm-bsep">Tournament name</span><input id="gmEvQ" class="gm-evq" list="gmEvL" autocomplete="off"><button type="button" data-gmbulk="ev">Apply</button>${gmEvList()}</span>`:''}</div><div class="gs-wrap"><div class="gs-in" style="width:${tw}px"><table class="gs-t gs-h" data-nr="0">${cg}<thead><tr>${gmHs().map(h=>`<th>${h}</th>`).join('')}</tr></thead></table>${body}</div></div>`}
 function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk||GMR.cx!==CX.sig)&&!GMRl)gmLoad();
   const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
@@ -5847,7 +5857,7 @@ document.addEventListener('copy',e=>{if(!GMSEL||!document.getElementById('gmBody
 document.addEventListener('keydown',e=>{if(!GMSEL||!document.getElementById('gmBody'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(document.getElementById('gmAl'))return;
   const L=GMED.L||[],nc=gmHs().length;if(e.key==='Escape'){GMSEL=null;gmSelPaint();return}
   const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(!mv)return;e.preventDefault();
-  const base=e.shiftKey?GMSEL.b:GMSEL.a,n={r:Math.max(0,Math.min(L.length-1,base.r+mv[0])),c:Math.max(0,Math.min(nc-1,base.c+mv[1]))};if(e.shiftKey)GMSEL.b=n;else GMSEL={a:n,b:n};gmSelPaint();
+  const base=e.shiftKey?GMSEL.b:GMSEL.a,n={r:Math.max(0,Math.min(L.length-1,base.r+mv[0])),c:Math.max(0,Math.min(nc-1,base.c+mv[1]))};if(e.shiftKey)GMSEL.b=n;else GMSEL={a:n,b:n};gmEnsure(n.r);gmSelPaint();
   const w=document.querySelector('#gmBody .gs-wrap'),tr=document.querySelector(`#gmBody tr[data-gi="${L[n.r]&&L[n.r].i}"]`);if(w&&tr){const td=tr.cells[n.c];if(td){const r=td.getBoundingClientRect(),q=w.getBoundingClientRect();if(r.bottom>q.bottom)w.scrollTop+=r.bottom-q.bottom+4;if(r.top<q.top+24)w.scrollTop-=q.top+24-r.top;if(r.right>q.right)w.scrollLeft+=r.right-q.right+4;if(r.left<q.left)w.scrollLeft-=q.left-r.left}}});
 
 // ============ rev369: edit Games like Google Sheets ============
@@ -5880,7 +5890,7 @@ async function gmApply(ops,to){ops=ops.filter(o=>(gmCur(o)??null)!==(o.valor??nu
   const keys=[...new Set(ops.map(o=>o.tipo==='cell'?o.clave.slice(0,o.clave.lastIndexOf('§')):o.clave))];
   const ok=await cxWrite(add,drop,keys);if(ok){(to==='redo'?GMRE:GMUN).push(inv);if(to!=='redo'&&to!=='undo')GMRE.length=0;if(GMUN.length>100)GMUN.shift()}}
 function gmSetCells(list){const {ops,errs}=gmOps(list);if(errs.length&&!ops.length){gmMsg(errs[0]);return false}if(errs.length)gmMsg(`${errs.length} cell${errs.length===1?'':'s'} not changed: ${errs[0]}`);gmApply(ops);return true}
-function gmAt(r,c){const L=(GMED&&GMED.L)||[];const g=L[r];if(!g)return null;const tr=document.querySelector(`#gmBody tr[data-gi="${g.i}"]`);return {g,tr,td:tr?tr.cells[c]:null}}
+function gmAt(r,c){const L=(GMED&&GMED.L)||[];const g=L[r];if(!g)return null;gmEnsure(r);const tr=document.querySelector(`#gmBody tr[data-gi="${g.i}"]`);return {g,tr,td:tr?tr.cells[c]:null}}
 // the editor: a box over the cell
 function gmEditOpen(start){if(!GMSEL||!gmEd())return;const {r,c}=GMSEL.a;if(c>24)return;const A=gmAt(r,c);if(!A||!A.td)return;gmEditClose(false);
   const inn=document.querySelector('#gmBody .gs-in');if(!inn)return;const q=inn.getBoundingClientRect(),b=A.td.getBoundingClientRect();
@@ -11512,7 +11522,7 @@ body{font-family:var(--body)!important;font-feature-settings:'tnum' 1,'cv11' 1}
 </style><style>.sg-b em{font-size:20px!important;font-style:normal;padding:0!important;border:0!important}.sg-b small{color:#a8a4c8!important}</style><script>
 // side panel: fold the title + period box so only teams and maps show
 (function(){let m=false;try{m=localStorage.getItem('tvt:sbmini')==='1'}catch(e){}
-  const per=()=>{const b=document.getElementById('sbPer'),t=document.getElementById('uxPerT');if(b)b.textContent=t?t.textContent.replace(/^\d{4}(\s*–\s*\d{4})?/,'').trim():''};
+  const per=()=>{const b=document.getElementById('sbPer'),t=document.getElementById('uxPerT');if(b){const v=t?t.textContent.replace(/^\d{4}(\s*–\s*\d{4})?/,'').trim():'';if(b.textContent!==v)b.textContent=v}};
   const set=v=>{m=v;document.body.classList.toggle('sb-mini',m);try{localStorage.setItem('tvt:sbmini',m?'1':'0')}catch(e){}per()};set(m);
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-sbmini]'))set(!m)});
   setInterval(per,1500)})();
@@ -13999,7 +14009,7 @@ function items(){var s=bar();if(!s)return[];var was=s.classList.contains('sbm');
     else if(c.classList.contains('sb-t')&&c.getClientRects().length)out.push({b:c,g:''})});
   if(was)s.classList.add('sbm');try{mo.takeRecords()}catch(e){}return out} // rev363: our own class toggle must not wake the observer again (it looped ~40 times a second on phones)
 function label(b){return (b.textContent||'').replace(/\s+/g,' ').trim()}
-function cur(){var L=items();for(var i=0;i<L.length;i++)if(L[i].b.classList.contains('on'))return L[i];return null}
+function cur(){var s=bar();if(!s)return null;var b=s.querySelector('.sb-t.on');if(!b)return null;var gp=b.closest('.sb-grp'),i=gp&&gp.querySelector(':scope>i');return {b:b,g:i?i.textContent.trim():''}} // rev376: no class toggling every 1.5 s (it made the whole page restyle: slow on phones with Games open)
 function paint(){var s=bar();if(!s)return;if(!MQ.matches){s.classList.remove('sbm');return}
   s.classList.add('sbm');var m=document.getElementById('sbMob');if(!m){m=document.createElement('button');m.type='button';m.id='sbMob';s.insertBefore(m,s.firstChild)}
   var c=cur(),t=c?label(c.b):'Tabs',h='<span class="ic">☰</span><span>'+(c&&c.g?'<small style="font-weight:600;color:#c4b5fd;margin-right:6px">'+c.g+' ·</small>':'')+t.replace(/</g,'&lt;')+'</span><span class="car">▼ all tabs</span>';
@@ -14014,9 +14024,9 @@ document.addEventListener('click',function(e){var t=e.target;
   if(document.getElementById('sbMenu')&&!(t.closest&&t.closest('#sbMenu')))close()},true);
 // room for the fixed bars: the filter bar goes right under the tab bar and the page starts under both
 function room(){var s=bar(),c=document.getElementById('ctxbar');if(!s)return;var hs=s.getBoundingClientRect().height,vis=getComputedStyle(s).display!=='none';
-  if(c&&vis){c.style.setProperty('top',hs+'px','important')}
-  var hc=c&&getComputedStyle(c).display!=='none'?c.getBoundingClientRect().height:0;
-  if(vis)document.body.style.setProperty('padding-top',Math.round(hs+hc+22)+'px','important')}
+  if(c&&vis&&c.style.getPropertyValue('top')!==hs+'px'){c.style.setProperty('top',hs+'px','important')}
+  var hc=c&&getComputedStyle(c).display!=='none'?c.getBoundingClientRect().height:0,pt=Math.round(hs+hc+22)+'px';
+  if(vis&&document.body.style.getPropertyValue('padding-top')!==pt)document.body.style.setProperty('padding-top',pt,'important')}
 function tick(){paint();room();try{mo.takeRecords()}catch(e){}}
 var mo=new MutationObserver(function(){clearTimeout(tick._t);tick._t=setTimeout(tick,30)});
 function start(){var s=bar();if(s)mo.observe(s,{subtree:true,attributes:true,attributeFilter:['class','style'],childList:true});var c=document.getElementById('ctxbar');if(c)mo.observe(c,{childList:true,subtree:true});tick()}
