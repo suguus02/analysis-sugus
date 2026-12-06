@@ -2997,7 +2997,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const ov=document.g
 // rev310: the lineup filter of Team Stats also applies to Results (only the sets of the chosen lineups of that team)
 let GT_KEEP=null;
 // ===== Tier List: meta score of every brawler from the drafts of the chosen teams
-const TL={teams:null,map:'',since:'patch',from:'',to:'',open:null,view:'tier'};try{if(store.get('tvt:tlview')==='mu')TL.view='mu'}catch(e){}
+const TL={teams:null,map:'',since:'patch',from:'',to:'',open:null,view:'tier'};try{const v=store.get('tvt:tlview');if(v==='mu'||v==='hm')TL.view=v}catch(e){}
+const HM={met:'wr',sort:''};let HM_MIN=3;try{const h=store.get('tvt:hm');if(h){HM.met=h.met==='pr'?'pr':'wr';if(+h.min)HM_MIN=+h.min}}catch(e){}
 try{const x=JSON.parse(store.get('tvt:tier')||'null');if(x){TL.teams=x.teams||null;TL.map=x.map||'';TL.since=x.since||'patch';TL.from=x.from||'';TL.to=x.to||''}}catch(e){}
 const tlSave=()=>store.set('tvt:tier',JSON.stringify({teams:TL.teams,map:TL.map,since:TL.since,from:TL.from,to:TL.to}));
 const TL_W={pres:.5,wr:.3,prio:.2};
@@ -3095,9 +3096,11 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||tab!=='tie
   const a=t.closest('[data-tlall]');if(a){TL.teams=null;tlSave();renderDetail();return}
   const b=t.closest('[data-tlt]');if(b){const x=b.dataset.tlt;let L=TL.teams&&TL.teams.length?TL.teams.slice():[];const i=L.indexOf(x);if(i>=0)L.splice(i,1);else L.push(x);TL.teams=L.length?L:null;tlSave();renderDetail();return}
   const s=t.closest('[data-tlsince]');if(s){TL.since=s.dataset.tlsince;tlSave();renderDetail();return}
+  const hmm=t.closest('[data-hmmet]');if(hmm){HM.met=hmm.dataset.hmmet;try{store.set('tvt:hm',{met:HM.met,min:HM_MIN})}catch(x){}renderDetail();return}
+  const hms=t.closest('[data-hmsort]');if(hms){HM.sort=HM.sort===hms.dataset.hmsort?'':hms.dataset.hmsort;renderDetail();return}
   const vw=t.closest('[data-tlview]');if(vw){TL.view=vw.dataset.tlview;try{if(TL.view!=='tw')store.set('tvt:tlview',TL.view)}catch(x){}renderDetail();return}
   if(t.closest('[data-tlclr]')){TL.from='';TL.to='';tlSave();renderDetail()}});
-document.addEventListener('change',e=>{const t=e.target;if(!t.closest)return;const s=t.closest('[data-tlmap]');if(s){TL.map=s.value;tlSave();renderDetail();return}
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest)return;const hn=t.closest('[data-hmmin]');if(hn){HM_MIN=+hn.value||3;try{store.set('tvt:hm',{met:HM.met,min:HM_MIN})}catch(x){}renderDetail();return}const s=t.closest('[data-tlmap]');if(s){TL.map=s.value;tlSave();renderDetail();return}
   if(t.matches('[data-tlfrom]')){TL.from=t.value;tlSave();renderDetail();return}if(t.matches('[data-tlto]')){TL.to=t.value;tlSave();renderDetail()}});
 // for the visit log (the access script outside reads where the user is)
 window.__uxState=()=>{let tm='';try{if(view==='stats'){if(tab==='report')tm=RP.team;else if(tab==='stats'||tab==='card'||tab==='scout'){if(scope==='one')tm=curOne();else if(poolTeams&&poolTeams.length)tm=poolTeams.slice(0,4).join(' + ')}}}catch(e){}return {view,tab,team:tm||''}};
@@ -6987,11 +6990,12 @@ function tierTab(){if(TL.view==='tw')return twTab(); // rev368: Twitter has its 
   const rows=tiers.map(([k,rg,f])=>{const L=C.list.filter(f);return `<div class="tl-row tl-${k.toLowerCase()}"><div class="tl-lab"><span class="tl-k">${k}</span><small>${rg}</small><small>${L.length} brawlers</small></div><div class="tl-g">${L.map(tile).join('')||'<span class="msg">—</span>'}</div></div>`}).join('');
   return `<div class="tl-wrap"><div class="tl-ctl">
     <div class="tl-teams"><span class="lbl">Teams</span><button type="button" class="chip" data-tlall aria-pressed="${all}">All teams</button>${chips}</div>
-    <div class="tl-opts"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${TL.view!=='mu'&&TL.view!=='tw'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${TL.view==='mu'}">Matchups</button></span><label class="lbl">Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>
+    <div class="tl-opts"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${TL.view!=='mu'&&TL.view!=='tw'&&TL.view!=='hm'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${TL.view==='mu'}">Matchups</button><button type="button" data-tlview="hm" aria-pressed="${TL.view==='hm'}">Heatmap</button></span><label class="lbl"${TL.view==='hm'?' hidden':''}>Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>
       ${TL.since==='custom'?(()=>{const b=FULL&&FULL.matches&&FULL.matches.length?rangeOf(FULL):{mn:'',mx:''};return `<span class="tl-dates"><label>From <input type="date" data-tlfrom value="${esc(TL.from||'')}" min="${b.mn}" max="${b.mx}"></label><label>To <input type="date" data-tlto value="${esc(TL.to||'')}" min="${b.mn}" max="${b.mx}"></label>${TL.from||TL.to?'<button type="button" class="chip" data-tlclr>Clear</button>':''}</span>`})():''}</div>
     <p class="msg tl-src">${plural(C.nSets,'set')} of ${all?'all the teams':plural(C.teams.length,'team')}${TL.map?' on '+esc(TL.map):''}${TL.since==='custom'?' · '+(TL.from?fmtDate(TL.from):'start')+' – '+(TL.to?fmtDate(TL.to):'today'):''} · meta score = presence (pick + ban rate) 50% + adjusted win rate 30% + pick priority 20% · recent sets and stronger teams weigh more · hover a brawler for the details · ▲▼ = pick rate of the last 7 days vs before · faded = fewer than 5 sets</p></div>
-    ${TL.view==='tw'?twTab(C.SRC||tlSrc(),sel,TL.map):TL.view==='mu'?`<article class="tcard mu-card" id="tc-mu"><header class="tc-head"><div class="tc-id"><div><h3>Brawler matchups</h3></div></div>
-      <button type="button" class="btn quiet" data-cardx="mu" data-cardn="matchups-${esc(TL.map||'all-maps')}" data-noexport="1">Download image</button></header>${nxMatchups(C.SRC||tlSrc(),sel,TL.map)}</article>`:rows}${TL.view!=='mu'&&TL.view!=='tw'&&unseen.length?`<div class="tl-row tl-n"><div class="tl-lab"><span class="tl-k">–</span><small>not picked</small><small>${unseen.length} brawlers</small></div><div class="tl-g">${unseen.map(n=>`<div class="tl-t few">${bimg(n,'tl-i')}<b>${esc(n)}</b><span class="tl-sc">–</span></div>`).join('')}</div></div>`:''}</div>`}
+    ${TL.view==='tw'?twTab(C.SRC||tlSrc(),sel,TL.map):TL.view==='hm'?`<article class="tcard hm-card" id="tc-hm"><header class="tc-head"><div class="tc-id"><div><h3>Brawlers by map</h3></div></div>
+      <button type="button" class="btn quiet" data-cardx="hm" data-cardn="heatmap-${HM.met==='pr'?'pick-rate':'win-rate'}" data-noexport="1">Download image</button></header>${hmTab(C.SRC||tlSrc(),sel)}</article>`:TL.view==='mu'?`<article class="tcard mu-card" id="tc-mu"><header class="tc-head"><div class="tc-id"><div><h3>Brawler matchups</h3></div></div>
+      <button type="button" class="btn quiet" data-cardx="mu" data-cardn="matchups-${esc(TL.map||'all-maps')}" data-noexport="1">Download image</button></header>${nxMatchups(C.SRC||tlSrc(),sel,TL.map)}</article>`:rows}${TL.view!=='mu'&&TL.view!=='tw'&&TL.view!=='hm'&&unseen.length?`<div class="tl-row tl-n"><div class="tl-lab"><span class="tl-k">–</span><small>not picked</small><small>${unseen.length} brawlers</small></div><div class="tl-g">${unseen.map(n=>`<div class="tl-t few">${bimg(n,'tl-i')}<b>${esc(n)}</b><span class="tl-sc">–</span></div>`).join('')}</div></div>`:''}</div>`}
 function pctS(x){return Math.round(x*100)+'%'}
 function howText(){
   const D=M.D,V=VAL,T=D.T,Mp=D.Mp;
@@ -9237,6 +9241,30 @@ function tlDetail(b){const C=TLC||tlCalc(),k=mkey(b),T=C.T,nm=g=>sheetName(g,(ds
     ${tbl('Maps where it does not',mWorst,x=>`${mapc(x)}${wrc(x)}`,'No map under 50% with 3+ sets')}
    </div></div><div class="gm-ft"><button type="button" class="btn" data-gmclose>Close</button></div></div>`}
 function tlDef(){TL.since='custom';if(!TL.from&&!TL.to&&typeof RC!=='undefined'&&RC.from&&RC.to){TL.from=RC.from;TL.to=RC.to}}
+
+// rev377: Heatmap view of Tier List: one row per brawler, one column per map, every cell = sets of the chosen teams with that brawler on that map
+function hmCalc(SRC,sel){const D2=Object.assign({},ds,{matches:SRC||[]}),C={},B={},Mn={};
+  for(const t of sel)for(const x of Engine.setList(D2,DB,t,null)){if(x.s||!(x.win===1||x.win===0)||!x.map)continue;const mp=x.map;Mn[mp]=(Mn[mp]||0)+1;
+    for(const b of new Set((x.mine||[]).filter(Boolean))){const k=b+'\u0001'+mp,e=C[k]||(C[k]={n:0,w:0});e.n++;e.w+=x.win;const f=B[b]||(B[b]={n:0,w:0});f.n++;f.w+=x.win}}
+  const rk=rotKeys(),maps=Object.keys(Mn).filter(m=>!rk.size||rk.has(mkey(m))||Mn[m]>=5);
+  const md=m=>modeOfMap(m)||'~';maps.sort((a,b)=>md(a)<md(b)?-1:md(a)>md(b)?1:Mn[b]-Mn[a]||(a<b?-1:1));
+  return {C,B,Mn,maps}}
+function hmCell(e,N,met,b,m){if(!e||e.n<HM_MIN)return '<td class="hh-c mu-g"><span class="h2-x">/</span></td>';
+  const t=`${esc(nx.tc(b))} on ${esc(m)}: ${e.w}-${e.n-e.w} in ${e.n} sets · picked in ${e.n} of ${N} sets`;
+  if(met==='pr'){const v=e.n/N;return `<td class="hh-c mu-g" title="${t}"><span class="h2 hm-p"><b style="color:${v>=.2?'#38bdf8':v>=.1?'#7dd3fc':'#bae6fd'}">${Math.round(100*v)}%</b><small>${e.n} of ${N}</small><small>sets</small></span></td>`}
+  const p=e.w/e.n,k=p>.5?'g':p<.5?'r':'o';
+  return `<td class="hh-c mu-g" title="${t}"><span class="h2 ${k}"><b>${Math.round(100*p)}%</b><small>${e.w}-${e.n-e.w}</small><small>${e.n} set${e.n===1?'':'s'}</small></span></td>`}
+function hmTab(SRC,sel){const H=hmCalc(SRC,sel),met=HM.met==='pr'?'pr':'wr';
+  if(!H.maps.length)return '<p class="msg">No sets</p>';
+  let rows=Object.keys(H.B).filter(b=>H.B[b].n>=HM_MIN);
+  const val=(b,m)=>{const e=H.C[b+'\u0001'+m];if(!e||e.n<HM_MIN)return -1;return met==='pr'?e.n/H.Mn[m]:e.w/e.n};
+  if(HM.sort&&H.maps.includes(HM.sort))rows.sort((a,b)=>val(b,HM.sort)-val(a,HM.sort)||H.B[b].n-H.B[a].n);
+  else rows.sort((a,b)=>H.B[b].n-H.B[a].n||(a<b?-1:1));
+  const head=H.maps.map(m=>{const mo=modeOfMap(m),mi=IMGS['mode'+mkey(mo)];return `<th class="mu-ch hm-m${HM.sort===m?' on':''}" data-hmsort="${esc(m)}" title="${esc(m)} · ${H.Mn[m]} sets">${mi?`<img class="hm-mo" src="${mi}" alt="">`:''}<span>${esc(m)}</span><small>${H.Mn[m]} sets</small></th>`}).join('');
+  const rowH=b=>{const e=H.B[b],v=e.w/e.n,c=v>=.55?'#7ee2a0':v<.45?'#ff8a80':'#ffc861';return `<th class="mu-gt"><small>Sets: ${e.n}</small><b style="color:${c}">WR: ${Math.round(100*v)}%</b></th><th class="mu-gw" title="${esc(b)}">${bimg(b,'mu-bi')}<b class="mu-gn">${esc(nx.tc(b))}</b></th>`};
+  const body=rows.map(b=>`<tr>${rowH(b)}${H.maps.map(m=>hmCell(H.C[b+'\u0001'+m],H.Mn[m],met,b,m)).join('')}</tr>`).join('');
+  return `<div class="hm-bar"><span class="seg2"><button type="button" data-hmmet="wr" aria-pressed="${met==='wr'}">Win rate</button><button type="button" data-hmmet="pr" aria-pressed="${met==='pr'}">Pick rate</button></span><label class="hm-min">Min. sets <select data-hmmin>${[2,3,5,8].map(n=>`<option${n===HM_MIN?' selected':''}>${n}</option>`).join('')}</select></label>${HM.sort?'<button type="button" class="chip" data-hmsort="">Sort by picks</button>':''}</div>
+  <div class="mu-w mu-vG hm-w"><table class="mu hm-t"><tr><th class="mu-c mu-gh" colspan="2"><span>Total sets and WR</span></th>${head}</tr>${body}</table></div>`}
 
 
 /* rev215: the Twitter recaps only count sets between two Worlds teams (other tournaments that the same day are left out) */
@@ -14799,6 +14827,15 @@ html body #tc-tw .sg-tm .sg-vs:not(#_):not(#__){max-width:440px;white-space:nowr
 /* rev371: content scaled to fit the picture */
 
 html body #tc-tw .td-sl .td-sm:not(#_):not(#__){align-self:center;font-size:13px;font-weight:700;opacity:.8;padding:0 6px}
+html body .hm-min:not(#_):not(#__){display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
+html body .hm-min select:not(#_):not(#__){height:32px;padding:0 8px;font-size:13px;width:auto}
+html body .hm-bar:not(#_):not(#__){display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}
+html body .hm-w:not(#_):not(#__){overflow:auto;max-height:80vh}
+html body .hm-t th.hm-m:not(#_):not(#__){width:60px;min-width:60px;max-width:60px;vertical-align:bottom;cursor:pointer;line-height:1.15;white-space:normal;padding:4px 2px}
+html body .hm-t th.hm-m.on:not(#_):not(#__){box-shadow:inset 0 -3px 0 var(--acc,#38bdf8)}
+html body .hm-t th.hm-m span:not(#_):not(#__){display:block;font-size:10.5px;font-weight:700;word-break:normal;overflow-wrap:normal;hyphens:none;text-transform:none;letter-spacing:0}
+html body .hm-t th.hm-m small:not(#_):not(#__){display:block;font-size:10px;opacity:.6;font-weight:500;margin-top:2px}
+html body .hm-mo:not(#_):not(#__){width:20px;height:20px;display:block;margin:0 auto 4px;object-fit:contain}
 /*TWNEW*/
 html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-wr,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tz-d,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-g i,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tm-b small,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-h small,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-maps>small,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tp-s.fav b,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tp-s.fav em,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tk-3 span.hit,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tk-3 span.hit b,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-ml span.hit{color:#06112b!important}
 html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-m b,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-m span{color:#06112b!important}
