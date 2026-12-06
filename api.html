@@ -1769,7 +1769,7 @@ function processRows(rows,db,opts){
     const [dd,mm,yy]=ds0.split('-');const d=yy+'-'+mm.padStart(2,'0')+'-'+dd.padStart(2,'0');
     let y=rr==='VICTORY'?1:rr==='DEFEAT'?0:0.5;if(fl&&y!==0.5)y=1-y;
     const ty0=(opts.typeCol!=null?t(r[opts.typeCol]).toLowerCase():''),nc0=/^(no ?cuenta|ignorar?|ignore|bug|no count)$/.test(ty0.trim());
-    const m={d,ty:ty0,nc:nc0?1:0,...(r[34]==='SET'?{fs:1}:{}),m:t(r[2]),a:sideTeam(A.pl,A.nm,tag2team,dbt,official,alias,rk),xa:LAST_AMB,b:sideTeam(B.pl,B.nm,tag2team,dbt,official,alias,rk),xb:LAST_AMB,y,ba:A.br,bb:B.br,ta:A.pl,tb:B.pl,...(A.bn.some(Boolean)||B.bn.some(Boolean)?{na:A.bn,nb:B.bn}:{}),...(t(r[32])?{gs:[t(r[32])]}:{}),...(r[33]?{u:Date.parse(r[33])||0}:{}),i:idx,t:tm?((s=>s<18000?s+86400:s)(secs(tm))):idx,ht:tm?1:0};
+    const m={d,ty:ty0,nc:nc0?1:0,...(r[34]==='SET'?{fs:1}:{}),...(r[35]?{evn:String(r[35])}:{}),m:t(r[2]),a:sideTeam(A.pl,A.nm,tag2team,dbt,official,alias,rk),xa:LAST_AMB,b:sideTeam(B.pl,B.nm,tag2team,dbt,official,alias,rk),xb:LAST_AMB,y,ba:A.br,bb:B.br,ta:A.pl,tb:B.pl,...(A.bn.some(Boolean)||B.bn.some(Boolean)?{na:A.bn,nb:B.bn}:{}),...(t(r[32])?{gs:[t(r[32])]}:{}),...(r[33]?{u:Date.parse(r[33])||0}:{}),i:idx,t:tm?((s=>s<18000?s+86400:s)(secs(tm))):idx,ht:tm?1:0};
     const key=d+'~'+m.m+'~'+A.pl.join('|')+'#'+A.br.join('|')+'~'+B.pl.join('|')+'#'+B.br.join('|'),o=fl;
     let g=groups.get(key);if(!g){g=[[],[]];groups.set(key,g)}g[o].push(m);
   }
@@ -1793,7 +1793,7 @@ function processRows(rows,db,opts){
       if(!newFmt){matches.push(Object.assign({},m,{w:m.y===1?1:0,l:m.y===0?1:0,dr:m.y===0.5?1:0,sc:''}));continue}
       if(!cur||cur.n>=9||cur.w>=2||cur.l>=2||(m.ht&&cur.ht&&m.t-cur.last>900)){ // a set ends when one side has 2 wins (Bo3), after 15 min without a game or after 9 games (draws are replayed): a rematch with the same comps is a new set
       cur=Object.assign({},m,{w:0,l:0,dr:0,n:0,last:m.t});matches.push(cur)}
-      cur.n++;cur.last=m.t;if(cur.n>1&&!cur.na&&m.na){cur.na=m.na;cur.nb=m.nb}if(cur.n>1&&m.gs)cur.gs=(cur.gs||[]).concat(m.gs);if(m.u&&(!cur.u||m.u>cur.u))cur.u=m.u;cur.q=(cur.q||'')+(m.y===1?'W':m.y===0?'L':'D');if(m.y===1)cur.w++;else if(m.y===0)cur.l++;else cur.dr++;
+      cur.n++;cur.last=m.t;if(!cur.evn&&m.evn)cur.evn=m.evn;if(m.fs)cur.fs=1;if(cur.n>1&&!cur.na&&m.na){cur.na=m.na;cur.nb=m.nb}if(cur.n>1&&m.gs)cur.gs=(cur.gs||[]).concat(m.gs);if(m.u&&(!cur.u||m.u>cur.u))cur.u=m.u;cur.q=(cur.q||'')+(m.y===1?'W':m.y===0?'L':'D');if(m.y===1)cur.w++;else if(m.y===0)cur.l++;else cur.dr++;
     }
   }
   for(const m of matches){
@@ -3022,13 +3022,16 @@ const TW_LOGO='assets/b29839f311be.webp';
 const TWS={th:1,mode:'mu',day:'',ty:'all',wp:'1',ms:{from:'2026-11-03',bty:'all',day:'',dty:'tournament'}};try{Object.assign(TWS.ms,JSON.parse(store.get('tvt:twms')||'{}')||{})}catch(e){}try{const v=store.get('tvt:twth');TWS.th=v?(isNaN(+v)?v:+v):1}catch(e){}
 // rev207: each Twitter section has its own dates and game type (independent from the page period)
 const TWR=(()=>{let o={};try{o=JSON.parse(store.get('tvt:twrg')||'{}')||{}}catch(e){}return o})();
-const twTyL=t=>t==='tournament'?'TOURNAMENT':t==='friendly'?'SCRIMS':'ALL GAMES';
+const twTyL=t=>t==='ev'?esc(String(TWS.ev||'').toUpperCase()):t==='tournament'?'TOURNAMENT':t==='friendly'?'SCRIMS':'ALL GAMES';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twrg]');if(!b)return;const [k,a]=b.dataset.twrg.split('.'),R=twRg(k),r=TWR[k];
   if(a==='one')r.to=R.f;else if(a==='last'){r.from=R.last;r.to=R.last}else if(a==='since'){r.from='2026-11-03';r.to=''}else if(a.startsWith('ty='))r.ty=a.slice(3);twRgSave();renderDetail()});
 document.addEventListener('change',e=>{const b=e.target.closest&&e.target.closest('[data-twrgi]');if(!b)return;const [k,f]=b.dataset.twrgi.split('.');twRg(k);const r=TWR[k];r[f]=b.value;
   if(f==='from'&&r.to&&r.to<r.from)r.to=r.from;if(f==='to'&&r.from&&r.to&&r.to<r.from)r.from=r.to;twRgSave();renderDetail()});
 const twFdR=(a,b)=>{const MO=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],fd=d=>{if(!d)return '';const [y,m,dd]=String(d).slice(0,10).split('-');return (+dd)+' '+MO[(+m)-1]+' '+y};return a===b?fd(a):fd(a)+' — '+fd(b)};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twm]');if(!b)return;TWS.mode=b.dataset.twm;renderDetail()});
+// rev365: tournament chosen in the Twitter tab (names given in Games)
+try{TWS.ev=store.get('tvt:twev')||''}catch(e){TWS.ev=''}
+document.addEventListener('change',e=>{const b=e.target.closest&&e.target.closest('[data-twev]');if(!b)return;TWS.ev=b.value;try{store.set('tvt:twev',TWS.ev)}catch(x){}renderDetail()});
 document.addEventListener('change',e=>{const b=e.target.closest&&e.target.closest('[data-twday]');if(!b)return;TWS.day=b.value;renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twth]');if(!b)return;TWS.th=isNaN(+b.dataset.twth)?b.dataset.twth:+b.dataset.twth;try{store.set('tvt:twth',String(TWS.th))}catch(x){}renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-twms]');if(!b)return;const [k,v]=b.dataset.twms.split('=');TWS.ms[k]=v;try{store.set('tvt:twms',JSON.stringify(TWS.ms))}catch(x){}renderDetail()});
@@ -3091,7 +3094,7 @@ let _fwT=null,_fwV='';
 // rev357: your manual changes (type of a game, hidden games, an extra account joined to a player). Saved in Supabase (table cambios); the games themselves are never changed.
 let RAWM=null,SAVEAT=0,SAVEP=null;
 let CX=(()=>{let L=[];try{L=JSON.parse(localStorage.getItem('tvt:cx')||'[]')||[]}catch(e){}return cxIdx(L)})();let GMED=null;
-const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TIME'],GM_CH=100;
+const GM_HS=['DATE','MODE','MAP','RESULT','A1','TAG','A2','TAG','A3','TAG','BRAWLER A1','BRAWLER A2','BRAWLER A3','B1','TAG','B2','TAG','B3','TAG','BRAWLER B1','BRAWLER B2','BRAWLER B3','TYPE','TOURNAMENT','TIME'],GM_CH=100;
 let GMR=null,GMRk='',GMRl=false;let GMQ=0;const GSC={knockout:'#f6861e',heist:'#d54ad0',hotzone:'#e3243b',brawlball:'#8ca0e0',bounty:'#00cfff',gemgrab:'#9a3df3',wipeout:'#c8a2ff',duels:'#b0b0b0',basketbrawl:'#ffb347'};const GMS={q:'',ty:'all',reg:'*',p:0};
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='gmQ'){GMS.q=e.target.value;GMS.p=0;clearTimeout(gmPaint._t);gmPaint._t=setTimeout(()=>gmPaint(),180)}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gms],[data-gmpg]');if(!t)return;
@@ -4138,7 +4141,7 @@ async function readPicks(mcp){ // Picks sheet: B = selected teams (+ tournament 
     return Object.keys(off).length>=2?{off,missing,types,tags,players:plr,selected:selT,meta,known,rank}:null;
   }catch(e){return null}
 }
-function convRow(r){const o=new Array(26).fill('');o[0]=r[23]||'';o[1]=r[0]||'';o[2]=r[2]||'';o[3]=r[3]||'';for(let i=4;i<=21;i++)o[i]=r[i]||'';o[22]=r[22]||'';if((r[25]||r[26]||r[27]||r[28]||r[29]||r[30]||r[31])){for(let i=25;i<=30;i++)o[i+1]=r[i]||'';o[32]=r[31]||''}if(/^\d{4}-\d\d-\d\dT/.test(r[24]||''))o[33]=r[24];if(r[40]==='SET')o[34]='SET';return o}
+function convRow(r){const o=new Array(26).fill('');o[0]=r[23]||'';o[1]=r[0]||'';o[2]=r[2]||'';o[3]=r[3]||'';for(let i=4;i<=21;i++)o[i]=r[i]||'';o[22]=r[22]||'';if((r[25]||r[26]||r[27]||r[28]||r[29]||r[30]||r[31])){for(let i=25;i<=30;i++)o[i+1]=r[i]||'';o[32]=r[31]||''}if(/^\d{4}-\d\d-\d\dT/.test(r[24]||''))o[33]=r[24];if(r[40]==='SET')o[34]='SET';if(r[42])o[35]=String(r[42]);return o}
 async function syncSheet(full){
   if(sheetBusy||busy)return;sheetBusy=true;sheetBtns(true);
   try{
@@ -5602,7 +5605,7 @@ async function gmLoad(soft){if(GMRl)return;GMRl=true;try{const c=RAWM||await idb
     const out=[],K=cxKeys(rows);const AD={};for(const a of CX.add){AD[rows.length]=a.id;K.push(a.k);rows=rows.concat([a.row])}for(let ri=0;ri<rows.length;ri++){const r0=rows[ri];const d=gmIso(r0[0]);if(!d)continue;const k=K[ri],hid=!!CX.hide[k],r=cxRow(r0,true,k);const side=o=>[0,1,2].map(i=>{const t=String(r[o+1+2*i]||'').toUpperCase();return {n:String(r[o+2*i]||''),t,t0:String(r0[o+1+2*i]||'').toUpperCase(),b:String(r[(o===4?10:19)+i]||''),tm:tm[t]||''}});
       const A=side(4),B=side(13),res=String(r[3]||'').toLowerCase(),ty=String(r[22]||'').toLowerCase();
       const s=[...A,...B].map(p=>p.n+' '+p.t+' '+p.tm).join(' ').toLowerCase();
-      out.push({d,tm:String(r[23]||'').slice(0,5),u:String(r[24]||''),mode:String(r[1]||''),map:String(r[2]||''),res,ty,ty0:String(r0[22]||'').toLowerCase(),k,hid,fs:!!CX.set[k],add:AD[ri]||0,A,B,s:s+' '+[...A,...B].map(p=>p.t0).join(' ').toLowerCase()})}
+      out.push({d,tm:String(r[23]||'').slice(0,5),u:String(r[24]||''),mode:String(r[1]||''),map:String(r[2]||''),res,ty,ev:String(r[42]||''),ev0:String(r0[42]||''),ty0:String(r0[22]||'').toLowerCase(),k,hid,fs:!!CX.set[k],add:AD[ri]||0,A,B,s:s+' '+[...A,...B].map(p=>p.t0).join(' ').toLowerCase()+' '+String(r[42]||'').toLowerCase()})}
     out.sort((x,y)=>(y.d+(y.u||y.tm)).localeCompare(x.d+(x.u||x.tm)));out.forEach((g,i)=>g.i=i);GMR=out;GMR.cx=CX.sig;GMRk=(FULL&&FULL.sheetRows)||rows.length}catch(e){GMR=[]}
   GMRl=false;if(typeof tab!=='undefined'&&tab==='games'){if(soft&&document.querySelector('#gmBody .gs-in'))gmPatch();else gmPaint(true)}gmBarSync()}
 function gmMode(m){m=String(m||'');return m.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())}
@@ -5615,7 +5618,7 @@ function gmSide(S,q){const tms=S.map(p=>p.tm).filter(Boolean),tc={};tms.forEach(
 // rev356: the list is drawn as blocks of 250 rows; the browser only paints the blocks on screen (Ctrl+F still finds all). Column widths are fixed from the longest text, so adding blocks never re-measures the whole list.
 function gmEd(){return window.__ROLE==='Admin'}
 function gmHs(){return gmEd()?GM_HS.concat(['','']):GM_HS}
-function gmCells(g){const c=[g.d.split('-').reverse().join('-'),g.mode||'',g.map||'',g.res||''];for(const S of [g.A,g.B]){for(let i=0;i<3;i++){const p=S[i]||{};c.push(p.n||'',p.t||'')}for(let i=0;i<3;i++)c.push((S[i]||{}).b||'')}c.push(g.ty||'',g.tm||'');if(gmEd())c.push(g.add?'':g.fs?'✓ Set':'Set',g.add?'Delete':g.hid?'Show':'Hide');return c}
+function gmCells(g){const c=[g.d.split('-').reverse().join('-'),g.mode||'',g.map||'',g.res||''];for(const S of [g.A,g.B]){for(let i=0;i<3;i++){const p=S[i]||{};c.push(p.n||'',p.t||'')}for(let i=0;i<3;i++)c.push((S[i]||{}).b||'')}c.push(g.ty||'',g.ev||'',g.tm||'');if(gmEd())c.push(g.add?'':g.fs?'✓ Set':'Set',g.add?'Delete':g.hid?'Show':'Hide');return c}
 // rev357: TYPE and the tags can be clicked (Admin); a small corner mark shows what you changed; hidden games are struck through
 function gmLine(g){const r=/^vic|^win/.test(g.res)?'v':/^def|^los/.test(g.res)?'d':'',mc=GSC[String(g.mode||'').toLowerCase()]||'#d9d9d9',c=gmCells(g),ed=gmEd();
   const P=[...g.A.slice(0,3),...g.B.slice(0,3)],tagAt={5:0,7:1,9:2,14:3,16:4,18:5};
@@ -5626,9 +5629,10 @@ function gmLine(g){const r=/^vic|^win/.test(g.res)?'v':/^def|^los/.test(g.res)?'
     else if(i in tagAt){const p=P[tagAt[i]]||{},ch=p.t0&&p.t0!==p.t;h+=`<td class="${ed?'gs-tg':''}${ch?' gs-ed':''}"${ch?` title="Real account ${esc(p.t0)}"`:''}>${esc(c[i])}</td>`}
     else if(i===22){const ch=g.ty!==g.ty0;h+=`<td class="${ed?'gs-ty':''}${ch?' gs-ed':''}"${ch?` title="The API says ${esc(g.ty0)}"`:''}>${esc(c[i])}</td>`}
     else if(i===0&&g.add)h+=`<td class="gs-addd" title="Added by you">${esc(c[i])}</td>`;
-    else if(i===24&&g.add)h+=`<td></td>`;
-    else if(i===24)h+=`<td class="gs-st${g.fs?' gs-ed on':''}"${g.fs?' title="Counts as a set"':''}>${esc(c[i])}</td>`;
-    else if(i===25)h+=`<td class="gs-hd">${esc(c[i])}</td>`;
+    else if(i===23){const ch=g.ev!==g.ev0;h+=`<td class="${ed?'gs-ev':''}${ch?' gs-ed':''}">${esc(c[i])}</td>`}
+    else if(i===25&&g.add)h+=`<td></td>`;
+    else if(i===25)h+=`<td class="gs-st${g.fs?' gs-ed on':''}"${g.fs?' title="Counts as a set"':''}>${esc(c[i])}</td>`;
+    else if(i===26)h+=`<td class="gs-hd">${esc(c[i])}</td>`;
     else h+=`<td>${esc(c[i])}</td>`}
   return h+'</tr>'}
 function gmWidths(L){const cv=gmWidths.cv||(gmWidths.cv=document.createElement('canvas')),x=cv.getContext('2d');
@@ -5643,7 +5647,7 @@ function gmTable(){const L=gmRows(),my=++GMQ;GMED=GMED||{};GMED.L=L;const pos=GM
   const W=gmWidths(L),cg=gmCols(W),tw=W.reduce((a,b)=>a+b,0);
   if(L.length>first)setTimeout(function more(o){return function(){if(my!==GMQ)return;const w=document.querySelector('#gmBody .gs-in');if(!w)return;let h='',e=o;while(e<L.length&&e<o+GM_CH*8){h+=gmChunk(L,e,cg);e+=GM_CH}w.insertAdjacentHTML('beforeend',h);if(e<L.length)setTimeout(more(e),16)}}(first),40);
   let body='';for(let o=0;o<Math.min(first,L.length);o+=GM_CH)body+=gmChunk(L,o,cg);
-  const nh=L.filter(g=>g.hid).length;return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}${nh?` · ${num(nh)} hidden`:''}${gmEd()&&GMS.q.trim()?`<span class="gm-bulk">Mark the ${num(L.length)} shown as <button type="button" data-gmbulk="tournament">Tournament</button><button type="button" data-gmbulk="friendly">Friendly</button><button type="button" data-gmbulk="api">As the API says</button></span>`:''}</div><div class="gs-wrap"><div class="gs-in" style="width:${tw}px"><table class="gs-t gs-h" data-nr="0">${cg}<thead><tr>${gmHs().map(h=>`<th>${h}</th>`).join('')}</tr></thead></table>${body}</div></div>`}
+  const nh=L.filter(g=>g.hid).length;return `<div class="gm-cnt">${num(L.length)} ${L.length===1?'game':'games'}${nh?` · ${num(nh)} hidden`:''}${gmEd()&&GMS.q.trim()?`<span class="gm-bulk">Mark the ${num(L.length)} shown as <button type="button" data-gmbulk="tournament">Tournament</button><button type="button" data-gmbulk="friendly">Friendly</button><button type="button" data-gmbulk="api">As the API says</button><span class="gm-bsep">Tournament name</span><input id="gmEvQ" class="gm-evq" list="gmEvL" autocomplete="off"><button type="button" data-gmbulk="ev">Apply</button>${gmEvList()}</span>`:''}</div><div class="gs-wrap"><div class="gs-in" style="width:${tw}px"><table class="gs-t gs-h" data-nr="0">${cg}<thead><tr>${gmHs().map(h=>`<th>${h}</th>`).join('')}</tr></thead></table>${body}</div></div>`}
 function gmsHTML(){const k=(FULL&&FULL.sheetRows)||0;if((!GMR||k!==GMRk||GMR.cx!==CX.sig)&&!GMRl)gmLoad();
   const regs=[...new Set(Object.values(REGION||{}).map(normReg).filter(Boolean))].sort(regOrd);
   const seg=(key,opts)=>`<span class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-gms="${key}=${esc(v)}" aria-pressed="${GMS[key]===v}">${esc(l)}</button>`).join('')}</span>`;
@@ -5653,13 +5657,14 @@ function gmPaint(full){const b=document.getElementById('gmBody');if(!b){return}b
 //   type  : clave = game key, valor = 'tournament' | 'friendly'
 //   hide  : clave = game key (the game counts nowhere; Games still lists it, struck through)
 //   alias : clave = an account tag, valor = the tag it is replaced by (an extra account of a player we already follow)
-function cxIdx(L){const o={list:L||[],type:{},hide:{},alias:{},set:{},add:[]};for(const c of o.list){if(c.tipo==='add'){try{const r=JSON.parse(c.valor);if(Array.isArray(r)&&r.length>24)o.add.push({id:c.id,k:c.clave,row:r})}catch(e){}continue}if(o[c.tipo])o[c.tipo][c.clave]=c.valor||'1'}o.sig=o.list.map(c=>c.id+':'+c.tipo+':'+c.clave+':'+c.valor).sort().join(',');return o}
+function cxIdx(L){const o={list:L||[],type:{},hide:{},alias:{},set:{},add:[],event:{}};for(const c of o.list){if(c.tipo==='add'){try{const r=JSON.parse(c.valor);if(Array.isArray(r)&&r.length>24)o.add.push({id:c.id,k:c.clave,row:r})}catch(e){}continue}if(o[c.tipo])o[c.tipo][c.clave]=c.valor||'1'}o.sig=o.list.map(c=>c.id+':'+c.tipo+':'+c.clave+':'+c.valor).sort().join(',');return o}
 function cxKey(r){const T=[5,7,9,14,16,18].map(i=>String(r[i]||'').toUpperCase()).sort().join(',');return String(r[0]||'')+' '+String(r[23]||'')+'|'+T}
 // the same game key can repeat (old rows have no time): the 2nd, 3rd… copy gets #2, #3… in the order of the rows
 function cxKeys(rows){const n=new Map();return rows.map(r=>{let k=cxKey(r);if(!String(r[23]||'').trim()){k+='|'+[1,2,3,10,11,12,19,20,21].map(i=>r[i]||'').join(',');const c=(n.get(k)||0)+1;n.set(k,c);if(c>1)k+='#'+c}return k})}
 function cxApply(rows){if(!CX.list.length)return rows;const K=cxKeys(rows),out=[];for(let i=0;i<rows.length;i++){const o=cxRow(rows[i],false,K[i]);if(o)out.push(o)}for(const a of CX.add){const o=cxRow(a.row,false,a.k);if(o)out.push(o)}return out}
 function cxRow(r,keep,k){if(!CX.list.length)return r;if(CX.hide[k]&&!keep)return null;const ty=CX.type[k],al=CX.alias;let o=r;
   for(const i of [5,7,9,14,16,18]){const g=String(r[i]||'').toUpperCase();if(al[g]){if(o===r)o=r.slice();o[i]=al[g]}}
+  const ev=CX.event[k];if(ev!=null){if(o===r)o=r.slice();if(ev==='-')o[42]='';else{o[42]=ev;if(!ty)o[22]='tournament'}}
   if(ty){if(o===r)o=r.slice();o[22]=ty}if(CX.set[k]){if(o===r)o=r.slice();o[40]='SET'}return o}
 async function cxLoad(){if(!SB||!SB.on)return CX;try{const r=await sbGet('cambios?select=*&order=id.asc');const L=await r.json();if(Array.isArray(L)){CX=cxIdx(L);try{localStorage.setItem('tvt:cx',JSON.stringify(L))}catch(e){}}}catch(e){}return CX}
 async function sbSend(method,path,body,extra){const tok=sbTok();const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},tok?{'x-sesion':tok}:{},extra||{}),body:body==null?undefined:JSON.stringify(body),cache:'no-store'});
@@ -5683,13 +5688,14 @@ function cxAlias(tag,to){tag=String(tag||'').toUpperCase();to=String(to||'').toU
   if(!to||to===tag){if(c)cxWrite([],[c.id]);return}if(!/^#[0-9A-Z]{3,}$/.test(to)){gmMsg('That is not a tag.');return}cxWrite([{tipo:'alias',clave:tag,valor:to,info:''}],[])}
 // rev357: after a change only the rows on the page are redrawn (the list keeps its place)
 function gmPatch(){const B=document.getElementById('gmBody');if(!B||!GMR)return;for(const tr of B.querySelectorAll('tr[data-gi]')){const g=GMR[+tr.dataset.gi];if(!g)continue;const h=gmLine(g);if(tr.outerHTML!==h)tr.outerHTML=h}}
-function gmBarSync(){const b=document.querySelector('.gm-cxb');if(b)b.textContent='My changes ('+CX.list.length+')';const p=document.getElementById('gmCxP');if(p)p.outerHTML=gmCxList()}
+function gmBarSync(){const b=document.querySelector('.gm-cxb[data-gmcx]');if(b)b.textContent='My changes ('+CX.list.length+')';const p=document.getElementById('gmCxP');if(p)p.outerHTML=gmCxList()}
 function gmGame(el){const tr=el.closest('tr[data-gi]');return tr&&GMR?GMR[+tr.dataset.gi]:null}
 function gmTagName(tag){try{return sheetName(tag,'')}catch(e){return ''}}
 // the list of your changes, newest first, each one can be undone
 function gmCxList(){const L=[...CX.list].sort((a,b)=>b.id-a.id);const fmt=s=>{const m=String(s||'').match(/^(\d{4})-(\d\d)-(\d\d) (.*)$/);return m?m[3]+'-'+m[2]+'-'+m[1]+' · '+m[4]:String(s||'')};
   const row=c=>{let what;if(c.tipo==='type')what=`<b>${esc(c.valor==='tournament'?'Tournament':'Friendly')}</b><span>${esc(fmt(c.info))}</span>`;
     else if(c.tipo==='hide')what=`<b>Hidden</b><span>${esc(fmt(c.info))}</span>`;
+    else if(c.tipo==='event')what=`<b>${esc(c.valor==='-'?'No tournament':c.valor)}</b><span>${esc(fmt(c.info))}</span>`;
     else if(c.tipo==='add')what=`<b>Added game</b><span>${esc(fmt(c.info))}</span>`;
     else if(c.tipo==='set')what=`<b>Counts as set</b><span>${esc(fmt(c.info))}</span>`;
     else{const n=gmTagName(c.valor);what=`<b>Same player</b><span>${esc(c.clave)} → ${esc(c.valor)}${n?' · '+esc(n):''}</span>`}
@@ -5712,13 +5718,15 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('[data-gmadd]')){gmAddOpen();return}
   const u=t.closest('[data-gmundo]');if(u){u.disabled=true;cxWrite([],[+u.dataset.gmundo]);return}
   const bk=t.closest('[data-gmbulk]');if(bk){const L=(GMED&&GMED.L)||[];if(!L.length)return;const to=bk.dataset.gmbulk;
+    if(to==='ev'){const v=(document.getElementById('gmEvQ')||{}).value||'';cxSetEvent(L,v.trim());return}
     if(to==='api'){const drop=L.map(g=>cxFind('type',g.k)).filter(Boolean).map(c=>c.id);if(drop.length)cxWrite([],drop);return}cxSetType(L,to);return}
   const td=t.closest('td');if(!td)return;const g=gmGame(td);if(!g)return;
+  if(td.classList.contains('gs-ev')){gmEvBox(td,g);return}
   if(td.classList.contains('gs-ty')){cxSetType([g],g.ty==='tournament'?'friendly':'tournament');return}
   if(td.classList.contains('gs-hd')){if(g.add){cxWrite([],[g.add]);return}cxHide(g,!g.hid);return}
   if(td.classList.contains('gs-st')){cxSet(g,!g.fs);return}
   if(td.classList.contains('gs-tg')){const idx=[...td.parentNode.children].indexOf(td),map={5:0,7:1,9:2,14:3,16:4,18:5},P=[...g.A.slice(0,3),...g.B.slice(0,3)],p=P[map[idx]];if(p&&p.t0)gmAliasBox(td,g,p)}});
-document.addEventListener('keydown',e=>{const d=document.getElementById('gmAl');if(!d)return;if(e.key==='Escape')gmAliasClose();else if(e.key==='Enter'&&e.target.id==='gmAlI'){e.preventDefault();cxAlias(d.__tag,e.target.value);gmAliasClose()}});
+document.addEventListener('keydown',e=>{const d=document.getElementById('gmAl');if(!d)return;if(e.key==='Escape')gmAliasClose();else if(e.key==='Enter'&&e.target.id==='gmEvI'&&d.__g){e.preventDefault();cxSetEvent([d.__g],e.target.value);gmAliasClose()}else if(e.key==='Enter'&&e.target.id==='gmAlI'){e.preventDefault();cxAlias(d.__tag,e.target.value);gmAliasClose()}});
 // rev364: add a game by hand (games the API no longer gives). Saved as a change; the page treats it like any other game.
 const GM_TZ={NA:'America/Chicago',SA:'America/Sao_Paulo',EMEA:'Europe/Madrid',APAC:'Asia/Tokyo',CHINA:'Asia/Shanghai'};
 function gmTzOf(tags){let r=String(mxRegOf('',tags)||'').toUpperCase();try{r=String(normReg(r)||r).toUpperCase()}catch(e){}
@@ -5737,7 +5745,8 @@ function gmAddHTML(k){const L=GMED.addL||(GMED.addL=gmAddLists()),modes=Object.k
   <div class="gma-top"><label><span class="gma-l">DATE</span><input type="date" data-f="date" value="${esc(dd)}"></label><label><span class="gma-l">TIME</span><input type="time" data-f="time" value="${esc(k.time||'')}"></label>
   <label><span class="gma-l">MODE</span><select data-f="mode" style="background:${mc}">${modes.map(m=>opt(m,md)).join('')}</select></label>
   <label><span class="gma-l">MAP</span><input data-f="map" list="gmaM" value="${esc(k.map||'')}" autocomplete="off"></label>
-  <label><span class="gma-l">TYPE</span><select data-f="type">${opt('friendly',k.type||'friendly')}${opt('tournament',k.type)}</select></label></div>
+  <label><span class="gma-l">TYPE</span><select data-f="type">${opt('friendly',k.type||'friendly')}${opt('tournament',k.type)}</select></label>
+  <label><span class="gma-l">TOURNAMENT</span><input data-f="ev" list="gmEvL" value="${esc(k.ev||'')}" autocomplete="off"></label></div>${gmEvList()}
   <div class="gma-mid">${side('A')}<div class="gma-res"><span class="gma-l">RESULT A</span><select data-f="res"><option value="">–</option>${['victory','defeat','draw'].map(v=>opt(v,k.res)).join('')}</select></div>${side('B')}</div>
   <div class="gma-err"${k.err?'':' hidden'}>${esc(k.err||'')}</div>
   <div class="gma-btns"><button type="button" class="gma-ok" data-gma="save">Save</button><button type="button" data-gma="next">Save and next game of this set</button><button type="button" data-gma="x">Cancel</button></div>
@@ -5750,7 +5759,7 @@ function gmAddMaps(){const f=document.getElementById('gmAdd');if(!f)return;const
 function gmAddTag(v){v=String(v||'').trim();const m=v.match(/#[0-9A-Za-z]{3,}\s*$/);if(m)return {t:m[0].replace(/\s/g,'').toUpperCase(),n:v.slice(0,m.index).replace(/\s*·\s*$/,'').trim()};
   const L=GMED.addL;if(!v)return null;for(const [t,n] of L.P)if(n&&n.toLowerCase()===v.toLowerCase())return {t,n};return null}
 async function gmAddSave(next){const f=document.getElementById('gmAdd');if(!f)return;const v=s=>f.querySelector(`[data-f=${s}]`).value.trim(),err=f.querySelector('.gma-err');const bad=m=>{err.textContent=m;err.hidden=false;if(GMED.addK)GMED.addK.err=m};err.hidden=true;if(GMED.addK)GMED.addK.err='';
-  const date=v('date'),time=v('time'),mode=v('mode'),map=v('map'),type=v('type'),res=v('res');
+  const date=v('date'),time=v('time'),mode=v('mode'),map=v('map'),ev=v('ev'),type=ev?'tournament':v('type'),res=v('res');
   if(!date||!time)return bad('Date and time are missing.');if(!map)return bad('The map is missing.');if(!res)return bad('The result is missing.');
   const S={};for(const s of ['A','B'])for(let i=0;i<3;i++){const p=gmAddTag(f.querySelector(`[data-p=${s}${i}]`).value);if(!p)return bad(`Player ${s}${i+1}: choose a known player or write the #TAG.`);const b=f.querySelector(`[data-b=${s}${i}]`).value.trim().toUpperCase();if(!b)return bad(`Brawler ${s}${i+1} is missing.`);S[s+i]={t:p.t,n:p.n||GMED.addL.P.get(p.t)||sheetName(p.t,'')||p.t,b}}
   const tags=[0,1,2].map(i=>S['A'+i].t).concat([0,1,2].map(i=>S['B'+i].t));if(new Set(tags).size<6)return bad('A player is repeated.');
@@ -5758,14 +5767,25 @@ async function gmAddSave(next){const f=document.getElementById('gmAdd');if(!f)re
   const tz=gmTzOf(tags),pd=gmParts(new Date(utc.getTime()-5*3600e3),tz),ph=gmParts(utc,tz);
   const day=`${+pd.day}-${+pd.month}-${pd.year}`,iso=utc.toISOString().replace(/\.\d+Z$/,'Z');
   const row=[day,mode,map,res];for(const s of ['A','B']){for(let i=0;i<3;i++)row.push(S[s+i].n,S[s+i].t);for(let i=0;i<3;i++)row.push(S[s+i].b)}
-  const r2=[row[0],row[1],row[2],row[3],...row.slice(4,10),...row.slice(10,13),...row.slice(13,19),...row.slice(19,22),type,`${ph.hour}:${ph.minute}:${ph.second}`,iso,'','','','','','','',''];
+  const r2=[row[0],row[1],row[2],row[3],...row.slice(4,10),...row.slice(10,13),...row.slice(13,19),...row.slice(19,22),type,`${ph.hour}:${ph.minute}:${ph.second}`,iso,'','','','','','','',''];if(ev){while(r2.length<42)r2.push('');r2[42]=ev}
   const clave='add|'+iso+'|'+tags.slice().sort().join(',');
   await cxWrite([{tipo:'add',clave,valor:JSON.stringify(r2),info:`${date} ${mode} ${map}`}],[]);
-  if(next){const k={date,type,mode,map};for(const s of ['A','B'])for(let i=0;i<3;i++){k[s+i]=(S[s+i].n?S[s+i].n+' · ':'')+S[s+i].t;k['b'+s+i]=S[s+i].b}const t2=new Date(utc.getTime()+3*60e3);k.time=`${String(t2.getHours()).padStart(2,'0')}:${String(t2.getMinutes()).padStart(2,'0')}`;gmAddOpen(k)}
+  if(next){const k={date,type,mode,map,ev};for(const s of ['A','B'])for(let i=0;i<3;i++){k[s+i]=(S[s+i].n?S[s+i].n+' · ':'')+S[s+i].t;k['b'+s+i]=S[s+i].b}const t2=new Date(utc.getTime()+3*60e3);k.time=`${String(t2.getHours()).padStart(2,'0')}:${String(t2.getMinutes()).padStart(2,'0')}`;gmAddOpen(k)}
   else gmAddClose()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gmAdd [data-gma]');if(!b)return;const a=b.dataset.gma;if(a==='x'){gmAddClose();return}gmAddSave(a==='next')});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#gmAdd'))gmAddKeep()});
 document.addEventListener('change',e=>{if(!(e.target.closest&&e.target.closest('#gmAdd')))return;gmAddKeep();if(e.target.matches('[data-f=mode]'))gmAddMaps()});
+
+// rev365: tournament name of a game (for the Twitter tab). Naming a game also makes it a tournament game.
+function gmEvNames(){const s=new Set();for(const g of GMR||[])if(g.ev)s.add(g.ev);for(const k in CX.event)if(CX.event[k]&&CX.event[k]!=='-')s.add(CX.event[k]);return [...s].sort((a,b)=>a.localeCompare(b))}
+function gmEvList(){return `<datalist id="gmEvL">${gmEvNames().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`}
+function cxSetEvent(games,name){name=String(name||'').trim();const add=[],drop=[];
+  for(const g of games){const c=cxFind('event',g.k);if(name===g.ev0){if(c)drop.push(c.id);continue}const v=name||'-';if(!c||c.valor!==v)add.push({tipo:'event',clave:g.k,valor:v,info:g.d+' '+g.mode+' '+g.map})}
+  if(add.length||drop.length)cxWrite(add,drop)}
+function gmEvBox(td,g){gmAliasClose();const d=document.createElement('div');d.id='gmAl';d.className='gmal';
+  d.innerHTML=`<div class="gmal-h"><b>Tournament</b> ${esc(g.d.split('-').reverse().join('-'))} · ${esc(g.map)}</div><input id="gmEvI" list="gmEvL" value="${esc(g.ev)}" autocomplete="off">${gmEvList()}<div class="gmal-b"><button type="button" data-gmev="ok">Apply</button>${g.ev?'<button type="button" data-gmev="rm">Remove</button>':''}<button type="button" data-gmev="x">Cancel</button></div>`;
+  d.__g=g;document.body.appendChild(d);const r=td.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-300,r.left))+'px';d.style.top=(r.bottom+window.scrollY+4)+'px';const i=d.querySelector('input');i.focus();i.select()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gmAl [data-gmev]');if(!b)return;const d=document.getElementById('gmAl'),g=d&&d.__g,a=b.dataset.gmev;if(g&&a==='ok')cxSetEvent([g],document.getElementById('gmEvI').value);else if(g&&a==='rm')cxSetEvent([g],'');gmAliasClose()},true);
 
 
 function setTypes(list){BNAMES=list.map(x=>x[0]);const m={};RAR_SHEET={};for(const x of list){const r=rarNorm(x[2]);if(r)RAR_SHEET[mkey(x[0])]=r}for(const [b,x] of list){const k=mkey(b),tt=String(x||'').trim().toUpperCase().replace('ASSASIN','ASSASSIN');if(k&&tt)m[k]=tt}return m}
@@ -9077,17 +9097,22 @@ function tlDef(){TL.since='custom';if(!TL.from&&!TL.to&&typeof RC!=='undefined'&
 
 
 /* rev215: the Twitter recaps only count sets between two Worlds teams (other tournaments that the same day are left out) */
-function twWOnly(L){let W;try{W=new Set(rivWorlds())}catch(e){return L}if(!W.size)return L;return L.filter(m=>W.has(m.a||m.xa)&&W.has(m.b||m.xb))}
+// rev365: with a tournament chosen, only its games count, all the teams that played it
+function twEvs(){const s=new Set();for(const m of twAllM())if(m.evn)s.add(m.evn);return [...s].sort((a,b)=>a.localeCompare(b))}
+function twEvCtl(){const L=twEvs();if(TWS.ev&&!L.includes(TWS.ev))TWS.ev='';return `<label class="tw-ev"><i>Tournament</i><select data-twev="1"><option value="">All games</option>${L.map(n=>`<option${n===TWS.ev?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
+function twWOnly(L){if(TWS.ev)return L.filter(m=>m.evn===TWS.ev);let W;try{W=new Set(rivWorlds())}catch(e){return L}if(!W.size)return L;return L.filter(m=>W.has(m.a||m.xa)&&W.has(m.b||m.xb))}
 function twAllM(){return (typeof FULL!=='undefined'&&FULL&&FULL.matches&&FULL.matches.length?FULL.matches:(ds.matches||[]))}
-function twRg(k){const days=[...new Set(twAllM().map(m=>m.d).filter(Boolean))].sort(),first=days[0]||'',last=days[days.length-1]||'';
+function twRg(k){if(TWS.ev){const dv=[...new Set(twAllM().filter(m=>m.evn===TWS.ev).map(m=>m.d).filter(Boolean))].sort();return {f:dv[0]||'',t:dv[dv.length-1]||'',ty:'ev',first:dv[0]||'',last:dv[dv.length-1]||''}}
+  const days=[...new Set(twAllM().map(m=>m.d).filter(Boolean))].sort(),first=days[0]||'',last=days[days.length-1]||'';
   const r=TWR[k]||(TWR[k]={from:'2026-11-03',to:'',ty:'all'});const f=r.from||first;let t=r.to||last;if(t<f)t=f;return {f,t,ty:r.ty||'all',first,last}}
-function twRgSrc(k){const R=twRg(k);return twWOnly(twAllM()).filter(m=>m.d&&m.d>=R.f&&m.d<=R.t&&(R.ty==='all'||m.ty===R.ty))}
+function twRgSrc(k){if(TWS.ev)return twWOnly(twAllM());const R=twRg(k);return twWOnly(twAllM()).filter(m=>m.d&&m.d>=R.f&&m.d<=R.t&&(R.ty==='all'||m.ty===R.ty))}
 function twRgCtl(k){const R=twRg(k);return `<span class="tz-ctl tw-rg"><b>Dates</b><label>from <input type="date" data-twrgi="${k}.from" value="${esc(R.f)}"></label><label>to <input type="date" data-twrgi="${k}.to" value="${esc(R.t)}"></label><span class="seg2"><button type="button" data-twrg="${k}.one" aria-pressed="${R.f===R.t}">One day</button><button type="button" data-twrg="${k}.last" aria-pressed="${R.f===R.t&&R.t===R.last}">Last day</button><button type="button" data-twrg="${k}.since" aria-pressed="${R.f==='2026-11-03'&&R.t===R.last}">Since 3 Nov</button></span><span class="seg2">${[['all','All'],['tournament','Tournament'],['friendly','Friendly']].map(([q,l])=>`<button type="button" data-twrg="${k}.ty=${q}" aria-pressed="${R.ty===q}">${l}</button>`).join('')}</span></span>`}
 function twRgSave(){try{store.set('tvt:twrg',JSON.stringify(TWR))}catch(e){}}
 function twTab(SRC,sel,map){
   if(window.__ROLE!=='Admin')return '<p class="msg">Only admins can see this.</p>';
-  const sw=`<span class="seg2 tw-sw"><button type="button" data-twm="mu" aria-pressed="${TWS.mode==='mu'}">Matchups</button><button type="button" data-twm="day" aria-pressed="${TWS.mode==='day'}">Day recap</button><button type="button" data-twm="mom" aria-pressed="${TWS.mode==='mom'}">Momentum</button><button type="button" data-twm="meta" aria-pressed="${TWS.mode==='meta'}">Meta shift</button><button type="button" data-twm="wp" aria-pressed="${TWS.mode==='wp'}">Worlds prediction</button><button type="button" data-twm="wr" aria-pressed="${TWS.mode==='wr'}">Worlds recap</button></span><span class="seg2 tw-th"><i>Style</i>${[[1,'1'],[2,'2'],[3,'3'],['arcade','Arcade'],['card','Card'],['tv','TV'],['news','News'],['neon','Neon'],['chalk','Chalk'],['comic','Comic'],['action','Action']].concat(TWS.mode==='wr'?[['sugus','Sugus']]:[]).map(([n,l])=>`<button type="button" data-twth="${n}" aria-pressed="${String(TWS.th||1)===String(n)}">${l}</button>`).join('')}</span>`;
-  if(TWS.mode==='day')return twDay(twWOnly(SRC),sw);if(TWS.mode==='mom')return twMom(twRgSrc('mom'),sw);if(TWS.mode==='meta')return twMeta(sw,sel);if(TWS.mode==='wp')return twPred(sw);if(TWS.mode==='wr')return twWR(sw);
+  let sw=`<span class="seg2 tw-sw"><button type="button" data-twm="mu" aria-pressed="${TWS.mode==='mu'}">Matchups</button><button type="button" data-twm="day" aria-pressed="${TWS.mode==='day'}">Day recap</button><button type="button" data-twm="mom" aria-pressed="${TWS.mode==='mom'}">Momentum</button><button type="button" data-twm="meta" aria-pressed="${TWS.mode==='meta'}">Meta shift</button><button type="button" data-twm="wp" aria-pressed="${TWS.mode==='wp'}">Worlds prediction</button><button type="button" data-twm="wr" aria-pressed="${TWS.mode==='wr'}">Worlds recap</button></span><span class="seg2 tw-th"><i>Style</i>${[[1,'1'],[2,'2'],[3,'3'],['arcade','Arcade'],['card','Card'],['tv','TV'],['news','News'],['neon','Neon'],['chalk','Chalk'],['comic','Comic'],['action','Action']].concat(TWS.mode==='wr'?[['sugus','Sugus']]:[]).map(([n,l])=>`<button type="button" data-twth="${n}" aria-pressed="${String(TWS.th||1)===String(n)}">${l}</button>`).join('')}</span>`;
+  const sw0=sw;sw=sw0.replace('</span><span class="seg2 tw-th">','</span>'+twEvCtl()+'<span class="seg2 tw-th">');
+  if(TWS.mode==='day')return twDay(twWOnly(TWS.ev?twAllM():SRC),sw);if(TWS.mode==='mom')return twMom(twRgSrc('mom'),sw);if(TWS.mode==='meta')return twMeta(sw,sel);if(TWS.mode==='wp')return twPred(sw);if(TWS.mode==='wr')return twWR(sw);
   return twMu(twRgSrc('mu'),sel,map,sw)}
 // rev180: recap of one day for everybody (no team is named: only totals of all the sets of that day)
 function twDay(SRC,sw){
@@ -9210,7 +9235,7 @@ function twMeta(sw,sel){
 function twWR(sw){
   const S0=TWS.wr||(TWS.wr={from:'2026-11-20',to:'2026-11-22',ty:'tournament',pg:'1'}),pc=v=>Math.round(100*v)+'%',fr=(a,b)=>b?a/b:0;
   const nm=x=>esc(String(nx.tc(x)).toUpperCase());
-  const SRC=twWOnly((((typeof FULL!=='undefined'&&FULL&&FULL.matches)||ds.matches)||[])).filter(m=>!m.s&&(m.y===1||m.y===0)&&m.d>=S0.from&&m.d<=S0.to&&(S0.ty==='all'||m.ty===S0.ty));
+  const SRC=twWOnly((((typeof FULL!=='undefined'&&FULL&&FULL.matches)||ds.matches)||[])).filter(m=>!m.s&&(m.y===1||m.y===0)&&(TWS.ev||(m.d>=S0.from&&m.d<=S0.to&&(S0.ty==='all'||m.ty===S0.ty))));
   const N=SRC.length,G=SRC.reduce((a,m)=>a+String(m.q||'').length,0);
   // matches: same two teams on the same day; a gap of more than 90 minutes starts a new match
   const tid=m=>[String(m.a||m.xa||'?'),String(m.b||m.xb||'?')];
@@ -14403,6 +14428,16 @@ html body .gma .gma-err:not(#_):not(#__){margin-top:10px;color:#c5221f}
 html body .gma .gma-btns:not(#_):not(#__){display:flex;gap:8px;margin-top:12px}
 html body .gma .gma-btns button:not(#_):not(#__){padding:5px 12px;border:1px solid #c0c0c0;background:#fff;color:#000;font:10pt Arial;cursor:pointer;border-radius:0}
 html body .gma .gma-btns button.gma-ok:not(#_):not(#__){background:#1a73e8;border-color:#1a73e8;color:#fff}
+/* rev365: tournament name */
+html body table.gs-t td.gs-ev:not(#_):not(#__){cursor:pointer}
+html body #detail table.gs-t tbody tr td.gs-ev:hover:not(#_):not(#__){background:#e8f0fe!important}
+html body .gm-bulk .gm-bsep:not(#_):not(#__){margin-left:14px;font-size:12px;opacity:.8}
+html body .gm-bulk .gm-evq:not(#_):not(#__){width:170px;height:26px;padding:2px 6px;border:1px solid var(--line,#3a3f55);background:transparent;color:inherit;font:inherit;font-size:12px;border-radius:0}
+html body .gma .gma-top:not(#_):not(#__){grid-template-columns:repeat(6,minmax(0,1fr))}
+html body .tw-ev:not(#_):not(#__){display:inline-flex;align-items:center;gap:6px;margin:0 10px}
+html body .tw-ev i:not(#_):not(#__){font-style:normal;font-size:12px;opacity:.8}
+html body .tw-ev select:not(#_):not(#__){height:30px;padding:2px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a3f55);font:inherit;font-size:13px;border-radius:0}
+html body .tw-ev select option:not(#_):not(#__){color:#000}
 </style>
 <style id="rev336">
 #detail .gm-w{grid-column:1/-1;width:100%;min-width:0}
