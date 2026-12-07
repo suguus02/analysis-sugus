@@ -4100,7 +4100,13 @@ async function sbGet(path,extra){const tok=sbTok();
   if(!SB_CHK)SB_CHK=fetch(SB.url+'/rest/v1/rpc/sesion_ok',{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},body:JSON.stringify({tok}),cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   if(await SB_CHK===false)throw new Error('Supabase session');
   const r=await fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key},tok?{'x-sesion':tok}:{},extra||{}),cache:'no-store'});if(!r.ok&&r.status!==206)throw new Error('Supabase '+r.status);return r}
-async function sbCount(filter){const r=await sbGet('games?select=id&'+SB.flt()+(filter?'&'+filter:''),{Prefer:'count=exact',Range:'0-0'});const cr=r.headers.get('content-range')||'';const n=+(cr.split('/')[1]||0);return isNaN(n)?0:n}
+// rev380: the counts come from contar_partidas (Supabase keeps the number of games of each day, so nothing goes over the whole table and the 3 s limit is never reached).
+// If that function is not in Supabase (yet), the page counts the rows as before.
+async function sbCount(filter){if(SB.rpc!==false){const m=/^utc=lt\.(.+)$/.exec(filter||''),cut=m?m[1]:new Date().toISOString();
+    try{const r=await sbGet('rpc/contar_partidas?desde='+SB.from+'&corte='+encodeURIComponent(cut));const j=await r.json();
+      if(j&&typeof j.total==='number'){SB.rpc=true;return m?j.viejas:j.total}}catch(e){if(!/^Supabase 40[04]$/.test(String(e&&e.message)))throw e}SB.rpc=false}
+  return sbCountRows(filter)}
+async function sbCountRows(filter){const r=await sbGet('games?select=id&'+SB.flt()+(filter?'&'+filter:''),{Prefer:'count=exact',Range:'0-0'});const cr=r.headers.get('content-range')||'';const n=+(cr.split('/')[1]||0);return isNaN(n)?0:n}
 function sbRow(g){const A=(L,i)=>L&&L[i]!=null?String(L[i]):'';const r=[sbDay(g.day),g.mode||'',g.map||'',g.result||''];
   for(let i=0;i<3;i++)r.push(A(g.a_names,i),A(g.a_tags,i));for(let i=0;i<3;i++)r.push(A(g.a_br,i));
   for(let i=0;i<3;i++)r.push(A(g.b_names,i),A(g.b_tags,i));for(let i=0;i<3;i++)r.push(A(g.b_br,i));
