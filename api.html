@@ -2359,8 +2359,8 @@ const nx={pc:v=>v==null||isNaN(v)?'–':Math.round(v*100)+'%',col:v=>v==null?'#9
 const NXF={open:true};try{NXF.open=store.get('tvt:nxf')!=='0'}catch(e){}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-nxf]');if(!b)return;NXF.open=!NXF.open;store.set('tvt:nxf',NXF.open?'1':'0');renderDetail()});
 // top of Team Stats overview: fingerprint strip(s) + key findings
-const NXT={fp:false,nf:false,st:store.get('tvt:nxst')!=='0'};try{NXT.fp=store.get('tvt:nxfp')==='1';NXT.nf=store.get('tvt:nxnf')==='1'}catch(e){}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-nxt]');if(!b)return;const k=b.dataset.nxt;NXT[k]=!NXT[k];store.set(k==='fp'?'tvt:nxfp':k==='st'?'tvt:nxst':'tvt:nxnf',NXT[k]?'1':'0');renderDetail()});
+const NXT={fp:false,nf:false,st:store.get('tvt:nxst')!=='0'};try{NXT.fp=store.get('tvt:nxfp')==='1';NXT.nf=store.get('tvt:nxnf')==='1';NXT.dr=store.get('tvt:nxdr')==='1'}catch(e){}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-nxt]');if(!b)return;const k=b.dataset.nxt;NXT[k]=!NXT[k];store.set(k==='fp'?'tvt:nxfp':k==='st'?'tvt:nxst':k==='dr'?'tvt:nxdr':'tvt:nxnf',NXT[k]?'1':'0');renderDetail()});
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-mu]');if(c&&window.NXMU){const [a,b]=c.dataset.mu.split('|');
     const L=window.NXMU.items.filter(x=>(x.mine||[]).includes(a)&&(x.theirs||[]).includes(b)).sort((p,q)=>p.d<q.d?1:p.d>q.d?-1:q.i-p.i);const w=L.filter(x=>x.win===1).length;
     const ov=document.createElement('div');ov.className='mu-ov';ov.innerHTML=`<div class="mu-box"><header>${bimg(a,'mu-bi')}<b>${esc(nx.tc(a))}</b><span>vs</span>${bimg(b,'mu-bi')}<b>${esc(nx.tc(b))}</b><small>${window.NXMU.map?esc(window.NXMU.map)+' · ':''}${w} won of ${L.length} sets</small><button type="button" class="mu-x">✕</button></header>${compRows(L,'')}</div>`;
@@ -7385,7 +7385,7 @@ function nxTop0(teams,itemsOf){
   if(teams.length===1){const t=teams[0],F=nxFind(t,itemsOf(t));
     const sum=''; // rev293: no 'In short' line
     const btn=(k,l)=>`<button type="button" class="nx-more${NXT[k]?' on':''}" data-nxt="${k}">${NXT[k]?'▾':'▸'} ${l}</button>`;
-    return `${sum}<div class="nx-blk"><div class="nx-mores">${btn('fp','Team fingerprint')}${F.length?btn('nf',`All key findings (${F.length})`):''}</div>${NXT.fp?`<div class="fp-wrap">${nxFpHTML(t,itemsOf(t))}</div>`:''}${NXT.nf?nxFindHTML(t,itemsOf(t)):''}</div>`}
+    return `${sum}<div class="nx-blk"><div class="nx-mores">${btn('fp','Team fingerprint')}${F.length?btn('nf',`All key findings (${F.length})`):''}${btn('dr','Draft: pool and predictability')}</div>${NXT.fp?`<div class="fp-wrap">${nxFpHTML(t,itemsOf(t))}</div>`:''}${NXT.nf?nxFindHTML(t,itemsOf(t)):''}${NXT.dr?nxDraftHTML(t):''}</div>`}
   // rev150: one button opens / closes the rows of every team at once
   const strips=NXT.st?teams.slice(0,16).map(t=>nxFpHTML(t,itemsOf(t))).join(''):'';
   const finds=NXT.st&&teams.length===2?`<div class="u-grid2 nf-2">${teams.map(t=>nxFindHTML(t,itemsOf(t),1)).join('')}</div>`:'';
@@ -7508,6 +7508,8 @@ function nmHTML(){
   <section class="nmbox"><h3>MAP DRAFT <small>set win rate · PICK good for us · AVOID bad for us · THEIRS they will likely pick it · dot = our Draft prep · click to open it</small></h3>
     <div class="nmmaps">${mapsH}</div>
     <h3 style="margin-top:16px">LIKELY MAP DRAFT <small>${A?'we pick 1 and 3 · they pick 2 and 4':'they pick 1 and 3 · we pick 2 and 4'} · 5 = decider · change Team A/B at the top</small></h3><div class="nmpred">${lmdH}</div></section>
+  <div class="nm2"><section class="nmbox"><h3>HOW PREDICTABLE THEY ARE <small>per map · 4+ sets · their 3 most used brawlers there</small></h3>${nxReadH(R)}</section>
+    <section class="nmbox"><h3>THEIR BRAWLER POOL <small>sets in the period</small></h3>${nxPoolH(R)}</section></div>
   <div class="nm2"><section class="nmbox"><h3>THEIR GLOBAL BANS <small>${GB.n?'from '+GB.n+' match'+(GB.n===1?'':'es')+' with global bans entered':''}</small></h3><div class="nmbl">${gbH}</div>
       <h3 style="margin-top:16px">THEIR BANS PER MAP <small>% of their saved drafts</small></h3>${pmH}</section>
     <section class="nmbox"><h3>WHAT CHANGED LATELY <small>last 2 weeks vs before</small></h3><div class="nmch">${chgH}</div><h3 style="margin-top:16px">THEIR BEST COMPS</h3>${coH}</section></div>
@@ -7521,6 +7523,32 @@ function nmApply(d){if(!d||!d.names)return;if(!d._rawNames)d._rawNames=Object.as
   const pp=d.pickPlayers||{};for(const t in pp)for(const p of pp[t]||[])if(p&&p.name)for(const g of p.tags||[])N[g]=p.name;
   if(NOMB)for(const g in NOMB)N[g]=NOMB[g];
   d.names=N}
+
+// rev378 (draft): how predictable a team is on each map + how deep its brawler pool is
+function nxTeamSets(t){return Engine.setList(ds,DB,t,null).filter(x=>!x.s&&(x.win===1||x.win===0)&&x.map&&(x.mine||[]).filter(Boolean).length===3)}
+function nxPredict(t){const by={};for(const x of nxTeamSets(t))(by[x.map]=by[x.map]||[]).push(x);
+  return Object.entries(by).filter(([m,L])=>L.length>=4).map(([m,L])=>{const cc={},bc={};
+    for(const x of L){const k=[...x.mine].sort().join(' + ');cc[k]=(cc[k]||0)+1;for(const b of new Set(x.mine))bc[b]=(bc[b]||0)+1}
+    const top=Object.entries(cc).sort((a,b)=>b[1]-a[1])[0],core=Object.entries(bc).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const ts=top[1]/L.length,cs=core.length?core[0][1]/L.length:0,sc=Math.max(ts,cs*.85);
+    return {m,n:L.length,comps:Object.keys(cc).length,top:top[0],ts,core,sc,lvl:sc>=.6?'High':sc>=.4?'Medium':'Low'}}).sort((a,b)=>b.sc-a.sc||b.n-a.n)}
+function nxPool(t){const B={};let N=0;for(const x of nxTeamSets(t)){N++;for(const b of new Set(x.mine)){const e=B[b]||(B[b]={n:0,w:0});e.n++;e.w+=x.win}}
+  const L=Object.entries(B).map(([b,e])=>({b,n:e.n,w:e.w,wr:e.w/e.n,sh:e.n/(N||1)}));
+  return {N,rel:L.filter(e=>e.n>=5&&e.wr>=.55).sort((a,b)=>b.n-a.n),weak:L.filter(e=>e.n>=4&&e.wr<.45).sort((a,b)=>b.n-a.n).slice(0,8),used:L.filter(e=>e.n>=3).length,dep:L.sort((a,b)=>b.n-a.n).slice(0,3)}}
+function nxPoolAvg(){const off=(M&&M.D&&M.D.off)||[];const v=off.map(t=>nxPool(t)).filter(p=>p.N>=10).map(p=>p.rel.length);return v.length?Math.round(10*v.reduce((a,b)=>a+b,0)/v.length)/10:null}
+function nxReadH(R){const P=nxPredict(R),lv={High:'#ff8a80',Medium:'#ffc861',Low:'#7ee2a0'},hi=P.filter(x=>x.lvl==='High').length;
+  if(!P.length)return '<p class="nmmut">Not enough sets per map (4 or more).</p>';
+  return `<div class="nxr-sum"><b>${hi}</b> of <b>${P.length}</b> maps where they are very predictable</div>`+P.slice(0,8).map(x=>`<div class="nxr-row">${mimg(x.m,'nxr-mi')}<div class="nxr-t"><b>${esc(x.m)}</b><small>${x.n} sets · ${x.comps} different comp${x.comps===1?'':'s'}</small></div>
+    <div class="nxr-c">${x.core.map(([b,n])=>`<span class="nxr-b" title="${esc(b)} in ${n} of ${x.n} sets">${bimg(b,'nmsb')}<i style="color:${n/x.n>=.7?'#ff8a80':n/x.n>=.5?'#ffc861':'inherit'}">${Math.round(100*n/x.n)}%</i></span>`).join('')}</div>
+    <div class="nxr-tp"><small>same comp</small><b>${Math.round(100*x.ts)}%</b></div><span class="nxr-l" style="color:${lv[x.lvl]};border-color:${lv[x.lvl]}">${x.lvl}</span></div>`).join('')}
+function nxPoolH(R){const P=nxPool(R),avg=nxPoolAvg();if(P.N<5)return '<p class="nmmut">Not enough sets.</p>';
+  const tab=L=>L.length?`<table class="rank"><thead><tr><th>Brawler</th><th class="num">Sets</th><th class="num">Pick rate</th><th class="num">Win rate</th></tr></thead><tbody>${L.map(e=>`<tr><td><span class="bnc">${bimg(e.b,'bi')}<span class="bnm">${esc(nx.tc(e.b))}</span></span></td><td class="num">${e.n}</td><td class="num">${Math.round(100*e.sh)}%</td><td class="num heat" style="${wrHeat(e.wr)}">${Math.round(100*e.wr)}%${wrBar(e.wr)}</td></tr>`).join('')}</tbody></table>`:'<span class="nmmut">none</span>';
+  return `<div class="nxp-top"><div><b>${P.rel.length}</b><small>reliable brawlers</small></div><div><b>${avg==null?'–':avg}</b><small>league average</small></div><div><b>${P.used}</b><small>played 3+ sets</small></div></div>
+  <div class="nxp-2"><div><div class="nxp-h">Reliable <small>5+ sets · 55%+ WR</small></div>${tab(P.rel)}
+  </div><div><div class="nxp-h">They play them but lose <small>4+ sets · under 45% WR</small></div>${tab(P.weak)}</div></div>`}
+
+function nxDraftHTML(t){return `<div class="nm nx-dr"><div class="nm2"><section class="nmbox"><h3>HOW PREDICTABLE THEY ARE <small>per map · 4+ sets · their 3 most used brawlers there</small></h3>${nxReadH(t)}</section>
+  <section class="nmbox"><h3>BRAWLER POOL <small>sets in the period</small></h3>${nxPoolH(t)}</section></div></div>`}
 
 
 function plGameStats(team,tags,maps,keep){const T=new Set((tags||[]).map(t=>String(t).toUpperCase())),ms=maps&&maps.length?new Set(maps):null,tot={g:0,k:0,d:0,dm:0,h:0,st:0},B={};
@@ -14836,6 +14864,27 @@ html body .hm-t th.hm-m.on:not(#_):not(#__){box-shadow:inset 0 -3px 0 var(--acc,
 html body .hm-t th.hm-m span:not(#_):not(#__){display:block;font-size:10.5px;font-weight:700;word-break:normal;overflow-wrap:normal;hyphens:none;text-transform:none;letter-spacing:0}
 html body .hm-t th.hm-m small:not(#_):not(#__){display:block;font-size:10px;opacity:.6;font-weight:500;margin-top:2px}
 html body .hm-mo:not(#_):not(#__){width:20px;height:20px;display:block;margin:0 auto 4px;object-fit:contain}
+html body .nxr-sum:not(#_):not(#__){font-size:13px;margin:2px 0 10px;opacity:.9}
+html body .nxr-row:not(#_):not(#__){display:grid;grid-template-columns:64px 1fr auto 70px 74px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid rgba(127,127,127,.15)}
+html body .nxr-mi:not(#_):not(#__){width:64px;height:36px;object-fit:cover}
+html body .nxr-t b:not(#_):not(#__){display:block;font-size:13px}
+html body .nxr-t small:not(#_):not(#__),html body .nxr-tp small:not(#_):not(#__){display:block;font-size:11px;opacity:.6}
+html body .nxr-c:not(#_):not(#__){display:flex;gap:8px}
+html body .nxr-b:not(#_):not(#__){display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700}
+html body .nxr-b i:not(#_):not(#__){font-style:normal}
+html body .nxr-tp:not(#_):not(#__){text-align:center}
+html body .nxr-tp b:not(#_):not(#__){font-size:15px}
+html body .nxr-l:not(#_):not(#__){border:1px solid;padding:3px 0;text-align:center;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+html body .nxp-h:not(#_):not(#__){font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:10px 0 6px}
+html body .nxp-2:not(#_):not(#__){display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+html body .nxp-2 table.rank:not(#_):not(#__){width:100%!important;min-width:0!important}
+html body .nx-dr:not(#_):not(#__){margin-top:10px}
+html body .nm2>.nmbox:not(#_):not(#__){min-width:0}
+html body .nxr-row:not(#_):not(#__){grid-template-columns:64px 1fr auto 70px 74px}
+html body .nxp-top:not(#_):not(#__){display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+html body .nxp-top>div:not(#_):not(#__){background:rgba(127,127,127,.08);padding:8px;text-align:center}
+html body .nxp-top b:not(#_):not(#__){display:block;font-size:22px}
+html body .nxp-top small:not(#_):not(#__){font-size:11px;opacity:.6}
 /*TWNEW*/
 html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-wr,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tz-d,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-g i,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tm-b small,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-h small,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-maps>small,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tp-s.fav b,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tp-s.fav em,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tk-3 span.hit,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .tk-3 span.hit b,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-ml span.hit{color:#06112b!important}
 html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-m b,html body .tw-scale.twth-broadcast:not(#_):not(#__) #tc-tw .td-m span{color:#06112b!important}
