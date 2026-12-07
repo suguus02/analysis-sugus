@@ -6477,7 +6477,7 @@ function compRows(items,team0){if(!items||!items.length)return '<p class="msg u-
   const coin=x=>{const m=mOfI(x.i);if(!m)return '';const I=setInfo(m);if(!I.first)return '';const mineA=m.a===team||(m.b!==team&&brKey(m.ba)===brKey(x.mine));const f=(I.first==='a')===mineA;return `<span class="u-pk">${coinI(f,'u-coin')}${f?'1st pick':'Last pick'}</span>`};
   return `<div class="u-crows">${items.map(x=>{team=team0||x.team||x.myTeam||'';const r=x.win===1?['w','WIN']:x.win===0?['l','LOSS']:['d','DRAW'],c=coin(x),op=x.opTeam||'';
     return `<div class="u-crow${x.s?' solo':''}" data-slk="${x.i}" data-slt="${esc(team)}" title="Click to open the set">
-      <div class="u-cres ${r[0]}">${r[1]}<small>${esc(x.sc||'')}</small></div>${mimg(x.map,'u-cmi')}<div class="u-cmeta">${team0?'':`<span class="u-cteam">${logo(team,'l20')}${esc(team)}</span>`}<b>${esc(x.map)}</b><small>${fmtDate(x.d)}${x.ty==='tournament'?' · <i class="u-tt">Tournament</i>':''}</small>${c}</div>
+      <div class="u-cres ${r[0]}">${r[1]}<small>${esc(x.sc||'')}</small></div>${mimg(x.map,'u-cmi')||'<span class="u-cmi u-cmi0"></span>'}<div class="u-cmeta">${team0?'':`<span class="u-cteam">${logo(team,'l20')}${esc(team)}</span>`}<b>${esc(x.map)}</b><small>${fmtDate(x.d)}${x.ty==='tournament'?' · <i class="u-tt">Tournament</i>':''}</small>${c}</div>
       <div class="u-cside l"><span class="u-cbn">${bz(side(x,true))}</span><span class="u-cbr">${br(x.mine,x.myNames,x.myTags)}</span></div><div class="u-cvs">vs</div><div class="u-cside r"><span class="u-cbr">${br(x.theirs,x.opNames,x.opTags)}</span><span class="u-cbn">${bz(side(x,false))}</span></div>
       <div class="u-copp">${op?logo(op,'u-lg'):''}</div></div>`}).join('')}</div>`}
 function piHTML(team){
@@ -6608,7 +6608,7 @@ function rivCol(team,cls,D){
   let L=Engine.rivalsFor(dsr,DB,team,rivOn()?400:10,mapsFilter());if(rivOn()){const S=rivSet();L=L.filter(r=>S.has(r.named?r.name:rivKey('',r.tags))).slice(0,10)}
   const items=L.map((r,i)=>{const wr=(r.w+r.l)?r.w/(r.w+r.l):0;
     return `<li class="rival"><span class="rk">${i+1}</span><div>${teamLabel(r,cls)}</div><div class="rstat"><b>${plural(r.n,'set')}</b><span class="msg">${r.w}W · ${r.l}L${r.d?` · ${r.d}D`:''} <span class="${wr>=.55?'pc-g':wr>=.45?'pc-o':'pc-r'}">${Math.round(wr*100)}%</span></span></div></li>`}).join('');
-  return `<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">Most played opponents · top 10${D&&D.luAct?' (lineup filter)':''}</div></div><div class="scroll pds"><ol class="rivals riv2" style="--rr:${Math.max(1,Math.ceil(L.length/2))}">${items||'<li class="msg">No data</li>'}</ol></div></div>`;
+  return `<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">Most played opponents · top 10${D&&D.luAct?' (lineup filter)':''}</div></div><div class="scroll pds pds-riv"><ol class="rivals riv2" style="--rr:${Math.max(1,Math.ceil(L.length/2))}">${items||'<li class="msg">No data</li>'}</ol></div></div>`;
 }
 function rivalsTab(){
   const col=(team,cls)=>{
@@ -6976,10 +6976,7 @@ function groupTab(){
     return `<div class="gt-wb" style="--wc:${c}"><div class="gt-wh">Week ${i+1}</div><div class="gt-wd"><span>From</span><b>${dd(a)}</b><span>To</span><b>${dd(z)}</b></div>
       <table class="gt-t gt-wt" data-nr="0"><thead><tr><th class="gt-c">Team</th><th class="gt-c">Sets played</th><th class="gt-c">Wins</th><th class="gt-c">Win rate</th></tr></thead><tbody>${rs.map(r=>{const f=mxw>mnw?(r.w/r.n-mnw)/(mxw-mnw):.5;
         return `<tr><td class="gt-c" title="${esc(r.t)}">${logo(r.t,'l28')}</td><td class="gt-c">${r.n}</td><td class="gt-c">${r.w}</td><td class="gt-c gt-big" style="${wrSoft(r.n?r.w/r.n:0)}">${pc(r.w,r.n)}</td></tr>`}).join('')||'<tr><td colspan="4" class="gt-c msg">No sets</td></tr>'}</tbody></table></div>`}).join('');
-  // one team (Team Stats): one table, a row per week, instead of a block per week
-  const one=T.length===1?(()=>{const t=T[0];return `<div class="gt-scroll"><table class="gt-t gt-w1"><thead><tr><th class="gt-c">Week</th><th class="gt-c">Dates</th><th class="gt-c">Sets played</th><th class="gt-c">Wins</th><th class="gt-c">Win rate</th></tr></thead><tbody>${wk.map(([a,z],i)=>{let w=0,n=0;for(const x of per[t])if(x.m.d>=a&&x.m.d<=z){n++;w+=x.win}
-    return `<tr><td class="gt-c"><b>Week ${i+1}</b></td><td class="gt-c">${dd(a)} – ${dd(z)}</td><td class="gt-c">${n||'–'}</td><td class="gt-c">${n?w:'–'}</td><td class="gt-c gt-big" style="${n?wrSoft(w/n):''}">${n?pc(w,n):'No sets'}</td></tr>`}).join('')}</tbody></table></div>`})():'';
-  const weekH=sec('Win rate per week',one||`<div class="gt-scroll gt-wk"><div class="gt-wbs">${blocks}</div></div>`,
+  const weekH=sec('Win rate per week',`<div class="gt-scroll gt-wk"><div class="gt-wbs">${blocks}</div></div>`,
     `Weeks of 7 days counted from the start date (${fmtDate(rg.from)}) to the end date (${fmtDate(rg.to)}). In each week the teams are sorted by win rate; the stronger the colour, the higher the win rate within that week.`);
   // 5) top 20 picks and duos of the teams together + the 18 maps by sets played
   const pk={},du={},mp={};let NS=0;
@@ -8954,7 +8951,7 @@ function tsOne(team,cls,D,o){
       return `<div class="u-mcol"><div class="u-mch">${mi?`<img src="${mi}" alt="">`:'<span></span>'}<b>${esc(md)}</b><span style="color:${col(pc(tw,tn))}">${pc(tw,tn)}%</span><small>${plural(tn,'set')}</small></div>${L.sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n).map(e=>`<div class="u-mc" title="${esc(e.k)} · ${e.w}W ${e.n-e.w}L">${mimg(e.k,'u-mci')}<div><b>${esc(e.k)}</b><small>${plural(e.n,'set')} · ${e.w}W ${e.n-e.w}L</small></div><span style="color:${col(pc(e.w,e.n))}">${pc(e.w,e.n)}%</span></div>`).join('')}</div>`};
     const maps=modes.map(md=>mcol(md,Object.values(MP).filter(e=>modeOfMap(e.k)===md))).join('')+(other.length?mcol('Other',other):'');
     const BC=bnCalc(team,D,true,false),bn=Object.entries(BC.T).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({k,n}));nb=BC.tot;
-    body=nxTop([team],()=>D.items0)+'<div class="ov2-r">'+dwChart(D.items0,team,600)+tsWeekMaps(D.items0,team)+'</div>'+(()=>{try{return piHTML(team)}catch(e){return ''}})()+`<div class="u-grid3">
+    body=nxTop([team],()=>D.items0)+dwChart(D.items0,team)+tsWeekMaps(D.items0,team)+(()=>{try{return piHTML(team)}catch(e){return ''}})()+`<div class="u-grid3">
       <section class="u-panel"><header>Most picked brawlers <button type="button" class="u-lnk" data-tss="brawlers">See all ${Object.keys(B).length} →</button></header>${br}</section>
       <section class="u-panel"><header>Best duos <button type="button" class="u-lnk" data-tss="brawlers">See all →</button></header>${du}</section></div>${tsPkStrip([tsAgg(D.items0)],[team])}
       <div class="nx-mores"><button type="button" class="nx-more${OVMORE?' on':''}" data-ovmore>${OVMORE?'▾ Hide':'▸ Show'} opponents, all maps and bans</button></div>${OVMORE?`<div class="u-grid2 ov-more"><section class="u-panel"><header>Opponents <small>${plural(Object.keys(OP).length,'rival')}</small></header>${op}</section>
@@ -8976,7 +8973,7 @@ function tsOne(team,cls,D,o){
     ${compRows(D.log,team)}</section>`;
   else if(TSS==='results')body=`<div class="u-blk uxres">${gtWithLineups(team)}</div>`; // rev293: Results lives inside Team Stats (rev310: lineup filter applies)
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
-  return `${o.one?'':'<div class="segs" style="justify-content:center">'+o.teamSeg+'</div>'}<div class="u-ts${TSS==='overview'?' ov2':''}">${rivBanner()}${hero}${sub}${body}
+  return `${o.one?'':'<div class="segs" style="justify-content:center">'+o.teamSeg+'</div>'}<div class="u-ts">${rivBanner()}${hero}${sub}${body}
     <p class="foot" style="margin-top:4px">Picks and wins count sets (single games and draws excluded). Win rate = wins / picks. With few sets the percentages swing a lot.</p></div>`}
 function tsAgg(items){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),{inc,top}=tsU;let W=0,gw=0,gl=0;const B={},DU={},OP={},MP={},TM={},PKO={},PKS={own:{n:0,w:0},op:{n:0,w:0},dec:{n:0,w:0}};
   for(const x of its){if(x.win===1)W++;const g=String(x.sc||'').split('-').map(Number);if(g.length===2&&!isNaN(g[0])&&!isNaN(g[1])){gw+=g[0];gl+=g[1]}
@@ -14987,15 +14984,7 @@ table.gm-t tr.tour td{background:rgba(250,204,21,.035)}
 .gm-tm{display:flex;gap:5px;align-items:center;font-size:11px;font-weight:800;letter-spacing:.06em;color:#bfbcd2;margin-bottom:3px}.gm-tm .l16{width:16px;height:16px;object-fit:contain}
 </style>
 
-<style id="redesign-ts">/* redesign rules (Hugo, Dec 2026): Team Stats overview in two columns.
-   Brawlers on the left; win rate by day and weak maps on the right. Only the layout moves: the DOM order stays. */
-.u-ts.ov2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:24px;align-items:start;grid-auto-flow:row dense}
-.u-ts.ov2>*{grid-column:1/-1;min-width:0}
-.u-ts.ov2>.u-grid3{grid-column:1;grid-template-columns:minmax(0,1fr)!important;margin-top:0}
-.u-ts.ov2>.ov2-r{grid-column:2;display:flex;flex-direction:column;gap:16px}
-.u-ts.ov2>.ov2-r>.wm2{grid-template-columns:minmax(0,1fr)!important}
-
-/* Team Stats look (design rules): flat blocks, 1px lines, no glow, no inner cards, accent only on what is selected.
+<style id="redesign-ts">/* Team Stats look (design rules): flat blocks, 1px lines, no glow, no inner cards, accent only on what is selected.
    Colours are written in the page's base purple palette: the theme engine turns them into Night / Graphite / Paper / Blue. */
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) :is(.u-panel,.u-hero,.u-tile,.pdcol,.u-blk){border-radius:0!important;box-shadow:none!important;background-image:none!important}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) :is(.u-panel,.pdcol,.bpop,.u-blk.uxdr)::after{display:none!important}
@@ -15025,13 +15014,17 @@ html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .pdcol>.pdhead .ttl{font-fam
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .mb1-r.tour::after{display:none!important;content:none!important}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .mb1-r.tour{box-shadow:none!important;border-color:#24222f!important}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .uxres [class*="gt-"]{border-radius:0!important}
-html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .gt-w1 td{height:32px}
 /* Brawlers: the opponents list is only as tall as its rows */
-html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .pds:has(>ol.riv2){height:auto!important;max-height:none!important;min-height:0!important}
+html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .pds.pds-riv{height:auto!important;max-height:none!important;min-height:0!important}
 /* Brawlers: the Duos / Full combo switch sits on one line */
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-br3 .pdcol>.pdhead{gap:8px!important}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-br3 .pdcol>.pdhead .ttl{font-size:17px!important;white-space:nowrap}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-br3 .pdcol>.pdhead label{font-size:11px!important;white-space:nowrap;gap:4px!important}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-br3 .pdcol>.pdhead .seg2{display:inline-flex!important;flex-wrap:nowrap!important;flex:none}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-br3 .pdcol>.pdhead .seg2 button{white-space:nowrap!important;border-radius:0!important}
+html body .u-crow .u-cmi0{display:block;background:#1d1b27}
+/* sections (Overview, Brawlers...): same hover as the tabs at the top */
+html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-sub button{cursor:pointer;transition:color .12s,background-color .12s,box-shadow .12s}
+html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-sub button:not(.on):not([aria-selected=true]):hover{color:#ffffff!important;background:rgba(168,85,247,.1)!important;box-shadow:inset 0 -2px 0 #a855f7}
+html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-sub button:focus-visible{outline:2px solid #a855f7;outline-offset:-2px}
 </style>
