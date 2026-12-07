@@ -3391,7 +3391,11 @@ if(SB.on){const _tr=GV.tabRows,_ct=GV.count,_cf=GV.config;
   // rev341: one failed request no longer sends the whole visit to Google Sheets: every Supabase read is tried 3 times (1 s, 3 s apart);
   // and if it still fails, Supabase is tried again on the next check (every 2 min) — the sheet no longer gets new games
   const sbTry=async f=>{let e0;for(const w of [0,1000,3000]){if(w)await new Promise(r=>setTimeout(r,w));try{return await f()}catch(e){e0=e;if(String(e&&e.message)==='Supabase session')SB_CHK=null}}throw e0};
-  const sbFail=e=>{SB.failed=true;SB.failedAt=Date.now();SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)};
+  // rev379: when the page already shows games, a Supabase hiccup (e.g. a slow count) no longer switches to the Google Sheet
+  // (its copy stopped on 4 Dec, so the period jumped to 15 Nov and Games ended on 04/12): the games on screen stay and the next check tries again.
+  // Only a browser with nothing to show yet still falls back to the sheet.
+  const sbFail=e=>{if(typeof FULL!=='undefined'&&FULL&&Array.isArray(FULL.matches)&&FULL.matches.length){SB.why=String(e&&e.message||e);console.warn('Supabase did not answer, keeping the games on screen',e);throw {code:'sb_keep',message:SB.why}}
+    SB.failed=true;SB.failedAt=Date.now();SB.why=String(e&&e.message||e);console.warn('Supabase failed, using Google Sheets',e)};
   GV.tabRows=async function(offset,limit){if(SB.on&&!SB.failed){try{return await sbTry(()=>sbRows(offset,limit))}catch(e){sbFail(e)}}return _tr.call(GV,offset,limit)};
   GV.count=async function(){if(SB.on&&!SB.failed){try{return await sbTry(()=>sbCount())}catch(e){sbFail(e)}}return _ct.call(GV)};
   // "permanent" rows = games older than 4 days (they are read once and kept in the browser); the newer ones are read again on every refresh
@@ -4169,7 +4173,7 @@ async function syncSheet(full){
   try{
     const mcp=await getMcp();
     setStatus('Connecting to Google Sheets…',false,3);
-    let PM=0;try{PM=await GV.config()}catch(e){}if(!PM)PM=PERM_ROWS;const DV=GV._ver||'';
+    let PM=0;try{PM=await GV.config()}catch(e){if(e&&e.code==='sb_keep')throw e}if(!PM)PM=PERM_ROWS;const DV=GV._ver||'';
     const cr=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
     const cnt=((cr&&cr.payload&&cr.payload.values)||[]).length||1;
     // automatic refreshes keep the rows already downloaded and only read what is new (everything after the permanent row given in the CONFIG tab is read again); Refresh Whole Document reads everything
@@ -4207,7 +4211,7 @@ async function syncSheet(full){
     setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
     build(nds,true);
     return;
-  }catch(e){setStatus(sheetMsg(e),true)}
+  }catch(e){if(e&&e.code==='sb_keep'){if(!window.__QUIET)setStatus('')}else setStatus(sheetMsg(e),true)}
   sheetBusy=false;sheetBtns(false);
 }
 // rev358: something is open or being typed in (a list, a popup, a search box): the refresh waits
@@ -4228,7 +4232,7 @@ async function sheetCheck(){
     const n=((r&&r.payload&&r.payload.values)||[]).length;lastCheck=Date.now();
     if(n!==FULL.sheetRows){autoSync();return}
     if(n>1){ // same number of rows: was something edited after the permanent rows?
-      let pm=0;try{pm=await GV.config()}catch(e){}if(!pm)pm=PERM_ROWS;
+      let pm=0;try{pm=await GV.config()}catch(e){if(e&&e.code==='sb_keep')throw e}if(!pm)pm=PERM_ROWS;
       if(FULL.perm&&pm!==FULL.perm){autoSync();return} // the CONFIG row number was changed
       if(GV._ver&&GV._ver!==(FULL.dver||'')){autoSync();return} // old rows were updated in the sheet
       const a=volStart(n,pm)+2,vr=await readSheet(mcp,()=>{},a); // same read as "Refresh games"
