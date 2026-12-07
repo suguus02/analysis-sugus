@@ -4144,7 +4144,17 @@ async function sbCountRows(filter){const r=await sbGet('games?select=id&'+SB.flt
 function sbRow(g){const A=(L,i)=>L&&L[i]!=null?String(L[i]):'';const r=[sbDay(g.day),g.mode||'',g.map||'',g.result||''];
   for(let i=0;i<3;i++)r.push(A(g.a_names,i),A(g.a_tags,i));for(let i=0;i<3;i++)r.push(A(g.a_br,i));
   for(let i=0;i<3;i++)r.push(A(g.b_names,i),A(g.b_tags,i));for(let i=0;i<3;i++)r.push(A(g.b_br,i));
-  r.push(g.type||'',g.time||'',String(g.id||'').startsWith('U|')?sbUtc(g.utc):'');for(let i=0;i<6;i++)r.push(A(g.bans,i));r.push(g.stats?JSON.stringify(g.stats):'');return r}
+  r.push(g.type||'',g.time||'',String(g.id||'').startsWith('U|')?sbUtc(g.utc):'');for(let i=0;i<6;i++)r.push(A(g.bans,i));r.push(g.stats?JSON.stringify(g.stats):'');
+  // rev385: the id of the game (position 60, nothing else reads it) and the newest "cambiado" seen, so the next refresh asks only for what changed
+  r[60]=String(g.id||'');if(g.cambiado&&(!SB.maxCh||Date.parse(g.cambiado)>Date.parse(SB.maxCh)))SB.maxCh=g.cambiado;return r}
+// rev385: only the games that are new or changed since the last read (column cambiado, SQL step 15), put in place of the saved ones.
+// Anything that does not add up (a game deleted, a day changed…) -> null, and everything is downloaded again.
+async function sbDelta(cache){const since=new Date(Date.parse(cache.hasta)-120000).toISOString(),got=[];let o=0;
+  while(true){const r=await sbGet('games?select=*&'+SB.flt()+'&cambiado=gte.'+encodeURIComponent(since)+'&order=seq.asc&offset='+o+'&limit=1000');const L=await r.json();
+    if(!Array.isArray(L))return null;L.forEach(g=>got.push(sbRow(g)));if(L.length<1000)break;o+=1000;if(o>=10000)return null}
+  const rows=cache.rows.slice(),idx=new Map();rows.forEach((r,i)=>idx.set(r[60],i));
+  for(const r of got){const i=idx.get(r[60]);if(i!=null)rows[i]=r;else{idx.set(r[60],rows.length);rows.push(r)}}
+  const tot=await sbCount();if(tot!==rows.length)return null;return {rows,n:got.length}}
 async function sbRows(offset,limit){const out=[];let o=offset;while(out.length<limit){const n=Math.min(1000,limit-out.length);
     const r=await sbGet('games?select=*&'+SB.flt()+'&order=seq.asc&offset='+o+'&limit='+n);const L=await r.json();L.forEach(g=>out.push(sbRow(g)));if(L.length<n)break;o+=L.length}return out}
 async function getMcp(){
@@ -4225,10 +4235,15 @@ async function syncSheet(full){
     // only the games before the new start are dropped. Before, the whole copy was thrown away and all the games were downloaded again every day.
     if(cache&&DV&&cache.ver!==DV&&Array.isArray(cache.rows)){const ca=/^(.*)\|sb(\d{4}-\d\d-\d\d)$/.exec(cache.ver||''),cb=/^(.*)\|sb(\d{4}-\d\d-\d\d)$/.exec(DV);
       if(ca&&cb&&ca[1]===cb[1]&&ca[2]<cb[2]){const iso=v=>{const m=String(v||'').match(/^(\d{1,2})-(\d{1,2})-(\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
-        cache={rows:cache.rows.filter(r=>iso(r&&r[0])>=cb[2]),ver:DV}}}
+        cache={rows:cache.rows.filter(r=>iso(r&&r[0])>=cb[2]),ver:DV,hasta:cache.hasta||''}}}
     // old rows were changed in the sheet (days recalculated, bans added…): the saved copy is not valid any more
     if(cache&&DV&&cache.ver!==DV)note='whole document (old rows were updated in the sheet)';
-    if(cache&&Array.isArray(cache.rows)&&cache.rows.length>100&&(!DV||cache.ver===DV)){
+    // rev385: Supabase: a saved copy without the ids of the games (saved by an older version) is downloaded once more, whole
+    if(SB.on&&!SB.failed&&cache&&Array.isArray(cache.rows)&&!cache.rows.every(r=>r&&r[60]))cache=null;
+    SB.maxCh='';let delta=null,hasta='';
+    if(SB.on&&!SB.failed&&cache&&cache.hasta&&cache.ver===DV&&Array.isArray(cache.rows)&&cache.rows.length>100){try{delta=await sbDelta(cache)}catch(e){delta=null}
+      if(delta){hasta=SB.maxCh&&Date.parse(SB.maxCh)>Date.parse(cache.hasta)?SB.maxCh:cache.hasta;note='only new or changed games'}else cache=null}
+    if(!delta&&cache&&Array.isArray(cache.rows)&&cache.rows.length>100&&(!DV||cache.ver===DV)){
       const perm=PM;
       let keep=Math.min(perm-1,cache.rows.length);
       // rev190: the rows of the last 3 days are always read again, even if they are inside the permanent rows (a game that reached the sheet late could be missing from the saved copy)
@@ -4239,9 +4254,9 @@ async function syncSheet(full){
         if(cur&&fp(cur)!==fp(cache.rows[perm-2])&&SB.on&&!SB.failed){keep=0} // rev383: Supabase: the saved copy does not line up any more (e.g. an old game arrived late) -> read everything again, quietly
         else if(cur&&fp(cur)!==fp(cache.rows[perm-2])){setStatus('The permanent rows changed in the sheet (row '+num(perm)+' is not the one stored). Press Refresh Whole Document.',true);sheetBusy=false;sheetBtns(false);return}}
       if(keep>0){base=cache.rows.slice(0,keep);from=keep+2;note='games only: kept the first '+num(base.length)+' rows (up to sheet row '+num(keep+1)+') and read from row '+num(from)+' on'}}
-    setStatus(base.length?'Reading only the new rows, from sheet row '+num(from)+' on…':(full?'Reading the whole document…':'First time in this browser: reading the whole document once…'),false,4);
-    const rd=await readSheet(mcp,n=>setStatus(base.length?'Reading new rows: '+num(n)+' read (from sheet row '+num(from)+' on, '+num(base.length)+' rows kept)':'Reading Google Sheets… '+num(n)+' of '+num(cnt)+' rows',false,5+60*Math.min(1,(base.length+n)/cnt)),from);
-    const raw=base.length?base.concat(rd):rd;
+    if(!delta)setStatus(base.length?'Reading only the new rows, from sheet row '+num(from)+' on…':(full?'Reading the whole document…':'First time in this browser: reading the whole document once…'),false,4);
+    const rd=delta?new Array(delta.n):await readSheet(mcp,n=>setStatus(base.length?'Reading new rows: '+num(n)+' read (from sheet row '+num(from)+' on, '+num(base.length)+' rows kept)':'Reading Google Sheets… '+num(n)+' of '+num(cnt)+' rows',false,5+60*Math.min(1,(base.length+n)/cnt)),from);
+    const raw=delta?delta.rows:base.length?base.concat(rd):rd;if(!delta&&!base.length)hasta=SB.maxCh||'';
     setStatus('Processing '+num(raw.length)+' rows…',false,68);
     await new Promise(r=>setTimeout(r,20));
     setStatus('Reading teams and players…',false,72);
@@ -4253,7 +4268,7 @@ async function syncSheet(full){
     if(nds.matches.length<1)throw new Error('only '+nds.matches.length+' valid sets found in the sheet');
     nds.perm=PM;nds.dver=DV;nds.cxSig=CX.sig;nds.tailSig=await rowsSigA(raw.slice(volStart(raw.length,PM)));
     nds.source='Google Sheets';nds.syncedAt=Date.now();nds.sheetRows=raw.length;nds.syncNote=note+' · '+num(rd.length)+' rows read';
-    RAWM={rows:raw,ver:DV};cacheSave(nds,raw,DV);if(!base.length)setTimeout(cacheFlush,1500); // rev383: after a full download the copy is saved at once, so the next visit does not download everything again
+    nds.hasta=hasta;RAWM={rows:raw,ver:DV,hasta};cacheSave(nds,raw,DV,hasta);if(!base.length&&!delta)setTimeout(cacheFlush,1500); // rev383: after a full download the copy is saved at once, so the next visit does not download everything again
     store.set('tvt:src','sheet');store.del('tvt:ds');
     sheetBusy=false;sheetBtns(false);lastCheck=Date.now();
     setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
@@ -4279,7 +4294,10 @@ async function sheetCheck(){
     const r=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
     const n=((r&&r.payload&&r.payload.values)||[]).length;lastCheck=Date.now();
     if(n!==FULL.sheetRows){autoSync();return}
-    if(n>1){ // same number of rows: was something edited after the permanent rows?
+    // rev385: Supabase knows which games changed: one tiny question instead of reading the games of the last 4 days again every 2 minutes
+    const hs=(RAWM&&RAWM.hasta)||FULL.hasta;let cheap=false;
+    if(SB&&SB.on&&!SB.failed&&hs){try{const q=await sbGet('games?select=id&'+SB.flt()+'&cambiado=gt.'+encodeURIComponent(hs)+'&limit=1');const L=await q.json();if(Array.isArray(L)){if(L.length){autoSync();return}cheap=true}}catch(e){}}
+    if(n>1&&!cheap){ // same number of rows: was something edited after the permanent rows?
       let pm=0;try{pm=await GV.config()}catch(e){if(e&&e.code==='sb_keep')throw e}if(!pm)pm=PERM_ROWS;
       if(FULL.perm&&pm!==FULL.perm){autoSync();return} // the CONFIG row number was changed
       if(GV._ver&&GV._ver!==(FULL.dver||'')){autoSync();return} // old rows were updated in the sheet
@@ -4315,9 +4333,9 @@ async function engProcess(rows,db,opts){const w=engWorker();
 // rev363: the copy kept in this browser (so the page opens fast) is written at most every 10 minutes and when you leave the page,
 // not at every refresh: writing it took ~0.7 s of frozen page on a phone. The rows also stay in memory for the next refresh.
 
-function cacheSave(nds,raw,ver){SAVEP={nds,raw,ver};if(Date.now()-SAVEAT>600000)cacheFlush()}
+function cacheSave(nds,raw,ver,hasta){SAVEP={nds,raw,ver,hasta};if(Date.now()-SAVEAT>600000)cacheFlush()}
 function dsClean(d){if(!d||!d._m18||!Array.isArray(d._all))return d;const o=Object.assign({},d,{matches:d._all,_m18:0});delete o._all;delete o.excluded;return o}
-async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:p.ver||''})}catch(e){}} // rev383: DV only existed inside syncSheet, so this line always failed and the rows were never saved
+async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:p.ver||'',hasta:p.hasta||''})}catch(e){}} // rev383: DV only existed inside syncSheet, so this line always failed and the rows were never saved
 addEventListener('visibilitychange',()=>{if(document.hidden)cacheFlush()});addEventListener("pagehide",()=>{cacheFlush()});
 // the same signature as rowsSig, worked out in small steps so the page keeps answering
 async function rowsSigA(rows){let h=2166136261,L=0,n=0;for(const r of rows){const t=(r||[]).join('\u0001')+'\n';L+=t.length;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}if(++n%2500===0)await new Promise(r=>setTimeout(r,0))}return (h>>>0).toString(36)+'.'+L}
