@@ -4096,7 +4096,34 @@ async function gvizApp(params){const u=(typeof DRAFT_API!=='undefined'&&DRAFT_AP
     if(/busy/i.test(er)&&k<2){await new Promise(r=>setTimeout(r,1500));continue}
     throw {code:er==='session'?'gviz_session':'gviz_app',message:er||'rejected'}}
   return null}
+// rev384: the tabs of the sheet (CONFIG, Picks, SEGUIMIENTO...) come from their copy in Supabase (table hojas: the sheet sends a tab when it is
+// edited, and all of them every 5 minutes). One request for all of them instead of 2–5 s of Google per tab.
+// A tab that is not there, a copy older than 30 minutes, or Supabase failing -> the sheet is read as before.
+const HJ_TABS={'CONFIG':1,'PICKS':1,'SEGUIMIENTO':1,'NOMBRES':1,'MAPAS':1,'BALANCE':1,'GLOBAL BANS':1,'BRAWLERS':1,'REPORTS':1,'TORNEOS':1};
+let HJ=null,HJat=0,HJoff=false;
+function hjLoad(){if(HJoff||window.SEASON_RO||typeof SB==='undefined'||!SB.on||SB.failed)return Promise.resolve(null);
+  if(!HJ||Date.now()-HJat>60000){HJat=Date.now();HJ=(async()=>{try{const r=await sbGet('hojas?select=nombre,filas,actualizado');const L=await r.json();const o={},lim=Date.now()-30*60000;
+      for(const x of (Array.isArray(L)?L:[]))if(x&&x.nombre&&Array.isArray(x.filas)&&Date.parse(x.actualizado)>lim)o[String(x.nombre).toUpperCase()]=x.filas;return o}
+    catch(e){if(/^Supabase 40[04]$/.test(String(e&&e.message)))HJoff=true;HJ=null;return null}})()}return HJ}
+// the same answer as the sheet's own reader (leerParaPagina in Codigo.gs), worked out from the copy
+function hjRead(grid,P){const S=x=>String(x==null?'':x).trim(),col=L=>{let n=0;for(let i=0;i<L.length;i++)n=n*26+L.charCodeAt(i)-64;return n-1};
+  let filas;const rg=S(P.get('range'));
+  if(rg){const m=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i.exec(rg);if(!m)return null;const c1=col(m[1].toUpperCase()),r1=+m[2],c2=col(m[3].toUpperCase()),r2=+m[4];filas=[];
+    for(let r=r1;r<=r2&&r<=grid.length;r++){const f=grid[r-1]||[],o=[];for(let c=c1;c<=c2;c++)o.push(f[c]==null?'':String(f[c]));filas.push(o)}}
+  else filas=grid.map(f=>f.map(x=>x==null?'':String(x)));
+  while(filas.length&&filas[filas.length-1].every(x=>x===''))filas.pop();
+  const cab=+P.get('headers')===1,tq=S(P.get('tq')).replace(/\s+/g,' ');
+  if(!tq||/^select \*$/i.test(tq))return filas;
+  const head=cab?filas.slice(0,1):[],datos=cab?filas.slice(1):filas;
+  let m=/^select \* limit (\d+) offset (\d+)$/i.exec(tq);if(m)return head.concat(datos.slice(+m[2],+m[2]+ +m[1]));
+  m=/^select count\(([A-Z]+)\)$/i.exec(tq);if(m){const k=col(m[1].toUpperCase());return [['count '+m[1]],[String(datos.filter(f=>S(f[k])!=='').length)]]}
+  m=/^select ([A-Z, ]+) where ([A-Z]+) = '((?:[^'\\]|\\.)*)'$/i.exec(tq);
+  if(m){const cs=m[1].split(',').map(x=>col(S(x).toUpperCase())),w=col(m[2].toUpperCase()),v=m[3].replace(/\\'/g,"'"),sel=f=>cs.map(k=>f[k]==null?'':f[k]);return head.map(sel).concat(datos.filter(f=>S(f[w])===v).map(sel))}
+  return null}
+async function gvizHj(params){const P=new URLSearchParams(params);if(P.get('_id'))return null;const n=String(P.get('sheet')||'').toUpperCase();if(!HJ_TABS[n])return null;
+  const H=await hjLoad();if(!H||!H[n])return null;try{return hjRead(H[n],P)}catch(e){return null}}
 async function gviz(params){
+  const hj=await gvizHj(params);if(hj)return hj;
   const ap=await gvizApp(params);if(ap)return ap;
   const _o=new URLSearchParams(params).get('_id');const url='https://docs.google.com/spreadsheets/d/'+(_o||SHEET.id)+'/gviz/tq?tqx=out:csv&'+params;
   let res;try{res=await fetch(url,{cache:'no-store'})}catch(e){throw {code:'gviz_net',message:String(e&&e.message||e)}}
