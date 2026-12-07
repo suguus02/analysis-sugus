@@ -4186,12 +4186,19 @@ async function syncSheet(full){
   try{
     const mcp=await getMcp();
     setStatus('Connecting to Google Sheets…',false,3);
+    // rev383: the team list (Picks) and your manual changes are read at the same time as the games, not after them (each Google read takes 2–5 s)
+    const pkP=readPicks(mcp),cxP=cxLoad();
     let PM=0;try{PM=await GV.config()}catch(e){if(e&&e.code==='sb_keep')throw e}if(!PM)PM=PERM_ROWS;const DV=GV._ver||'';
     const cr=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
     const cnt=((cr&&cr.payload&&cr.payload.values)||[]).length||1;
     // automatic refreshes keep the rows already downloaded and only read what is new (everything after the permanent row given in the CONFIG tab is read again); Refresh Whole Document reads everything
-    let base=[],from=2;const cache=full?null:(RAWM||await idbGet('raw'));
+    let base=[],from=2;let cache=full?null:(RAWM||await idbGet('raw'));
     let note='whole document (no saved copy in this browser yet, so the next refreshes will be quicker)';if(full)note='whole document';
+    // rev383: the start of the period moved forward (it is "today minus 60 days", so it moves every day): the saved copy is still good,
+    // only the games before the new start are dropped. Before, the whole copy was thrown away and all the games were downloaded again every day.
+    if(cache&&DV&&cache.ver!==DV&&Array.isArray(cache.rows)){const ca=/^(.*)\|sb(\d{4}-\d\d-\d\d)$/.exec(cache.ver||''),cb=/^(.*)\|sb(\d{4}-\d\d-\d\d)$/.exec(DV);
+      if(ca&&cb&&ca[1]===cb[1]&&ca[2]<cb[2]){const iso=v=>{const m=String(v||'').match(/^(\d{1,2})-(\d{1,2})-(\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
+        cache={rows:cache.rows.filter(r=>iso(r&&r[0])>=cb[2]),ver:DV}}}
     // old rows were changed in the sheet (days recalculated, bans added…): the saved copy is not valid any more
     if(cache&&DV&&cache.ver!==DV)note='whole document (old rows were updated in the sheet)';
     if(cache&&Array.isArray(cache.rows)&&cache.rows.length>100&&(!DV||cache.ver===DV)){
@@ -4202,23 +4209,24 @@ async function syncSheet(full){
         let i=keep-1;while(i>0&&pd(cache.rows[i]&&cache.rows[i][0])>=cut)i--;if(i+1<keep)keep=i+1}catch(e){}
       // the last permanent row of the sheet must still be the one stored: if it is not, rows were added or deleted in the permanent part
       if(keep===perm-1){const fp=r=>(r||[]).slice(0,8).join('|');let cur=null;try{cur=(await GV.tabRows(perm-2,1))[0]}catch(e){}
-        if(cur&&fp(cur)!==fp(cache.rows[perm-2])){setStatus('The permanent rows changed in the sheet (row '+num(perm)+' is not the one stored). Press Refresh Whole Document.',true);sheetBusy=false;sheetBtns(false);return}}
-      base=cache.rows.slice(0,keep);from=keep+2;note='games only: kept the first '+num(base.length)+' rows (up to sheet row '+num(keep+1)+') and read from row '+num(from)+' on'}
+        if(cur&&fp(cur)!==fp(cache.rows[perm-2])&&SB.on&&!SB.failed){keep=0} // rev383: Supabase: the saved copy does not line up any more (e.g. an old game arrived late) -> read everything again, quietly
+        else if(cur&&fp(cur)!==fp(cache.rows[perm-2])){setStatus('The permanent rows changed in the sheet (row '+num(perm)+' is not the one stored). Press Refresh Whole Document.',true);sheetBusy=false;sheetBtns(false);return}}
+      if(keep>0){base=cache.rows.slice(0,keep);from=keep+2;note='games only: kept the first '+num(base.length)+' rows (up to sheet row '+num(keep+1)+') and read from row '+num(from)+' on'}}
     setStatus(base.length?'Reading only the new rows, from sheet row '+num(from)+' on…':(full?'Reading the whole document…':'First time in this browser: reading the whole document once…'),false,4);
     const rd=await readSheet(mcp,n=>setStatus(base.length?'Reading new rows: '+num(n)+' read (from sheet row '+num(from)+' on, '+num(base.length)+' rows kept)':'Reading Google Sheets… '+num(n)+' of '+num(cnt)+' rows',false,5+60*Math.min(1,(base.length+n)/cnt)),from);
     const raw=base.length?base.concat(rd):rd;
     setStatus('Processing '+num(raw.length)+' rows…',false,68);
     await new Promise(r=>setTimeout(r,20));
     setStatus('Reading teams and players…',false,72);
-    const pk=await readPicks(mcp),official=pk?pk.off:DEFAULT.official;
+    const pk=await pkP,official=pk?pk.off:DEFAULT.official;
     setStatus('Processing '+num(raw.length)+' rows…',false,78);await new Promise(r=>setTimeout(r,20));
-    await cxLoad();const nds=await engProcess(cxApply(raw).map(convRow),DB,{official,typeCol:22,known:pk?pk.known:undefined,rank:pk?pk.rank:undefined});
+    await cxP;const nds=await engProcess(cxApply(raw).map(convRow),DB,{official,typeCol:22,known:pk?pk.known:undefined,rank:pk?pk.rank:undefined});
     nds.missing=pk?pk.missing:[];nds.picksSig=pk?PSIG(pk):SIG(official);if(pk){nds.pickTags=pk.tags;nds.pickPlayers=pk.players;nds.selected=pk.selected;nds.teamMeta=pk.meta}
     if(pk&&pk.types.length>20){nds.btypes=pk.types;BTYPE=setTypes(pk.types)}
     if(nds.matches.length<1)throw new Error('only '+nds.matches.length+' valid sets found in the sheet');
     nds.perm=PM;nds.dver=DV;nds.cxSig=CX.sig;nds.tailSig=await rowsSigA(raw.slice(volStart(raw.length,PM)));
     nds.source='Google Sheets';nds.syncedAt=Date.now();nds.sheetRows=raw.length;nds.syncNote=note+' · '+num(rd.length)+' rows read';
-    RAWM={rows:raw,ver:DV};cacheSave(nds,raw);
+    RAWM={rows:raw,ver:DV};cacheSave(nds,raw,DV);if(!base.length)setTimeout(cacheFlush,1500); // rev383: after a full download the copy is saved at once, so the next visit does not download everything again
     store.set('tvt:src','sheet');store.del('tvt:ds');
     sheetBusy=false;sheetBtns(false);lastCheck=Date.now();
     setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
@@ -4280,9 +4288,9 @@ async function engProcess(rows,db,opts){const w=engWorker();
 // rev363: the copy kept in this browser (so the page opens fast) is written at most every 10 minutes and when you leave the page,
 // not at every refresh: writing it took ~0.7 s of frozen page on a phone. The rows also stay in memory for the next refresh.
 
-function cacheSave(nds,raw){SAVEP={nds,raw};if(Date.now()-SAVEAT>600000)cacheFlush()}
+function cacheSave(nds,raw,ver){SAVEP={nds,raw,ver};if(Date.now()-SAVEAT>600000)cacheFlush()}
 function dsClean(d){if(!d||!d._m18||!Array.isArray(d._all))return d;const o=Object.assign({},d,{matches:d._all,_m18:0});delete o._all;delete o.excluded;return o}
-async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:DV})}catch(e){}}
+async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:p.ver||''})}catch(e){}} // rev383: DV only existed inside syncSheet, so this line always failed and the rows were never saved
 addEventListener('visibilitychange',()=>{if(document.hidden)cacheFlush()});addEventListener("pagehide",()=>{cacheFlush()});
 // the same signature as rowsSig, worked out in small steps so the page keeps answering
 async function rowsSigA(rows){let h=2166136261,L=0,n=0;for(const r of rows){const t=(r||[]).join('\u0001')+'\n';L+=t.length;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}if(++n%2500===0)await new Promise(r=>setTimeout(r,0))}return (h>>>0).toString(36)+'.'+L}
