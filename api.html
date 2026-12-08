@@ -58,6 +58,8 @@ function icon(){var l=document.querySelector('link[rel="icon"]');if(!l)return;va
   var svg=decodeURIComponent(h.slice(i+1)),f=fix(svg);if(f!==svg)l.setAttribute('href',h.slice(0,i+1)+encodeURIComponent(f))}
 document.addEventListener('DOMContentLoaded',function(){parsing=false;deep(document.documentElement);icon();mount()});
 // theme button, next to the zoom
+// each theme's square keeps its own colour: written with the browser's own setter, so the recolouring above never touches it
+function sw(i,c){sp.call(i.style,'background-color',c);sp.call(i.style,'box-shadow','inset 0 0 0 1px rgba(127,127,127,.45)')}
 function mount(){var st=document.createElement('style');st.textContent=
  '#tqTheme{position:fixed;z-index:9990;right:142px;bottom:18px;height:42px;padding:0 12px;border:1px solid #4b3566;background:#151018;color:#e6def0;font:inherit;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px}#tqTheme:hover{background:#24143a}'+
  '#tqTheme i,#tqTh i{display:inline-block;width:12px;height:12px}'+
@@ -66,11 +68,11 @@ function mount(){var st=document.createElement('style');st.textContent=
  '@media print{#tqTheme,#tqTh{display:none}}';
  document.head.appendChild(st);
  var b=document.createElement('button');b.id='tqTheme';b.type='button';b.title='Colour of the page';
- b.innerHTML='<i style="background:'+t.sw+'"></i>Theme';document.body.appendChild(b);
+ b.innerHTML='<i></i>Theme';sw(b.firstChild,t.sw);document.body.appendChild(b);
  setInterval(function(){if(!document.body.contains(b))document.body.appendChild(b)},2000);
  b.onclick=function(e){e.stopPropagation();var m=document.getElementById('tqTh');if(m){m.remove();return}
-  var d=document.createElement('div');d.id='tqTh';var h='';for(var q in TH)h+='<button data-tqth="'+q+'"'+(q===k?' class="on"':'')+'><i style="background:'+TH[q].sw+'"></i>'+TH[q].n+(q===k?' ✓':'')+'</button>';
-  d.innerHTML=h;document.body.appendChild(d)};
+  var d=document.createElement('div');d.id='tqTh';var h='';for(var q in TH)h+='<button data-tqth="'+q+'"'+(q===k?' class="on"':'')+'><i></i>'+TH[q].n+(q===k?' ✓':'')+'</button>';
+  d.innerHTML=h;[].forEach.call(d.querySelectorAll('[data-tqth]'),function(x){sw(x.firstChild,TH[x.getAttribute('data-tqth')].sw)});document.body.appendChild(d)};
  document.addEventListener('click',function(e){var x=e.target.closest&&e.target.closest('[data-tqth]'),m=document.getElementById('tqTh');
   if(!x){if(m&&!e.target.closest('#tqTh'))m.remove();return}
   var q=x.getAttribute('data-tqth');if(m)m.remove();if(q===k)return;try{localStorage.setItem('tvt:theme',q)}catch(er){}location.reload()})}
