@@ -5437,7 +5437,7 @@ function p3HTML(){
   const ST={u:p3Stats(P3.map,our),t:p3Stats(P3.map,riv||null)};
   const comAuto=riv?p3Comfort(P3.map,riv).filter(b=>!T.com.some(x=>x.b===b)):[];
   const card=(h,small,body,cls)=>`<div class="p3card${cls?' '+cls:''}"><h4>${h}${small?`<small>${small}</small>`:''}</h4>${body}</div>`;
-  const banOpt=T.bs.map(b=>`<button type="button" class="${b.id===S.id?'on':''}" data-p3bs="${esc(b.id)}">WITH BANS ${esc(b.id)} ${(b.bans||[]).slice(0,3).map(x=>bimg(x.b,'p3bsi')).join('')}</button>`).join('')+`<button type="button" class="add" data-p3bsnew>+ ban set</button>`;
+  const banOpt=T.bs.map(b=>`<button type="button" class="${b.id===S.id?'on':''}" data-p3bs="${esc(b.id)}">SET ${esc(b.id)} ${(b.bans||[]).slice(0,3).map(x=>bimg(x.b,'p3bsi')).join('')}</button>`).join('')+`<button type="button" class="add" data-p3bsnew>+ set</button>`;
   const sections=(S.sec||[]).map(sec=>{const del=P3.delSec===sec.id;return `<div class="p3sec"><div class="p3sh"><b contenteditable="true" spellcheck="false" data-p3secname="${esc(sec.id)}">${esc(sec.name||'Section')}</b><small>${(sec.ideas||[]).length} idea${(sec.ideas||[]).length===1?'':'s'}</small>
       <button type="button" class="p3x" data-p3secdel="${esc(sec.id)}">${del?'Delete section? click again':'✕'}</button></div>
       ${(sec.ideas||[]).map(i=>p3Idea(sec,i,ST,first)).join('')}
@@ -5448,20 +5448,24 @@ function p3HTML(){
   return `<div class="p3" data-p3root><datalist id="p3DL">${drNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="p3main">${ro}${conf}
     <div class="p3hd">${mimg(P3.map,'p3mi')}<div><small>${esc(md.toUpperCase())} · ${riv?'VS '+esc(riv):'GENERAL'}</small><h2>${esc(P3.map)}${riv?` <span class="p3vs">${logo(riv,'p3lg')}</span>`:''}</h2><div class="p3st" id="ppStat">${PP.msg?`<span class="pp-msg">${esc(PP.msg)}</span>`:st}</div></div>
+      <div class="p3tabs"><button type="button" class="${first?'on':''}" data-p3side="1st">We have 1st pick</button><button type="button" class="${first?'':'on'}" data-p3side="last">We have last pick · answers</button></div>
       <label class="p3tg"><input type="checkbox" data-p3data ${P3.data?'checked':''}><span>Show win rates<small>on this map · ours · <b>THEM</b> = ${riv?esc(riv):'all teams'}</small></span></label></div>
-    <div class="p3tabs"><button type="button" class="${first?'on':''}" data-p3side="1st">We have 1st pick</button><button type="button" class="${first?'':'on'}" data-p3side="last">We have last pick · answers</button></div>
-    <div class="p3notes"><h4>MAP NOTES<small>general · for every draft on this map · same on both tabs</small></h4><textarea data-p3txt="notes" rows="${Math.max(2,Math.min(8,(o.notes.match(/\n/g)||[]).length+2))}" placeholder="Write anything about this map: spawns, timings, things to remember…">${esc(o.notes)}</textarea></div>
-    <div class="p3top">
-      ${card('GLOBAL BANS','same on both tabs',`<div class="p3opt"><i>OURS</i>${p3Row(o.go,'go','u',null)}</div><div class="p3opt rv"><i>RIVAL</i>${p3Row(o.gt,'gt','t',null)}</div>`)}
-      ${card('OUR BANS · SET '+esc(S.id),first?'with 1st pick':'with last pick',p3Row(S.bans,'bans','u',null))}
-      ${first?card('1ST PICK OPTIONS','in order',p3Row(T.opts,'opts','u',ST)):card('THEIR LIKELY 1ST PICKS','what we expect them to open with',p3Row(T.opts,'opts','t',ST),'rv')}
-      ${card('ENEMY COMFORT',riv?'from their data · click one to keep it':'on a rival page it fills itself',p3Row(T.com,'com','t',ST)+(comAuto.length?`<div class="p3sug">${comAuto.map(b=>{const e=ST.t[b];return `<button type="button" data-p3keep="${esc(b)}">${bimg(b,'p3si')}${esc(b)} <i>${e?e.n:0} sets</i></button>`}).join('')}</div>`:''),'rv')}
+    <!-- Dec 2026 (Hugo, option B): the page follows the order of the draft, left to right: 1 bans, 2 first pick, 3 answers -->
+    <div class="p3flow">
+      <section class="p3step p3s1"><h4><span class="p3n">1</span>Bans</h4>
+        <div class="p3opt"><i>GLOBAL · OURS</i>${p3Row(o.go,'go','u',null)}</div><div class="p3opt rv"><i>GLOBAL · RIVAL</i>${p3Row(o.gt,'gt','t',null)}</div>
+        <div class="p3opt p3obs"><i>OUR BAN SETS</i><div class="p3bs">${banOpt}</div>${p3Row(S.bans,'bans','u',null)}</div></section>
+      <section class="p3step p3s2"><h4><span class="p3n">2</span>${first?'1st pick':'Their 1st pick'}<small>${first?'in order':'what we expect'}</small></h4>${p3Row(T.opts,'opts',first?'u':'t',ST)}</section>
+      <section class="p3step p3s3"><h4><span class="p3n">3</span>${first?'Their answers → our 4-5':'Our 2-3 → their 4-5 → our last pick'}<small>with bans ${esc(S.id)}</small></h4>
+        <div class="p3leg"><span><i class="sw my"></i>doubt</span><span><i class="sw mg"></i>sure</span><span><i class="sw mr"></i>no</span><small>click a brawler to mark it</small></div>
+        ${sections||`<p class="p3empty">No ideas yet with bans ${esc(S.id)}.</p>`}
+        ${P3.newSec!==''?`<div class="p3newsec on"><input data-p3secin placeholder="Section name (Mid, Aggro, Support, Tank…)" value="${esc(P3.newSec)}"><button type="button" data-p3secok>Add</button><button type="button" data-p3seccancel>✕</button></div>`:`<button type="button" class="p3newsec" data-p3secnew>+ add section (Mid, Aggro, Support, Tank, Thrower…)</button>`}
+        ${T.bs.length>1?`<div class="p3bsdel"><button type="button" data-p3bsdel>${P3.delSec==='bs:'+S.id?'Delete ban set '+esc(S.id)+' and its ideas? click again':'Delete ban set '+esc(S.id)}</button></div>`:''}</section>
     </div>
-    <div class="p3grp">${first?'OUR 1ST PICK → THEIR ANSWERS → OUR 4-5':'THEIR 1ST PICK → OUR 2-3 → THEIR 4-5 → OUR LAST PICK'}</div>
-    <div class="p3bar"><div class="p3bs">${banOpt}</div><div class="p3leg"><span><i class="sw my"></i>doubt</span><span><i class="sw mg"></i>sure</span><span><i class="sw mr"></i>no</span><small>click a brawler to mark it</small></div></div>
-    ${sections||`<p class="p3empty">No ideas yet with bans ${esc(S.id)}. Make a section (for example Mid, Aggro, Support…) and add ${first?'your 1st picks':'their possible 1st picks'} inside it.</p>`}
-    ${P3.newSec!==''?`<div class="p3newsec on"><input data-p3secin placeholder="Section name (Mid, Aggro, Support, Tank…)" value="${esc(P3.newSec)}"><button type="button" data-p3secok>Add</button><button type="button" data-p3seccancel>✕</button></div>`:`<button type="button" class="p3newsec" data-p3secnew>+ add section (Mid, Aggro, Support, Tank, Thrower…)</button>`}
-    ${T.bs.length>1?`<div class="p3bsdel"><button type="button" data-p3bsdel>${P3.delSec==='bs:'+S.id?'Delete ban set '+esc(S.id)+' and its ideas? click again':'Delete ban set '+esc(S.id)}</button></div>`:''}
+    <div class="p3low">
+      ${card('ENEMY COMFORT',riv?'from their data · click one to keep it':'on a rival page it fills itself',p3Row(T.com,'com','t',ST)+(comAuto.length?`<div class="p3sug">${comAuto.map(b=>{const e=ST.t[b];return `<button type="button" data-p3keep="${esc(b)}">${bimg(b,'p3si')}${esc(b)} <i>${e?e.n:0} sets</i></button>`}).join('')}</div>`:''),'rv')}
+      <div class="p3notes"><h4>MAP NOTES<small>for every draft on this map · same on both tabs</small></h4><textarea data-p3txt="notes" rows="${Math.max(3,Math.min(8,(o.notes.match(/\n/g)||[]).length+2))}" placeholder="Write anything about this map: spawns, timings, things to remember…">${esc(o.notes)}</textarea></div>
+    </div>
   </div>
   <aside class="p3pick">${p3Picker(ST)}</aside></div>`}
 function p3Idea(sec,i,ST,first){const pre='%:'+sec.id+':'+i.id,P=x=>pre.replace('%',x),del=P3.delIdea===i.id;
@@ -15089,6 +15093,9 @@ html body .u-crow .u-cmi0{display:block;background:#1d1b27}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-sub button{cursor:pointer;transition:color .12s,background-color .12s,box-shadow .12s}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-sub button:not(.on):not([aria-selected=true]):hover{color:#ffffff!important;background:rgba(168,85,247,.1)!important;box-shadow:inset 0 -2px 0 #a855f7}
 html body .u-ts:not(#_a):not(#_b):not(#_c):not(#_d) .u-sub button:focus-visible{outline:2px solid #a855f7;outline-offset:-2px}
+/* Maps week by week: every column centred (header, cells, trend) and every cell the full width of its column */
+html body .hmt2:not(#_a):not(#_b):not(#_c) th:not(:first-child),html body .hmt2:not(#_a):not(#_b):not(#_c) td:not(:first-child){text-align:center!important}
+html body .hmt2:not(#_a):not(#_b):not(#_c) td:not(:first-child)>.hmc{width:100%!important;box-sizing:border-box;justify-content:center!important;text-align:center!important;margin:0 auto!important;padding:0!important}
 </style><style id="topbar-css">/* Dec 2026: thin update bar at the very top of the page (replaces the turning refresh wheel) */
 #topbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:9500;pointer-events:none;opacity:0;transition:opacity .2s ease}
 #topbar.on{opacity:1}
@@ -15115,7 +15122,6 @@ html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .cd-head{background:transpa
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .res{font-family:var(--display)!important;font-size:20px!important;letter-spacing:.02em!important;font-weight:700!important;background:transparent!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .res.win{color:#4ade80!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .res.lose{color:#f87171!important}
-html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .setmap{color:#e5e3f0!important;font-weight:600!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .setno{font-family:var(--mono)!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .bnm{font-family:var(--mono)!important;letter-spacing:.06em}
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .cd-st{font-family:var(--mono)!important}
@@ -15145,4 +15151,63 @@ html body #detail:not(#_a):not(#_b):not(#_c) .msm-c{min-height:40px;font-size:13
 html body #detail:not(#_a):not(#_b):not(#_c) .msm-c b{font-family:var(--mono)!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .msm-dh{text-align:left!important;font-family:var(--mono)!important;font-weight:500!important;font-size:11px!important;letter-spacing:.08em!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .msm-dg{gap:8px!important}
+</style><style id="tables-centred">/* Hugo's rule (Dec 2026): in every table, now and in the future, each column's header and data sit in the middle of the column, never to one side */
+html body table:not(#_a):not(#_b):not(#_c):not(#_d) :is(th,td){text-align:center!important}
+html body table:not(#_a):not(#_b):not(#_c):not(#_d) td>*{justify-content:center!important}
+html body table:not(#_a):not(#_b):not(#_c):not(#_d) td>:is(div,span,b,small){text-align:center!important}
+</style><style id="redesign-prep">/* Draft prep option B (Hugo picked it, Dec 2026): the page follows the draft, left to right.
+   1 Bans · 2 first pick · 3 answers, then Enemy comfort and Map notes underneath. Flat blocks, 1px lines, square corners.
+   Colours in the base purple palette so the theme engine recolours them. */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3{--ln:#24222f;--cd:#16151f;--mu:#a8a4c8;--mu2:#a8a4c8;gap:24px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3main{gap:16px}
+/* header: map, then the two tabs, then the win-rate switch, all on one line */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd{flex-wrap:wrap;gap:16px;padding:12px 16px;background:#16151f;border:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd h2{font-family:var(--display);font-size:28px;text-transform:uppercase;letter-spacing:.01em;font-weight:700}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd small{font-family:var(--mono);letter-spacing:.06em}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd .p3tabs{margin-left:8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd .p3tabs>button.on{background:#a855f7!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd .p3tg{margin-left:auto;white-space:normal;max-width:210px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3hd .p3tg small{font-family:var(--mono);font-size:10.5px}
+/* the three steps */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3flow{display:grid;grid-template-columns:232px 200px minmax(0,1fr);gap:16px;align-items:start}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3step{background:#16151f;border:1px solid #24222f;min-width:0;display:flex;flex-direction:column;gap:12px;padding:0 0 14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3step>h4{margin:0;padding:10px 14px;border-bottom:1px solid #24222f;justify-content:flex-start;align-items:center;gap:10px;font-family:var(--display);font-size:18px;letter-spacing:.02em;text-transform:uppercase;color:#e5e3f0}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3step>h4 small{margin-left:auto;font-family:var(--mono);font-size:11px;text-transform:none;letter-spacing:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s2>h4{flex-wrap:wrap;row-gap:2px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s2>h4 small{flex-basis:100%;margin-left:34px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;background:#a855f7;color:#fff;font-family:var(--mono);font-size:13px;font-weight:700}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3step>:not(h4){margin-left:14px;margin-right:14px}
+/* steps 1 and 2 are narrow: label above, brawlers centred under it */
+html body #detail:not(#_a):not(#_b):not(#_c) :is(.p3s1,.p3s2) .p3opt{flex-direction:column;align-items:center;gap:6px;margin-bottom:0}
+html body #detail:not(#_a):not(#_b):not(#_c) :is(.p3s1,.p3s2) .p3opt>i{width:auto;padding:0;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em}
+html body #detail:not(#_a):not(#_b):not(#_c) :is(.p3s1,.p3s2) .p3row{justify-content:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s1 .p3obs{border-top:1px solid #24222f;padding-top:12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s1 .p3bs{justify-content:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s1 .p3bs>button{padding:6px 10px!important;font-size:12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s1 .p3bs>button.on{background:#a855f7!important;box-shadow:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s2>.p3row{flex-direction:column;align-items:center;flex-wrap:nowrap}
+/* step 3: legend, sections and ideas */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3leg{justify-content:flex-start}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3idea{grid-template-columns:90px minmax(0,1fr);background:#13121b;border-color:#24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt{grid-column:1/-1;background:transparent;border-left-color:#3a3850}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3sh b{background:transparent;border-color:#3a3850;font-family:var(--display);font-size:14px;letter-spacing:.04em}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3sh b:before{background:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3empty{border-color:#3a3850;text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 :is(.p3newsec,.p3newidea){border-color:#3a3850}
+/* underneath: enemy comfort and map notes side by side */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3low{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3low>.p3card,html body #detail:not(#_a):not(#_b):not(#_c) .p3low>.p3notes{background:#16151f!important;border:1px solid #24222f!important;padding:12px 14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3low>.p3card.rv{box-shadow:inset 0 2px 0 #f87171}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3low>.p3notes{box-shadow:inset 0 2px 0 #a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3low h4,html body #detail:not(#_a):not(#_b):not(#_c) .p3low h4{font-family:var(--display);font-size:16px;letter-spacing:.02em;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3low h4 small{font-family:var(--mono);text-transform:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3pick{background:#16151f;border-color:#24222f}
+@media (max-width:1250px){html body #detail:not(#_a):not(#_b):not(#_c) .p3flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html body #detail:not(#_a):not(#_b):not(#_c) .p3s3{grid-column:1/-1}}
+@media (max-width:800px){html body #detail:not(#_a):not(#_b):not(#_c) :is(.p3flow,.p3low){grid-template-columns:1fr}}
+/* the ban set buttons in step 1 show only the letter: the bans themselves are right underneath */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s1 .p3bsi{display:none}
+/* idea notes sit under the picks: one line high to start, they grow when you drag the corner */
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt .nh{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center;text-align:left!important;margin-bottom:2px}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt .nh .p3x{width:auto!important;margin:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt textarea{height:3.4em!important;min-height:2.2em!important}
 </style>
