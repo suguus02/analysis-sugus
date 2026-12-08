@@ -3155,7 +3155,7 @@ document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.
 
 // rev289: every section can be folded from its title bar (remembered); in each tab the secondary sections start folded and go to the end
 // order of every tab: filters · summary in numbers · main sections (open) · more (folded)
-const UXF_DEF={stats:/^(MAPS WEEK BY WEEK|BEST DUOS)/i,scout:/^(THEIR GLOBAL BANS|WHAT CHANGED LATELY|STAFF NOTES)/i,roster:/^ROSTER CHANGES/i};
+const UXF_DEF={stats:/^(MAPS WEEK BY WEEK|BEST DUOS)/i,scout:/^(THEIR GLOBAL BANS|WHAT CHANGED LATELY|STAFF NOTES|WHAT'S AT STAKE)/i,roster:/^ROSTER CHANGES/i};
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('.uxf-h');if(!h)return;if(e.target.closest('a,button,input,select,textarea,label,[data-info],.ix-i')&&!e.target.closest('.uxf-ar,.uxf-hint'))return;
   const s=h.parentElement;if(!s||!s.dataset.uxf)return;const F=uxfGet(),fold=!s.classList.contains('uxf-off');F[s.dataset.uxf]=fold;try{localStorage.setItem('tvt:fold',JSON.stringify(F))}catch(x){}uxfSet(s,fold);if(!fold)window.dispatchEvent(new Event('resize'))});
 document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('.msl-in');if(i)mslFilter(i.closest('.msl'),i.value)});
@@ -7547,7 +7547,9 @@ function nmHTML(){
   const dec=left[0];const decM=dec?dec[1].slice().sort((x,y)=>((ME[y]||{}).n||0)+((MT[y]||{}).n||0)-((ME[x]||{}).n||0)-((MT[x]||{}).n||0))[0]:'';
   const lmd=[...LMD.map((x,i)=>({no:i+1,who:x.who==='us'?'US':'THEM',m:x.m,md:x.md})),...(dec?[{no:5,who:'DECIDER',m:decM,md:dec[0]}]:[])];
   const stl=['NOT PREPARED','HALF DONE','PREPARED'];
-  const lmdH=lmd.map(x=>{const l=lv(x.m);return `<div class="nmpm${x.who==='THEM'?' th':''}">${mimg(x.m,'nmpi')}<div><span class="no">MAP ${x.no} · ${x.who}</span><b>${esc(x.m)}</b><small>${esc(x.md)}</small><span class="ps s${l}">● ${stl[l]}</span><button type="button" data-nmprep="${esc(x.m)}">Open in Draft prep →</button></div></div>`}).join('');
+  // Dec 2026 (Hugo, option B): the match plan comes first: each likely map with who picks it, our and their win rate and our prep
+  const whoL={US:'WE PICK',THEM:'THEY PICK',DECIDER:'DECIDER'};
+  const lmdH=lmd.map(x=>{const l=lv(x.m),a=ME[x.m]||{n:0,w:0},b=MT[x.m]||{n:0,w:0};return `<div class="nmpm${x.who==='THEM'?' th':''}${x.who==='DECIDER'?' dc':''}"><div class="nmpt"><span class="no">${whoL[x.who]}</span><span class="nmpn">${x.no}</span></div>${mimg(x.m,'nmpi')}<div><b>${esc(x.m)}</b><small>${esc(x.md)}</small><div class="nmpw"><span><em>Us</em>${nmP(a.w,a.n)}<i>${plural(a.n,'set')}</i></span><span><em>Them</em>${nmP(b.w,b.n)}<i>${plural(b.n,'set')}</i></span></div><div class="nmpf"><span class="ps s${l}">● ${stl[l]}</span><button type="button" data-nmprep="${esc(x.m)}">Prepare</button></div></div></div>`}).join('');
   const prepN=lmd.filter(x=>lv(x.m)===2).length;
   // bans: global (from the GLOBAL BANS tab) and per map (from their saved drafts)
   const gbH=GB.n?GB.L.slice(0,6).map(([b,k])=>`<div class="nmbc">${bimg(b,'nmbi')}<b>${Math.round(100*k/GB.n)}%</b><span>${k} of ${GB.n}</span></div>`).join(''):'<p class="nmmut">No global bans entered for them yet.</p>';
@@ -7570,27 +7572,27 @@ function nmHTML(){
   const d=PP.data[NMK()]||{};
   return `<div class="nm">
   ${selU}<div class="nmtop"><span class="lbl">Rival</span></div>${sel}
-  <div class="nmhero">
+  <div class="nmmatch"><div class="nmhero">
     <div class="nmt">${logo(us,'nmlg')}<div><h2>${esc(us)}</h2>${thLine(us)}${thForm(us)}</div></div>
     <div class="nmmid"><div class="wk">NEXT MATCH · BO<input data-nmf="bo" value="${esc(o.bo||'5')}" maxlength="1"></div>
       <div class="vs"><input data-nmf="when" value="${esc(o.when||'')}" placeholder="date & time…"> · we are <button type="button" data-nmside>${A?'Team A':'Team B'}</button></div>
       <div class="pl">WIN PROBABILITY</div>${wpv==null?'<div class="nmmut">not enough data</div>':`<div class="nmprob"><i style="width:${wpv}%"></i></div><div class="pp"><b style="color:${nmCol(wpv)}">${wpv}%</b><span>${100-wpv}%</span></div>`}</div>
     <div class="nmt r">${logo(R,'nmlg')}<div><h2>${esc(R)}</h2>${thLine(R)}${thForm(R)}</div></div></div>
-  <div class="nmline"><s>WHAT'S AT STAKE</s><span class="nmmut">League standings will show here when the 2027 season starts.</span></div>
-  <div class="nmline"><s>OUR PREP</s><span><b>${prepN}/${lmd.length}</b> likely maps prepared</span><span>${d.obj&&d.obj.upd?`last edit: <b>${esc(d.obj.by||'?')}</b>, ${ppAgo(d.obj.upd)}`:''}</span><button type="button" class="ln" data-nmprep="">Open Draft prep vs ${esc(R)} →</button></div>
   <div class="nmkp">${kp('HEAD TO HEAD',h2h.length?`${hw} – ${h2h.length-hw}`:'–','matches in the period')}${kp('THEIR SET WR',nmP(rw,rec.length),`last 3 weeks · ${rec.length} sets`)}
     ${kp('THEIR BEST MODE',bestM?esc(bestM):'–',bestM?`${nmP(BM[bestM].w,BM[bestM].n)} · ${BM[bestM].n} sets`:'')}${kp('THEIR WEAKEST MODE',worstM&&worstM!==bestM?esc(worstM):'–',worstM&&worstM!==bestM?`${nmP(BM[worstM].w,BM[worstM].n)} · ${BM[worstM].n} sets`:'')}
-    ${kp('SETS IN THE PERIOD',String(all.length),'theirs · all types in the filter')}</div>
+    ${kp('SETS IN THE PERIOD',String(all.length),'theirs · all types in the filter')}</div></div>
+  <section class="nmbox nmplan"><h3>MATCH PLAN <small>our prep <b>${prepN}/${lmd.length}</b> · ${A?'we pick 1 and 3 · they pick 2 and 4':'they pick 1 and 3 · we pick 2 and 4'} · 5 = decider${d.obj&&d.obj.upd?` · last edit: ${esc(d.obj.by||'?')}, ${ppAgo(d.obj.upd)}`:''}</small></h3>
+    <div class="nmpred">${lmdH}</div><div class="nmplf"><button type="button" class="ln" data-nmprep="">Open Draft prep vs ${esc(R)} →</button></div></section>
   <section class="nmbox"><h3>MAP DRAFT <small>set win rate · PICK good for us · AVOID bad for us · THEIRS they will likely pick it · dot = our Draft prep · click to open it</small></h3>
-    <div class="nmmaps">${mapsH}</div>
-    <h3 style="margin-top:16px">LIKELY MAP DRAFT <small>${A?'we pick 1 and 3 · they pick 2 and 4':'they pick 1 and 3 · we pick 2 and 4'} · 5 = decider · change Team A/B at the top</small></h3><div class="nmpred">${lmdH}</div></section>
-  <div class="nm2"><section class="nmbox"><h3>HOW PREDICTABLE THEY ARE <small>per map · 4+ sets · their 3 most used brawlers there</small></h3>${nxReadH(R)}</section>
-    <section class="nmbox"><h3>THEIR BRAWLER POOL <small>sets in the period</small></h3>${nxPoolH(R)}</section></div>
+    <div class="nmmaps">${mapsH}</div></section>
+  <div class="nm2 nmeq"><section class="nmbox"><h3>THEIR BRAWLER POOL <small>sets in the period</small></h3>${nxPoolH(R)}</section>
+    <section class="nmbox"><h3>HOW PREDICTABLE THEY ARE <small>per map · 4+ sets · their 3 most used brawlers there</small></h3>${nxReadH(R)}</section></div>
   <div class="nm2"><section class="nmbox"><h3>THEIR GLOBAL BANS <small>${GB.n?'from '+GB.n+' match'+(GB.n===1?'':'es')+' with global bans entered':''}</small></h3><div class="nmbl">${gbH}</div>
       <h3 style="margin-top:16px">THEIR BANS PER MAP <small>% of their saved drafts</small></h3>${pmH}</section>
     <section class="nmbox"><h3>WHAT CHANGED LATELY <small>last 2 weeks vs before</small></h3><div class="nmch">${chgH}</div><h3 style="margin-top:16px">THEIR BEST COMPS</h3>${coH}</section></div>
-  <div class="nm2"><section class="nmbox"><h3>THEIR PLAYERS <small>most played brawlers · last 3 weeks</small></h3><div class="nmpls">${plH}</div></section>
-    <section class="nmbox"><h3>STAFF NOTES <small>everyone in the team sees this</small></h3><textarea data-nmf="notes" rows="${Math.max(6,Math.min(16,(String(o.notes||'').match(/\n/g)||[]).length+2))}" placeholder="Write the plan for this match…">${esc(o.notes||'')}</textarea><div class="nmmut">${d.obj&&d.obj.upd?`saved · ${esc(d.obj.by||'?')} · ${ppAgo(d.obj.upd)}`:''}</div></section></div>
+  <section class="nmbox"><h3>THEIR PLAYERS <small>most played brawlers · last 3 weeks</small></h3><div class="nmpls">${plH}</div></section>
+  <div class="nm2 nm1"><section class="nmbox"><h3>STAFF NOTES <small>everyone in the team sees this</small></h3><textarea data-nmf="notes" rows="${Math.max(6,Math.min(16,(String(o.notes||'').match(/\n/g)||[]).length+2))}" placeholder="Write the plan for this match…">${esc(o.notes||'')}</textarea><div class="nmmut">${d.obj&&d.obj.upd?`saved · ${esc(d.obj.by||'?')} · ${ppAgo(d.obj.upd)}`:''}</div></section></div>
+  <section class="nmbox"><h3>WHAT'S AT STAKE</h3><p class="nmmut">League standings will show here when the 2027 season starts.</p></section>
   </div>`}
 // rev268: player names everywhere = the name written in the sheet (Picks first, then SEGUIMIENTO), else the in-game name.
 // The in-game names are kept apart (_rawNames) because team detection uses them.
@@ -15210,4 +15212,68 @@ html body #detail:not(#_a):not(#_b):not(#_c) .p3s1 .p3bsi{display:none}
 html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt .nh{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center;text-align:left!important;margin-bottom:2px}
 html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt .nh .p3x{width:auto!important;margin:0!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .p3s3 .p3nt textarea{height:3.4em!important;min-height:2.2em!important}
+</style><style id="redesign-next">/* Next match option B (Hugo picked it, Dec 2026, keeping the map draft by mode): the match first, then the plan, then the scouting.
+   Flat blocks, 1px lines, square corners. Colours in the base purple palette so the theme engine recolours them. */
+html body #detail:not(#_a):not(#_b):not(#_c) .nm{gap:16px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nm :is(.nmbox,.nmhero,.nmk,.nmmd,.nmpm,.nmpl){border-radius:0!important;box-shadow:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nm :is(.nmbox,.nmhero)::before,html body #detail:not(#_a):not(#_b):not(#_c) .nm :is(.nmbox,.nmhero)::after{display:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmbox{background:#16151f!important;border:1px solid #24222f!important;padding:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmbox>h3{margin:0!important;padding:12px 16px;border-bottom:1px solid #24222f;font-family:var(--display);font-size:20px;letter-spacing:.02em;text-transform:uppercase;color:#e5e3f0;align-items:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmbox>h3 small{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:none;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmbox>h3 small b{color:#e5e3f0}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmbox>:not(h3){margin:16px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmbox.uxf-off>h3{border-bottom:0}
+/* the match: both teams, the win chance in big, the five key numbers in the same block */
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch{background:#16151f;border:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch .nmhero{background:transparent!important;border:0!important;padding:24px!important;grid-template-columns:1fr 320px 1fr}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmt h2{font-family:var(--display);font-size:36px;line-height:1;text-transform:uppercase;letter-spacing:.01em;color:#e5e3f0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmid .wk,html body #detail:not(#_a):not(#_b):not(#_c) .nmmid .pl{font-family:var(--mono);letter-spacing:.08em}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmid .vs button{background:transparent;border-color:#3a3850;border-radius:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmprob{height:12px;background:#24222f;border:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmid .pp b,html body #detail:not(#_a):not(#_b):not(#_c) .nmmid .pp span{font-family:var(--display);font-size:30px;line-height:1.1}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch .nmkp{gap:0;border-top:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch .nmk{background:transparent!important;border:0!important;border-left:1px solid #24222f!important;padding:12px 16px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch .nmk:first-child{border-left:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmk s{font-family:var(--mono);letter-spacing:.08em;font-weight:500}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmk div{font-family:var(--display);font-size:24px;text-transform:uppercase;font-weight:700}
+/* match plan: five big map cards in draft order */
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpred{gap:12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm{flex-direction:column;align-items:stretch;gap:0;padding:0;background:#13121b!important;border:1px solid #24222f!important;box-shadow:inset 0 3px 0 #a855f7!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm.th{box-shadow:inset 0 3px 0 #f87171!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm>.nmpt{display:flex!important;flex-direction:row!important;justify-content:space-between;align-items:center;padding:10px 12px 6px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm .no{font-family:var(--mono);font-weight:500;letter-spacing:.08em;color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm.th .no{color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpn{font-family:var(--mono);font-size:22px;font-weight:600;color:#3a3850}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpi{width:100%;height:110px;object-fit:cover;object-position:center 40%;display:block}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm>div:last-child{flex-direction:column;padding:12px;align-items:stretch;gap:2px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpm b{font-family:var(--display);font-size:22px;text-transform:uppercase;line-height:1.1}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpw{display:grid;grid-template-columns:1fr 1fr;border:1px solid #24222f;margin-top:8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpw span{display:flex;flex-direction:column;align-items:center;padding:6px 4px;font-weight:700;font-size:15px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpw span+span{border-left:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpw em{font-style:normal;font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpw span+span em{color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpw i{font-style:normal;font-family:var(--mono);font-size:10.5px;font-weight:400;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpf{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpf .ps{margin:0;font-family:var(--mono);font-weight:500}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpf button{margin:0!important;color:#a855f7!important;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplf{display:flex;justify-content:flex-end;margin-top:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmplf .ln{background:none;border:0;color:#a855f7;font:inherit;font-weight:600;cursor:pointer;padding:0}
+/* map draft by mode, players, pool: flat */
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmaps{gap:0;border:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmd{background:transparent!important;border:0!important;border-left:1px solid #24222f!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmd:first-child{border-left:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmh{font-family:var(--mono);font-weight:500;letter-spacing:.08em}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmp{border-top-color:#24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmtag{border-radius:0;font-family:var(--mono);font-weight:500}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpl{background:#13121b!important;border:1px solid #24222f!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmpl>b{color:#e5e3f0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nm2.nmeq{grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+html body #detail:not(#_a):not(#_b):not(#_c) .nm2.nm1{grid-template-columns:1fr}
+@media (max-width:1100px){html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpred{grid-template-columns:repeat(3,1fr)}html body #detail:not(#_a):not(#_b):not(#_c) .nm2.nmeq{grid-template-columns:1fr}}
+@media (max-width:700px){html body #detail:not(#_a):not(#_b):not(#_c) .nmplan .nmpred{grid-template-columns:1fr 1fr}html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch .nmhero{grid-template-columns:1fr}html body #detail:not(#_a):not(#_b):not(#_c) .nmmatch .nmkp{grid-template-columns:1fr 1fr}}
+/* map draft: six narrow columns, so the tag and prep dot go under the numbers instead of beside them */
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmaps .nmmp{grid-template-columns:38px minmax(0,1fr)!important;row-gap:4px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmaps .nmmp .rt{grid-column:2;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmaps .nmmp .n span.nm-us,html body #detail:not(#_a):not(#_b):not(#_c) .nmmaps .nmmp .n span.nm-th{white-space:nowrap!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .nmmaps .nmmp .n em{width:36px}
 </style>
