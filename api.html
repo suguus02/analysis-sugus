@@ -6890,7 +6890,9 @@ function predCas(r,msg){
   else extra=`<div class="pc-row"><div class="pc-gb pc-a">${gbBarHTML('a')}</div><p class="msg" style="margin:0;align-self:center;text-align:center">${esc(msg||'')}</p><div class="pc-gb pc-b">${gbBarHTML('b')}</div></div>`;
   let p=null,src='';
   if(r){const pa=r.series.A,pb=r.series.B;p=pa+pb>0?pa/(pa+pb):.5;src=r.perMap.length>1?'the Team Predictor model: chance of winning the series'+(r.perMap.length%2===0?' (draws left out)':''):'the Team Predictor model'}
-  setTimeout(prSbPaint,0);return casterTab({A:U(A0),B:U(B0),maps:sel.maps.slice(),p,src,extra,ban:gbAll()});
+  let res='';if(r){const n=r.perMap.length,sd=scoreDist(r.perMap),all=[...sd.A.map(o=>({o,w:'A'})),...sd.T.map(o=>({o,w:''})),...sd.B.map(o=>({o,w:'B'}))].sort((x,y)=>y.o.p-x.o.p);
+    res=all.slice(0,6).map((x,i)=>{const o=x.o,t=x.w==='A'?A0:x.w==='B'?B0:'',c=x.w==='A'?'#e5e3f0':x.w==='B'?'#d4b483':'#8e8ab0';return `<div class="prb-sc${i===0?' top':''}" style="--c:${c}">${t?logo(t,'l20'):'<em>Draw</em>'}<b>${o.a}–${o.b}</b><span>${(o.p*100).toFixed(o.p<.095?1:0)}%</span></div>`}).join('')}
+  setTimeout(prSbPaint,0);return casterTab({A:U(A0),B:U(B0),maps:sel.maps.slice(),p,src,extra,ban:gbAll(),per:r?r.perMap:null,res,msg:r?'':(msg||''),lay:'b'});
 }
 // rev167: the map tiles of the Team Predictor and Scouting go in one row at the top of the page (not in the side panel)
 function mrowPlace(box,host,cls){if(host){if(box.parentNode!==host.parentNode||box.previousElementSibling!==host)host.after(box);box.className='pr-sb mrow '+cls;return true}return false}
@@ -7990,6 +7992,18 @@ function casterTab(P){
     const o_=t===A?B:A,Hh=o_?rows.filter(x=>x.t===t&&x.o===o_):[],Hm=Hh.filter(onMap),hc=(L,lb)=>{const w=L.reduce((a,x)=>a+x.win,0);return `<div class="h2c"><small>${lb}</small><b>${L.length?w+'–'+(L.length-w):'–'}</b><em${L.length?` style="${casWr(w/L.length,L.length)}"`:''}>${L.length?casPc(w,L.length):'no sets'}</em></div>`};
     const h2h=o_?`<div class="cas-h2h" title="Sets between ${esc(t)} and ${esc(o_)} in these dates"><div class="h2t">Head to head <span>vs ${logo(o_,'l20')} ${esc(o_)}</span></div><div class="h2r">${hc(Hm,many?'These maps':'This map')}${hc(Hh,'All maps')}</div></div>`:'';
     return `<div class="cas-sub" style="--c:${col}">${head(`${logo(t,'l20')} Rivals`,casTog(id,[['n','Sets'],['wr','Win rate']],'n'),col,'the 5 rivals '+t+' played the most sets against (every map); rivals that are not in the list are shown by their 3 players')}${h2h}<table class="cas-t"><tbody>${rs||'<tr><td colspan="4" class="msg">No sets.</td></tr>'}</tbody></table></div>`};
+  if(P&&P.lay==='b'){
+    // option B: the match first (both teams, the series chance, the chance on each map, the likely results), then the maps to choose, then the brawlers
+    const tm=(t,x,col,r)=>{const y=pfTeam(t);return `<div class="prb-t${r?' r':''}" style="--c:${col}"><button type="button" class="prb-lg" data-caspop="${r?'b':'a'}" title="Change the team">${logo(t,'l52')}</button><div class="prb-tn"><b>${esc(t)}</b><small>${esc(casReg(t))}</small></div><div class="prb-tk"><div class="prb-k"><span>${many?'These maps':'This map'}</span><b style="${x.n?casWr(x.w/x.n,x.n):''}">${casPc(x.w,x.n)}</b><i>${x.w}–${x.n-x.w}</i></div>${thForm(t)}${pfOk(y)?`<div class="th-f pf-team" title="Performance of its players, 0–10 · 5 = average of the same brawler on the same map"><span>Team rating</span>${pfB(y)}</div>`:''}</div></div>`};
+    const per=(P.per||[]).map((q,k)=>{const m=MAPS[k],u=IMGS['bg'+mkey(m)]||IMGS[mkey(m)]||'',md=modeOfMap(m)||'',c=MODE_COL[mkey(md)]||'#8e8ab0',a=Math.round(100*q),ic=IMGS['mode'+mkey(md)];
+      return `<div class="prb-m" style="--m:${c}"><span class="prb-mi"${u?` style="background-image:url('${u}')"`:''}><b>${k+1}</b></span><div class="prb-mn">${ic?`<img src="${ic}" alt="">`:''}<b title="${esc(md)}">${esc(m)}</b></div><div class="prb-mp"><span style="color:${tcA}">${a}%</span><span style="color:${tcB}">${100-a}%</span></div><div class="prb-mb"><i style="flex:${a};background:${tcA}"></i><i style="flex:${100-a};background:${tcB}"></i></div></div>`}).join('');
+    const pop=CAS.pop==='a'||CAS.pop==='b'?`<div class="cas-pop prb-pop ${CAS.pop==='a'?'cas-pop-a':'cas-pop-b'}"><div class="cas-pt">${CAS.pop==='a'?'Team A':'Team B'}</div>${chips(CAS.pop==='a'?A:B,CAS.pop==='a'?'casa':'casb')}</div>`:'';
+    const ctr=P.per?`<div class="prb-c"><div class="prb-ct">${many?'Series of '+MAPS.length+' maps':'One map'} · win chance</div><div class="prb-wp"><b style="color:${tcA}">${pa}%</b><div class="prb-wb" title="Win chance from ${esc(src)}"><i style="flex:${pa};background:${tcA}"></i><i style="flex:${100-pa};background:${tcB}"></i></div><b style="color:${tcB}">${100-pa}%</b></div></div>`:`<div class="prb-c"><p class="msg">${esc(P.msg||'')}</p></div>`;
+    const match=`<div class="prb-match">${pop}<div class="prb-hero">${tm(A,hA,tcA)}${ctr}${tm(B,hB,tcB,1)}</div>${per?`<div class="prb-maps${MAPS.length>5?' many':MAPS.length<3?' few':''}" style="--n:${MAPS.length}">${per}</div>`:''}<div class="prb-foot"><div class="pc-gb pc-a">${gbBarHTML('a')}</div>${P.res?`<div class="prb-res"><span class="prb-rl">Most likely results</span>${P.res}</div>`:'<span></span>'}<div class="pc-gb pc-b">${gbBarHTML('b')}</div></div></div>`;
+    const pick=`<div class="prb-pick"><div class="prb-ph"><b>Maps of the series</b><small>${MAPS.length?MAPS.length+' chosen · click them in the order they are played':'Click the maps in the order they are played'}</small>${MAPS.length?'<button type="button" class="btn quiet" data-prclr>Clear</button>':''}</div><div class="prb-pg">${mapTilesHTML(MAPS.slice(),'data-prmap',null)}</div></div>`;
+    return `<div class="cas cas-p prb" title="">${top}${match}${pick}<div class="cas-g4 prb-g4">${pkT('pkA',`${logo(A,'l20')} ${esc(A)}`,RA,tcA)}${pkT('pkG',(many?'Selected maps':'Selected map')+' · total picks',RG,'var(--accent,#d63a50)')}${duoT()}${pkT('pkB',`${logo(B,'l20')} ${esc(B)}`,RB,tcB)}</div>
+    <div class="cas-g5"><div class="cas-card cas-rv">${rivT(A,tcA)}</div>${teamT('wMap',many?'Win rate · these maps':'Win rate · '+esc(MAP),onMap,'sets on '+(many?MAPS.join(', '):MAP))}${teamT('wMode',MDS.size>1?'Win rate · their modes':'Win rate · '+esc(MD),x=>MDS.has(x.md),'sets on every map of '+[...MDS].join(', '))}${teamT('wAll','Win rate · all maps',()=>true,'sets on every map and mode')}<div class="cas-card cas-rv">${rivT(B,tcB)}</div></div>
+    <p class="cas-foot">Sets from ${fmtDate(R.from)} to ${fmtDate(R.to)} (single games and draws left out) · pick rate = share of the sets with that brawler${BAN.size?' · global bans left out of the brawler and duo tables: '+esc([...BAN].join(', ')):''}</p></div>`}
   return `<div class="cas${P?' cas-p':''}" title="">${top}${P?`${P.extra||''}<div class="cas-g4 cas-g7">${CAS.pop==='a'?`<div class="cas-pop cas-pop-a"><div class="cas-pt">Team A</div>${chips(A,'casa')}</div>`:CAS.pop==='b'?`<div class="cas-pop cas-pop-b"><div class="cas-pt">Team B</div>${chips(B,'casb')}</div>`:CAS.pop==='m'?`<div class="cas-pop cas-pop-m"><div class="cas-pt">Maps of the series <small>${MAPS.length?MAPS.length+' chosen · click them in the order they are played':'click them in the order they are played'}</small>${MAPS.length?'<button type="button" class="btn quiet" data-prclr>Clear</button>':''}</div><div class="mt-row">${mapTilesHTML(MAPS.slice(),'data-prmap',new Set((M&&M.D&&M.D.maps)||[]))}</div></div>`:''}<div class="cas-grp" style="--c:${tcA}">${pkT('pkA',`${logo(A,'l20')} ${esc(A)}`,RA,tcA)}${hdr(A,hA,tcA)}</div>${pkT('pkG',(many?'Selected maps':'Selected map')+' · total picks',RG,'var(--accent,#d63a50)')}${mid.replace(/<\/div>$/,`<div class="mp-grid"><div class="mp-h">Maps of the series${MAPS.length?'<button type="button" data-prclr title="Remove every map">Clear</button>':''}</div>${mapTilesHTML(MAPS.slice(),'data-prmap',null)}</div></div>`)}${duoT()}<div class="cas-grp cas-grpb" style="--c:${tcB}">${hdr(B,hB,tcB,1)}${pkT('pkB',`${logo(B,'l20')} ${esc(B)}`,RB,tcB)}</div></div>`:`${maps_}<div class="cas-head cas-headp">${hdr(A,hA,tcA)}${mid}${hdr(B,hB,tcB,1)}${CAS.pop==='a'?`<div class="cas-pop cas-pop-a"><div class="cas-pt">Team A</div>${chips(A,'casa')}</div>`:CAS.pop==='b'?`<div class="cas-pop cas-pop-b"><div class="cas-pt">Team B</div>${chips(B,'casb')}</div>`:''}</div>
     <div class="cas-g4">${pkT('pkA',`${logo(A,'l20')} ${esc(A)}`,RA,tcA)}${pkT('pkG',(many?'Selected maps':'Selected map')+' · total picks',RG,'var(--accent,#d63a50)')}${duoT()}${pkT('pkB',`${logo(B,'l20')} ${esc(B)}`,RB,tcB)}</div>`}
     <div class="cas-g5"><div class="cas-card cas-rv">${rivT(A,tcA)}</div>${teamT('wMap',many?'Win rate · these maps':'Win rate · '+esc(MAP),onMap,'sets on '+(many?MAPS.join(', '):MAP))}${teamT('wMode',MDS.size>1?'Win rate · their modes':'Win rate · '+esc(MD),x=>MDS.has(x.md),'sets on every map of '+[...MDS].join(', '))}${teamT('wAll','Win rate · all maps',()=>true,'sets on every map and mode')}<div class="cas-card cas-rv">${rivT(B,tcB)}</div></div>
@@ -8105,7 +8119,7 @@ function render(){
   document.querySelectorAll('#tilesB .tile').forEach(x=>{const on=+x.dataset.i===b;x.className='tile'+(on?' selB':(+x.dataset.i===a?' other':''));x.setAttribute('aria-checked',on?'true':'false')});
   const R=$('result');
   if(a===b){R.innerHTML=predCas(null,'Pick two different teams.');$('maptable').innerHTML='';$('h2hpanel').hidden=true;return}
-  if(!sel.maps.length){R.innerHTML=predCas(null,'Pick at least one map (the list above): the maps you pick are the maps of the series.');$('maptable').innerHTML='';$('h2hpanel').hidden=true;renderDetail();howText();return}
+  if(!sel.maps.length){R.innerHTML=predCas(null,'Pick at least one map below: the maps you pick are the maps of the series.');$('maptable').innerHTML='';$('h2hpanel').hidden=true;renderDetail();howText();return}
   const mapIdx=sel.maps.map(m=>D.maps.indexOf(m));
   const r=Engine.predict(M,a+1,b+1,mapIdx);
   const PBA=predBrAll(A,B),PBB=predBrAll(B,A);
@@ -15591,4 +15605,108 @@ html body #draftview:not(#_a):not(#_b):not(#_c) .dr-stage{background:#16151f!imp
 html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team{background:#16151f!important;border:1px solid #24222f!important;border-radius:0!important}
 html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team.us{box-shadow:inset 0 3px 0 #a855f7}
 html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team.them{box-shadow:inset 0 3px 0 #f87171}
+</style><style id="redesign-pred">/* Team Predictor redesign (Dec 2026). Flat blocks, 1px lines, square corners, every table centred.
+   Colours in the base purple palette so the theme engine recolours them. Scoped to #predview (the caster page and Worlds keep theirs). */
+html body #predview:not(#_a):not(#_b):not(#_c) .cas :is(.cas-card,.cas-sub,.cas-ht,.cas-mid,.cas-grp,.gbbar,.pc-res,.pc-sc,.cas-h2h,.h2c,.cas-seg,.cas-seg button,.cas-top input,.btn){border-radius:0!important;box-shadow:none}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-card{background:#16151f!important;border:1px solid #24222f!important;border-top:1px solid #24222f!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-card[style*="--c"]{box-shadow:inset 0 3px 0 var(--c)!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-ch{padding:10px 12px 8px!important;border-bottom:1px solid #24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-ln{font-family:var(--display);font-size:18px!important;letter-spacing:.02em!important;color:#e5e3f0}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t{table-layout:fixed}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t :is(th,td),html body #predview:not(#_a):not(#_b):not(#_c) .cas-t :is(th,td).num{text-align:center!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t th{font-family:var(--mono);font-weight:500!important;letter-spacing:.06em!important;padding:8px 4px!important;white-space:nowrap!important;text-overflow:clip!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t td{height:auto!important;padding:5px 4px!important;border-top:1px solid #1f1d2a}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t .cw{width:46px}html body #predview:not(#_a):not(#_b):not(#_c) .cas-t .cw2{width:50px}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t .cas-w{border-radius:0!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-br,html body #predview:not(#_a):not(#_b):not(#_c) .cas-tm,html body #predview:not(#_a):not(#_b):not(#_c) .cas-duo{justify-content:center}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-t .bi{width:30px!important;height:30px!important;border-radius:0!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .cas-kd{font-family:var(--sans,inherit);font-size:10.5px!important;color:#a8a4c8}
+
+/* Hugo picked option B (Dec 2026): the match first (teams, series chance, chance on each map, likely results, bans), then the maps, then the brawlers */
+html body #predview:not(#_a):not(#_b):not(#_c) .prb{display:flex;flex-direction:column;gap:16px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-match{position:relative;background:#16151f;border:1px solid #24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px) minmax(0,1fr);gap:24px;align-items:center;padding:24px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-t{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"lg tn" "lg tk";column-gap:16px;row-gap:8px;align-items:center}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-t.r{grid-template-columns:1fr auto;grid-template-areas:"tn lg" "tk lg";text-align:right}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-lg{grid-area:lg;background:#13121b;border:1px solid #24222f;width:88px;height:88px;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:inset 0 -3px 0 var(--c)}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-lg:hover{border-color:var(--c)}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-lg .l52{width:60px;height:60px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tn{grid-area:tn;display:flex;flex-direction:column}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tn b{font-family:var(--display);font-size:34px;line-height:1;text-transform:uppercase;color:#e5e3f0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tn small{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:#a8a4c8;margin-top:4px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk{grid-area:tk;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-t.r .prb-tk{justify-content:flex-end}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f{margin:0!important;padding:0!important;border:0!important;background:none!important;align-items:inherit}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f>span,html body #predview:not(#_a):not(#_b):not(#_c) .prb-k span{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:#a8a4c8;margin-bottom:4px;text-transform:none}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-k b{font-family:var(--display);font-size:22px;line-height:1;padding:1px 6px;margin-right:6px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-k i{font-style:normal;font-family:var(--mono);font-size:11px;color:#a8a4c8}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-c{text-align:center}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-ct{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:#a8a4c8;margin-bottom:10px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-wp{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-wp b{font-family:var(--display);font-size:56px;line-height:.9;font-weight:700}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-wb{display:flex;height:12px;gap:2px;background:#24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-c .msg{margin:0}
+/* the chance on each map of the series */
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid #24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-m{display:flex;flex-direction:column;border-left:1px solid #24222f;box-shadow:inset 0 3px 0 var(--m)}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-m:first-child{border-left:0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mi{height:64px;background:#13121b center 40%/cover no-repeat;position:relative;opacity:.85}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mi b{position:absolute;left:0;top:3px;background:#0d0c14;color:#e5e3f0;font-family:var(--mono);font-size:12px;padding:2px 7px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mn{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 8px 2px;min-width:0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mn img{width:16px;height:16px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mn b{font-family:var(--display);font-size:17px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e5e3f0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mp{display:flex;justify-content:space-between;padding:2px 12px 6px;font-family:var(--display);font-size:22px;font-weight:700}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-mb{display:flex;height:4px;gap:2px;margin:0 12px 12px;background:#24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps.many .prb-mi{height:44px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps.few{grid-template-columns:repeat(var(--n),minmax(0,320px));justify-content:center}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps.few .prb-m{border-right:1px solid #24222f}html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps.few .prb-m:first-child{border-left:1px solid #24222f}
+/* bans + most likely results */
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:10px 16px;border-top:1px solid #24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot .gbbar{background:none!important;border:0!important;padding:0!important;margin:0!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-res{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-rl{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:#a8a4c8;margin-right:6px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-sc{display:flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid #24222f;background:#13121b}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-sc.top{border-color:var(--c)}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-sc b{font-family:var(--display);font-size:18px;color:#e5e3f0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-sc span{font-family:var(--mono);font-size:12px;color:var(--c)}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-sc em{font-style:normal;font-family:var(--mono);font-size:11px;color:#a8a4c8}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pop{position:absolute;top:100px;z-index:20;background:#13121b;border:1px solid #3a3850;padding:10px;max-width:520px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pop.cas-pop-a{left:24px}html body #predview:not(#_a):not(#_b):not(#_c) .prb-pop.cas-pop-b{right:24px}
+/* maps of the series: one column per mode, 3 maps each */
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pick{background:#16151f;border:1px solid #24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-ph{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #24222f}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-ph b{font-family:var(--display);font-size:20px;text-transform:uppercase;color:#e5e3f0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-ph small{font-family:var(--mono);font-size:11px;color:#a8a4c8;flex:1}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-g{border-left:1px solid #24222f;padding:8px 10px 10px;margin:0!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-g:first-child{border-left:0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-gh{justify-content:center;margin-bottom:8px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-ts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-t{width:auto!important;min-width:0}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4>*{order:0!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-im{width:100%!important;height:56px!important;flex:0 0 56px!important;background-position:center 40%!important}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-nm{font-size:11px;line-height:1.15;text-align:center}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-t .rk{width:20px}html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-t .cw{width:38px}html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-t .cw2{width:44px}
+@media (max-width:1250px){html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4{grid-template-columns:repeat(2,minmax(0,1fr))!important}html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero{grid-template-columns:1fr 1fr}html body #predview:not(#_a):not(#_b):not(#_c) .prb-c{grid-column:1/3;grid-row:2}html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot{grid-template-columns:1fr 1fr}html body #predview:not(#_a):not(#_b):not(#_c) .prb-res{grid-column:1/3;grid-row:2}}
+@media (max-width:640px){html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4{grid-template-columns:1fr!important}html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg{grid-template-columns:1fr 1fr}}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f>span{white-space:nowrap}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-duo{flex-wrap:nowrap!important;gap:8px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero>*,html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot>*{min-width:0}
+@media (max-width:640px){
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero{grid-template-columns:1fr 1fr;gap:16px;padding:16px}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-t,html body #predview:not(#_a):not(#_b):not(#_c) .prb-t.r{grid-template-columns:1fr;grid-template-areas:"lg" "tn" "tk";justify-items:center;text-align:center}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk,html body #predview:not(#_a):not(#_b):not(#_c) .prb-t.r .prb-tk{justify-content:center;flex-direction:column;align-items:center;gap:8px}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-lg{width:64px;height:64px}html body #predview:not(#_a):not(#_b):not(#_c) .prb-lg .l52{width:44px;height:44px}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-tn b{font-size:22px}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk{max-width:100%}html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f>span:first-child{flex-basis:100%;text-align:center}html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f .nmf{margin:0!important;width:20px;min-width:0;padding:0}html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg .mt-nm{font-size:10px;word-break:normal;overflow-wrap:normal;hyphens:auto}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-wp b{font-size:40px}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot{grid-template-columns:1fr;justify-items:center}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-res{grid-column:auto;grid-row:auto}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-ph{flex-wrap:wrap}html body #predview:not(#_a):not(#_b):not(#_c) .prb-ph small{flex-basis:100%;order:3}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps{grid-template-columns:1fr 1fr}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-m:nth-child(odd){border-left:0}html body #predview:not(#_a):not(#_b):not(#_c) .prb-m:nth-child(n+3){border-top:1px solid #24222f}
+  html body #predview:not(#_a):not(#_b):not(#_c) .prb-pop{left:8px!important;right:8px!important;max-width:none}
+}
 </style>
