@@ -3984,6 +3984,7 @@ DB=loadDb();
   else{const c=await idbGet('sheet');if(c&&c.ds&&c.ds.v===4&&c.ds.ev===4&&Array.isArray(c.ds.matches))st=c.ds}
   if(!st&&src!=='csv'){setStatus('Loading the automatic copy of the sheet…',false,10);st=await snapStart();setStatus('')}
   if(st&&Array.isArray(st.btypes)&&st.btypes.length>20)BTYPE=setTypes(st.btypes);
+  if(st&&st.nh)window.NAMEH=st.nh; // rev394: the name history comes with the ready-made sets
   // rev247: no built-in copy of old games any more: with nothing saved in this browser, the games are downloaded straight away
   if(st)build(st,true);else setStatus('Downloading the games…',false,5);
   applyView();drLoad();
@@ -4222,9 +4223,69 @@ async function readPicks(mcp){ // Picks sheet: B = selected teams (+ tournament 
   }catch(e){return null}
 }
 function convRow(r){const o=new Array(26).fill('');o[0]=r[23]||'';o[1]=r[0]||'';o[2]=r[2]||'';o[3]=r[3]||'';for(let i=4;i<=21;i++)o[i]=r[i]||'';o[22]=r[22]||'';if((r[25]||r[26]||r[27]||r[28]||r[29]||r[30]||r[31])){for(let i=25;i<=30;i++)o[i+1]=r[i]||'';o[32]=r[31]||''}if(/^\d{4}-\d\d-\d\dT/.test(r[24]||''))o[33]=r[24];if(r[40]==='SET')o[34]='SET';if(r[42])o[35]=String(r[42]);return o}
+// rev394: the sets come ready-made from Supabase (SQL step 20: one package per day with its sets, the names seen that day and its counts).
+// Only the days that changed since the last visit are downloaded; the 24,000 games are read only when the Games tab opens.
+// Same result as Engine.processRows on the games (checked by run.py on the test games and on the real data).
+let PQ=null;
+const pqKey=d=>+d.slice(0,4)*10000+ +d.slice(5,7)*100+ +d.slice(8,10);
+function pqDs(days,pk,db){const matches=[],names={},nseq={},NH={};let raw=0,rounds=0,mir=0,rows=0;
+  for(const p of days){const D=p.datos||{},d=p.dia,dk=pqKey(d);
+    for(const x of D.s||[]){const w=x[11],l=x[12],m={d,ty:x[2]||'',nc:0};if(x[4])m.fs=1;if(x[3])m.evn=String(x[3]);
+      Object.assign(m,{m:x[1]||'',a:x[21]??null,xa:x[23]??null,b:x[22]??null,xb:x[24]??null,ba:x[7],bb:x[8],ta:x[5],tb:x[6]});
+      if(Math.max(w,l)<2){m.na=null;m.nb=null}else if(x[9]||x[10]){m.na=x[9];m.nb=x[10]}
+      if(x[20])m.gs=x[20].map(o=>typeof o==='string'?o:JSON.stringify(o));if(x[19]!=null)m.u=+x[19];
+      Object.assign(m,{t:x[18],ht:x[26]?1:0,w,l,dr:x[13],q:x[17]||'',s:x[16],y:+x[14],sc:x[15]||''});
+      m.i=matches.length;matches.push(m);rounds+=x[25]||0}
+    for(const [g,n,sq] of D.n||[])if(nseq[g]==null||sq>nseq[g]){nseq[g]=sq;names[g]=n}
+    for(const [g,n] of D.v||[]){const o=NH[g]||(NH[g]={}),v=o[n];if(!v)o[n]=[dk,dk];else{if(dk<v[0])v[0]=dk;if(dk>v[1])v[1]=dk}}
+    const f=D.f||[0,0,0];rows+=f[0]||0;raw+=f[1]||0;mir+=f[2]||0}
+  const official={};const off=pk?pk.off:DEFAULT.official;for(const k in off)official[k]=off[k].slice();
+  const ds={v:4,ev:4,official,matches,names,raw,dups:raw-rounds,rounds,fmt:'rounds',knownTags:(pk&&pk.known)||{},known:null,rank:(pk&&pk.rank)||null};
+  // the team of each side comes from Supabase (Picks + the page's default team list); a team list changed in this browser -> labelled here
+  if(db!==DB_DEFAULT)Engine.relabel(ds,db);else ds.known=Engine.relabel({official:{},matches:[],names:{},knownTags:ds.knownTags,rank:ds.rank},db).known;
+  return {ds,nh:NH,mir,rows}}
+// the list of days with their version (tiny): what changed since the last read
+async function pqList(){const r=await sbGet('sets_dia?select=dia,version,n&dia=gte.'+SB.from+'&order=dia.asc');const L=await r.json();if(!Array.isArray(L))throw new Error('Supabase sets_dia');return L}
+const pqSum=L=>L.map(x=>x.dia+'@'+x.version).join('|');
+// manual changes Supabase does not apply to the sets yet (edited cells, games added by hand, joined accounts): the page works them out from the games, as before
+const pqCan=()=>SB&&SB.on&&!SB.failed&&!SB.noPq&&!(CX.list||[]).some(c=>c.tipo==='cell'||c.tipo==='add'||c.tipo==='alias');
+async function pqSync(full){
+  const mcp=await getMcp();const pkP=readPicks(mcp),cxP=cxLoad();
+  let L;try{L=await pqList()}catch(e){if(/^Supabase 40[04]$/.test(String(e&&e.message)))SB.noPq=true;return false} // step 20 not run yet -> the games, as before
+  await cxP;if(!pqCan())return false;
+  const C=full?null:(PQ||await idbGet('pq')),have=(C&&C.dias)||{},sum=pqSum(L),pk=await pkP;
+  const sig=sum+'#'+(pk?PSIG(pk):'')+'#'+CX.sig+'#'+(DB===DB_DEFAULT?'':JSON.stringify(DB));
+  if(!full&&FULL&&FULL.pq&&FULL.pqSig===sig&&PQ){FULL.syncedAt=Date.now();lastCheck=Date.now();updateSheetInfo();return true} // nothing changed
+  const need=L.filter(x=>!have[x.dia]||have[x.dia].v!==x.version).map(x=>x.dia),got={};
+  if(need.length)setStatus('Downloading '+need.length+' day'+(need.length>1?'s':'')+' of sets…',false,20);
+  const G=[];for(let i=0;i<need.length;i+=4)G.push(need.slice(i,i+4));let k=0,done=0;
+  const one=async()=>{while(k<G.length){const g=G[k++];const r=await sbGet('sets_dia?select=dia,version,datos&dia=in.('+g.join(',')+')');const R=await r.json();
+    if(!Array.isArray(R))throw new Error('Supabase sets_dia');for(const x of R)got[x.dia]={v:x.version,datos:x.datos};done+=g.length;setStatus('Downloading sets… '+done+' of '+need.length+' days',false,20+60*done/need.length)}};
+  await Promise.all([one(),one(),one(),one()]);
+  const dias={},list=[];for(const x of L){const p=got[x.dia]||have[x.dia];if(!p)return false;dias[x.dia]=p;list.push({dia:x.dia,datos:p.datos})}
+  setStatus('Building the page…',false,85);await new Promise(r=>setTimeout(r,20));
+  const R=pqDs(list,pk,DB),nds=R.ds;window.NAMEH=R.nh;window.__MIRROR=R.mir;
+  nds.missing=pk?pk.missing:[];nds.picksSig=pk?PSIG(pk):SIG(nds.official);if(pk){nds.pickTags=pk.tags;nds.pickPlayers=pk.players;nds.selected=pk.selected;nds.teamMeta=pk.meta}
+  if(pk&&pk.types.length>20){nds.btypes=pk.types;BTYPE=setTypes(pk.types)}
+  if(nds.matches.length<1)return false;
+  nds.cxSig=CX.sig;nds.source='Google Sheets';nds.syncedAt=Date.now();nds.sheetRows=R.rows;nds.pq=1;nds.pqSig=sig;nds.pqSum=sum;nds.nh=R.nh;nds.mir=R.mir;
+  nds.syncNote=(need.length?num(need.length)+' changed day'+(need.length>1?'s':'')+' downloaded':'nothing new')+' · sets ready-made in Supabase';
+  PQ={dias,from:SB.from};SAVEP={nds,pq:PQ};if(!C||Date.now()-SAVEAT>600000)setTimeout(cacheFlush,1500);
+  store.set('tvt:src','sheet');store.del('tvt:ds');lastCheck=Date.now();
+  setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
+  build(nds,true);return true}
+// the games themselves (Games tab only): the copy in this browser, plus what changed in Supabase
+async function pqRaw(){let c=RAWM||await idbGet('raw');
+  if(c&&Array.isArray(c.rows)&&c.rows.length>100&&c.hasta&&c.rows.every(r=>r&&r[60])){
+    const iso=v=>{const m=String(v||'').match(/^(\d{1,2})-(\d{1,2})-(\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
+    if(c.from&&c.from<SB.from)c={rows:c.rows.filter(r=>iso(r&&r[0])>=SB.from),ver:c.ver,hasta:c.hasta,from:SB.from};
+    if(!c.from||c.from===SB.from){SB.maxCh='';let d=null;try{d=await sbDelta(c)}catch(e){d=null}
+      if(d){const hasta=SB.maxCh&&Date.parse(SB.maxCh)>Date.parse(c.hasta)?SB.maxCh:c.hasta;RAWM={rows:d.rows,ver:c.ver||'',hasta,from:SB.from};if(d.n)idbSet('raw',RAWM);return RAWM}}}
+  SB.maxCh='';const n=await sbCount();const rows=await sbRows(0,n+1000);RAWM={rows,ver:'',hasta:SB.maxCh||'',from:SB.from};idbSet('raw',RAWM);return RAWM}
 async function syncSheet(full){
   if(sheetBusy||busy)return;sheetBusy=true;sheetBtns(true);
   try{
+    if(SB.on&&!SB.failed&&!SB.noPq&&!window.SEASON_RO){let ok=false;try{ok=await pqSync(full)}catch(e){console.warn('ready-made sets failed, reading the games',e)}if(ok){SB.pqNo=0;sheetBusy=false;sheetBtns(false);return}SB.pqNo=Date.now()}
     const mcp=await getMcp();
     setStatus('Connecting to Google Sheets…',false,3);
     // rev383: the team list (Picks) and your manual changes are read at the same time as the games, not after them (each Google read takes 2–5 s)
@@ -4293,6 +4354,15 @@ async function sheetCheck(){
   if(sheetBusy||busy||!FULL||FULL.source!=='Google Sheets')return;
   // rev341: Supabase failed earlier in this visit -> try it again (quietly) instead of staying on the sheet
   if(SB.on&&SB.failed&&Date.now()-(SB.failedAt||0)>100000){SB.failed=false;SB.why='';SB_CHK=null;window.__QUIET=true;try{await syncSheet()}finally{window.__QUIET=false;try{window.ldStatus('')}catch(e){}}return}
+  // rev394: a copy saved by an older version (built from the games): switch to the ready-made sets once
+  if(!FULL.pq&&SB.on&&!SB.failed&&!SB.noPq&&!SB.pqNo&&!window.SEASON_RO){autoSync();return}
+  // rev394: ready-made sets: one tiny question (which days changed), then your manual changes and the Picks sheet
+  if(FULL.pq){try{if(!pqCan()){autoSync();return}const L=await pqList();lastCheck=Date.now();if(pqSum(L)!==FULL.pqSum){autoSync();return}
+      await cxLoad();if(CX.sig!==(FULL.cxSig||'')||!pqCan()){autoSync();return}
+      const pk=await readPicks(await getMcp());if(pk&&PSIG(pk)!==FULL.picksSig){autoSync();return}
+      if(pk&&pk.types.length>20&&JSON.stringify(pk.types)!==JSON.stringify(FULL.btypes||[])){FULL.btypes=pk.types;BTYPE=setTypes(pk.types);idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy)renderDetail()}
+      if(pk&&(JSON.stringify(pk.tags)!==JSON.stringify(FULL.pickTags||null)||JSON.stringify(pk.players)!==JSON.stringify(FULL.pickPlayers||null))){FULL.pickTags=pk.tags;FULL.pickPlayers=pk.players;idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy&&tab==='players')renderDetail()}
+      updateSheetInfo()}catch(e){if(String(e&&e.message)==='Supabase 404'){SB.noPq=true;autoSync()}}return}
   try{
     const mcp=await getMcp();
     const r=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
@@ -4339,7 +4409,7 @@ async function engProcess(rows,db,opts){const w=engWorker();
 
 function cacheSave(nds,raw,ver,hasta){SAVEP={nds,raw,ver,hasta};if(Date.now()-SAVEAT>600000)cacheFlush()}
 function dsClean(d){if(!d||!d._m18||!Array.isArray(d._all))return d;const o=Object.assign({},d,{matches:d._all,_m18:0});delete o._all;delete o.excluded;return o}
-async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});await idbSet('raw',{rows:p.raw,ver:p.ver||'',hasta:p.hasta||''})}catch(e){}} // rev383: DV only existed inside syncSheet, so this line always failed and the rows were never saved
+async function cacheFlush(){const p=SAVEP;if(!p)return;SAVEP=null;SAVEAT=Date.now();try{await idbSet('sheet',{ds:p.nds});if(p.pq)await idbSet('pq',p.pq);else await idbSet('raw',{rows:p.raw,ver:p.ver||'',hasta:p.hasta||''})}catch(e){}} // rev383: DV only existed inside syncSheet, so this line always failed and the rows were never saved
 addEventListener('visibilitychange',()=>{if(document.hidden)cacheFlush()});addEventListener("pagehide",()=>{cacheFlush()});
 // the same signature as rowsSig, worked out in small steps so the page keeps answering
 async function rowsSigA(rows){let h=2166136261,L=0,n=0;for(const r of rows){const t=(r||[]).join('\u0001')+'\n';L+=t.length;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}if(++n%2500===0)await new Promise(r=>setTimeout(r,0))}return (h>>>0).toString(36)+'.'+L}
@@ -5736,12 +5806,13 @@ function periodLabel(){const f=FULL?bounds(FULL):null,a=ds.matches[0]&&ds.matche
 
 
 function gmIso(d){const m=/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/.exec(d||'');if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const x=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||'');return x?x[0]:''}
-async function gmLoad(soft){if(GMRl)return;GMRl=true;try{const c=RAWM||await idbGet('raw');let rows=(c&&c.rows)||[];
+async function gmLoad(soft){if(GMRl)return;GMRl=true;try{let c=null;if(FULL&&FULL.pq&&SB.on&&!SB.failed){try{c=await pqRaw()}catch(e){console.warn('games not read',e)}}if(!c)c=RAWM||await idbGet('raw');let rows=(c&&c.rows)||[];
     const tm={};try{const o=pkTagMap(FULL);for(const t in o)for(const g of o[t]||[])if(g)tm[String(g).toUpperCase()]=t}catch(e){}
     const out=[],K=cxKeys(rows);GMED=GMED||{};GMED.tm=tm;const AD={};for(const a of CX.add){AD[rows.length]=a.id;K.push(a.k);rows=rows.concat([a.row])}
     const WT=[];for(let ri=0;ri<rows.length;ri++){const g=gmMake(rows[ri],K[ri],AD[ri]||0,tm);if(g){g._s=g.d+(g.u||g.tm||'');out.push(g);gmWAcc(WT,g)}if(ri%800===799)await new Promise(r=>setTimeout(r,0))}
     out.sort((x,y)=>y._s<x._s?-1:y._s>x._s?1:0);out.forEach((g,i)=>g.i=i);GMR=out;GMR._w=gmWidths(out,WT);GMR.cx=CX.sig;GMRk=(FULL&&FULL.sheetRows)||0}catch(e){GMR=[]}
   GMRl=false;if(typeof tab!=='undefined'&&tab==='games'){if(soft&&document.querySelector('#gmBody .gs-in'))gmPatch();else gmPaint(true)}gmBarSync()}
+// rev394: with ready-made sets the games are read only when this tab needs them (pqRaw)
 // rev369: the cells of a row as Games shows them (25 columns), from a sheet row
 function gmRawCells(r){const up=x=>String(x||'').toUpperCase(),s=x=>String(x==null?'':x),d=gmIso(r[0]);
   return [d?d.split('-').reverse().join('-'):s(r[0]),s(r[1]),s(r[2]),s(r[3]),s(r[4]),up(r[5]),s(r[6]),up(r[7]),s(r[8]),up(r[9]),s(r[10]),s(r[11]),s(r[12]),s(r[13]),up(r[14]),s(r[15]),up(r[16]),s(r[17]),up(r[18]),s(r[19]),s(r[20]),s(r[21]),s(r[22]).toLowerCase(),s(r[42]),s(r[23]).slice(0,5)]}
