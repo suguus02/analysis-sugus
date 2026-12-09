@@ -2386,7 +2386,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.qu
 // rev228: by day or by week (weeks start on Monday) + patch / balance days as dashed lines
 let DWM=store.get('tvt:dwm')==='week'?'week':'day';
 const dwMon=d=>{const t=new Date(d+'T00:00:00Z'),k=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-k);return t.toISOString().slice(0,10)};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dwd]');if(!b)return;dateSel=b.dataset.dwd;calMonth=dateSel.slice(0,7);msTeam=b.dataset.dwt||'';try{mxOpen=0}catch(x){}
+// rev403: the day opens with that team chosen and its first match of the day open (region filter cleared if it would hide the team; a week bar opens its first day)
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dwd]');if(!b)return;dateSel=b.dataset.dwd;calMonth=dateSel.slice(0,7);msTeam=b.dataset.dwt||'';msTeamLbl='';
+  try{mxOpen=0;mxSelK='';msNone=false;msPop='';calOpen=false;CDK=null;if(msTeam&&MXS.reg!=='*'&&mxRegOf(msTeam,null)!==MXS.reg){MXS.reg='*';store.set('tvt:mxs',JSON.stringify(MXS));_msK=null}}catch(x){}
   const t=document.querySelector('#sheetbar [data-sb="1"]');if(t)t.click();window.scrollTo(0,0)});
 // rev169: loading bar: the click is drawn first (bar on top), then the page is built
 (function(){let replay=false;const bar=document.createElement('div');bar.id='ldBar';bar.innerHTML='<i></i>';document.body.appendChild(bar);
@@ -2457,6 +2459,7 @@ const mxKey=m=>m.d+'|'+m.t+'|'+m.i;
 const coinI=(first,cls)=>`<img class="${cls||'coinm'}" src="${first?COIN.blue:COIN.red}" alt="${first?'1st pick':'Last pick'}" title="${first?'1st pick':'Last pick'}">`;
 const cdMS=d=>{d=+d||0;return d?Math.floor(d/60)+':'+String(Math.round(d%60)).padStart(2,'0'):''};
 let CDL=[],CDK=null;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-msxset]');if(!b)return;const w=document.querySelector('#detail .msx .cd-wrap');if(!w)return;cdOpen(w,+b.dataset.msxset);document.querySelectorAll('#detail [data-msxset]').forEach(x=>x.classList.toggle('on',x===b));const r=w.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.6)w.scrollIntoView({block:'start'})});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cdsumtg]');if(!b)return;const w=b.closest('.cd-wrap');store.set('tvt:cdsum',store.get('tvt:cdsum')==='1'?'0':'1');if(w&&w.dataset.cdo==null)w.innerHTML=cdGrid()});
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const w=t.closest('.cd-wrap');if(!w)return;
   const mo=t.closest('[data-cdmore]');if(mo){const r=mo.closest('.cd-bs');const on=r.classList.toggle('all');mo.textContent=on?'show less':'+'+r.querySelectorAll('.cdmore').length+' more';return}
@@ -5749,16 +5752,18 @@ function datesTab(){
   const mrow=(e0,i)=>{const e=fl(e0);if(team){const r=e.w>e.l?'W':e.w<e.l?'L':'D';return `<button type="button" class="msl-r msl-m msl-m1${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" data-q="${esc((nA(e)+' '+nB(e)).toLowerCase())}">${logo(e.b||'','l20',e.b?'':mxSideReg(e,'b'))}<span class="msl-n">${sideH(e.b,pB(e),'Rival')}</span><span class="msl-wl ${r==='W'?'v':r==='L'?'d':''}">${r}</span><span class="msl-sc"><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msl-s">${mxHM(e.t0)}${e.tour?' <em class="tb">T</em>':''}</span></button>`}
   return `<button type="button" class="msl-r msl-m${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}" data-q="${esc((nA(e)+' '+nB(e)).toLowerCase())}">${logo(e.a||'','l20',e.a?'':mxSideReg(e,'a'))}<span class="msl-n">${sideH(e.a,pA(e),'Trio')}</span><span class="msl-sc"><b class="${sc(e.w,e.l)}">${e.w}</b>–<b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msl-n msl-nr">${sideH(e.b,pB(e),'Rival')}</span>${logo(e.b||'','l20',e.b?'':mxSideReg(e,'b'))}<span class="msl-s">${mxHM(e.t0)}${e.tour?' <em class="tb">T</em>':''}</span></button>`};
   const tLbl=isTr?ppH(String(tName).split(' · ')):team?`<b>${esc(team)}</b>`:F?sideH(F.a,pA(F),'Trio'):'<b>All teams</b>';
-  return `${mxOptsHTML()}<div class="msbw"><div class="msbar" data-noexport="1">
-    <div class="msb-c msb-dt msb-pop">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
-    <div class="msb-c msb-pop msb-dd msb-team${F?(F.w>F.l?' msb-win':F.w<F.l?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${F?logo(F.a||'','msb-l',F.a?'':mxSideReg(F,'a')):''}<span class="msb-nm">${tLbl}</span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
-    <div class="msb-c msb-sc">${F?`<span class="${sc(F.w,F.l)}">${F.w}</span><i>–</i><span class="${sc(F.l,F.w)}">${F.l}</span>`:'<i>–</i>'}</div>
-    <div class="msb-c msb-pop msb-dd msb-riv${F?(F.l>F.w?' msb-win':F.l<F.w?' msb-los':''):''}"><button type="button" class="msb-btn${msPop==='riv'?' open':''}" data-mspop="riv" aria-expanded="${msPop==='riv'}"${L.length?'':' disabled'}><span class="msb-sd r">${F?logo(F.b||'','msb-l',F.b?'':mxSideReg(F,'b')):''}<span class="msb-nm">${F?sideH(F.b,pB(F),'Rival'):'<b>—</b>'}</span></span><span class="dcar">▾</span></button><div class="calpop mspop msb-rpop"${msPop==='riv'?'':' hidden'}><div class="msl"><div class="msl-hd">${team?esc(tName)+' · ':''}Matches on ${fmtDate(dateSel)} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a team or a player…" autocomplete="off" spellcheck="false"></div><div class="msl-l">${L.map(mrow).join('')}<p class="msl-none" hidden>Nothing found</p></div><div class="msl-ft">↑ ↓ to move · Enter to choose · Esc to close</div></div></div></div>
-    <div class="msb-c msb-tm">${S?`<b>${mxHM(S.t0)}–${mxHM(S.t1)}</b><small>${S.tour?'Tournament':'Scrim'} · ${plural(S.sets.filter(x=>!x.m.s).length,'set')}</small>`:'<small>No match</small>'}</div>
-  </div></div>
-  ${S?`<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:L.length?`<div class="msm-day"><div class="msm-dh">${L.length} ${L.length===1?'match':'matches'} this day</div><div class="msm-dg">${L.map(chip).join('')}</div></div>`:'<p class="msg" style="margin-top:14px">No matches this day.</p>'}
-  ${mxDayTable(dateSel,team)}
-    ${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}`;
+  // rev403 (Hugo picked B): the day and its matches always visible on the left (sets of the chosen match under it), the chosen match on the right
+  {const sq=(e0,e)=>{const sw=e!==e0&&e.a!==e0.a;return e0.sets.filter(x=>!x.m.s).map(x=>{let y=x.L?x.m.y:1-x.m.y;if(sw)y=1-y;return `<i class="${y===1?'v':y===0?'d':'e'}"></i>`}).join('')};
+    const live=e=>e.sets.length&&!e.sets.some(x=>!x.m.s);
+    const mrowB=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msx-m${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}"><span class="msx-tm">${mxHM(e.t0)}${e.tour?'<em class="tb">T</em>':''}</span><span class="msx-ms">${team?'':`<span class="msx-ln">${logo(e.a||'','l20',e.a?'':mxSideReg(e,'a'))}<span class="msx-n">${sideH(e.a,pA(e),'Trio')}</span></span>`}<span class="msx-ln">${logo(e.b||'','l20',e.b?'':mxSideReg(e,'b'))}<span class="msx-n">${team?'<small>vs</small> ':''}${sideH(e.b,pB(e),'Rival')}</span></span></span><span class="msx-sc"><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msx-sq">${live(e0)?'<em class="msx-live">JUST STARTED</em>':sq(e0,e)}</span></button>`};
+    const strip='',setsL=S?`<div class="msx-sets">${S.sets.map((x,i)=>{const y0=x.L?x.m.y:1-x.m.y,sw=F.a!==S.a&&!!F.a,y=sw?1-y0:y0,md=modeOfMap(x.m.m),mi=IMGS['mode'+mkey(md)],gw=sw?x.m.l:x.m.w,gl=sw?x.m.w:x.m.l,lw=x.L?gw:gl,ll=x.L?gl:gw;return `<button type="button" class="msx-st ${x.m.s?'s':y===1?'v':y===0?'d':'e'}" data-msxset="${i}" title="${esc(x.m.m)} · ${mxHM(x.m.t)}"><span class="msx-sn">${i+1}</span>${mi?`<img src="${mi}" alt="">`:'<span></span>'}<span class="msx-mp"${mapCol(x.m.m)}>${esc(x.m.m)}</span><span class="msx-gs">${lw??''}–${ll??''}</span><b>${x.m.s?'1 GAME':y===1?'WIN':y===0?'LOSS':'DRAW'}</b></button>`}).join('')}</div>`:'';
+    const hd=S?`<div class="msx-hd${S.tour?' tour':''}"><div class="msx-sd${F.w>F.l?' w':F.w<F.l?' l':''}">${logo(F.a||'','l40',F.a?'':mxSideReg(F,'a'))}<span class="msx-big">${sideH(F.a,pA(F),'Trio')}</span></div><div class="msx-score"><b class="${sc(F.w,F.l)}">${F.w}</b><i>–</i><b class="${sc(F.l,F.w)}">${F.l}</b><small>${mxHM(S.t0)}–${mxHM(S.t1)} · ${S.tour?'Tournament':'Scrim'} · ${(()=>{const n=S.sets.filter(x=>!x.m.s).length;return n?plural(n,'set'):'just started'})()}</small></div><div class="msx-sd r${F.l>F.w?' w':F.l<F.w?' l':''}"><span class="msx-big">${sideH(F.b,pB(F),'Rival')}</span>${logo(F.b||'','l40',F.b?'':mxSideReg(F,'b'))}</div></div>${strip}`:'';
+    return `${mxOptsHTML()}<div class="msx"><aside class="msbar msx-l" data-noexport="1">
+      <div class="msb-c msb-dt msb-pop msx-day">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
+      <div class="msb-c msb-pop msb-dd msx-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${team&&!isTr?logo(team,'msb-l'):''}<span class="msb-nm">${team?tLbl:'<b>All teams</b>'}</span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
+      <div class="msx-lh">${team?'Matches':'All matches'} · ${L.length}</div><div class="msx-ml">${L.map((e,i)=>mrowB(e,i)+(i===si?setsL:'')).join('')||'<p class="msg">No matches this day.</p>'}</div></aside>
+      <section class="msx-r">${S?`${hd}<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${cdBody(S.sets.map(x=>({m:x.m,L:x.L})))}</div>`:mxDayTable(dateSel,team).replace('class="mxd-body" hidden','class="mxd-body"').replace('<span class="mxd-ar">▸</span>','<span class="mxd-ar">▾</span>')}</section></div>
+      ${S?mxDayTable(dateSel,team):''}${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}`}
 }
 // true while the user is writing inside the page: a background refresh must not repaint and lose the text
 function uxTyping(){const a=document.activeElement;return !!(a&&a.closest&&a.closest('#detail')&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='checkbox'&&a.type!=='radio')||a.isContentEditable))}
@@ -6210,8 +6215,9 @@ function mxOptsHTML(){const regs=[...new Set(allTeams().map(t=>REGION[t]).filter
     <span class="mxs-l">Show</span><span class="rs-seg"><button type="button" data-mxsall="0" aria-pressed="${!MXS.all}" title="Only matches with a team of the Picks sheet">Picks teams</button><button type="button" data-mxsall="1" aria-pressed="${!!MXS.all}" title="Every trio of the data too: tryouts and rosters that are not in Picks">All trios</button></span></div>`} // rev296: after All trios → Picks teams nothing is chosen until a team is picked
 function msIndex(){const k=ds.matches.length+'|'+(ds.matches[0]&&ds.matches[0].i)+'|'+allTeams().length+'|'+MXS.all;if(_msK===k&&_msV)return _msV;
   const T=new Set(allTeams()),V={};
-  for(const m of ds.matches){if(MXS.all&&!V[m.d])V[m.d]={};if(m.s)continue;
-    for(const [x,y] of [[m.a,m.b],[m.b,m.a]]){if(!T.has(x))continue;const D=V[m.d]||(V[m.d]={}),e=D[x]||(D[x]={n:0,riv:{}});e.n++;e.riv[T.has(y)?y:'']=1}}
+  for(const m of ds.matches){if(MXS.all&&!V[m.d])V[m.d]={};
+    // rev403: a match that has just started (only 1 game of its set so far) still makes the day and the team choosable; it is not counted as a set
+    for(const [x,y] of [[m.a,m.b],[m.b,m.a]]){if(!T.has(x))continue;const D=V[m.d]||(V[m.d]={}),e=D[x]||(D[x]={n:0,riv:{}});if(!m.s)e.n++;e.riv[T.has(y)?y:'']=1}}
   _msK=k;_msV=V;return V}
 function setDraftIdx(){const A=drAll(),k=A.length+'|'+DRV;if(_sdK===k)return _sdI;const id={},by={};
   for(const d of A){if(String(d.id).startsWith('set:'))id[d.id]=d;else{const q=d.date+'|'+mkey(d.map||'');(by[q]=by[q]||[]).push(d)}}
@@ -6410,7 +6416,7 @@ function mslFilter(box,q){if(!box)return;q=String(q||'').trim().toLowerCase();co
 function mslAct(box,d){const V=[...box.querySelectorAll('.msl-r:not([hidden])')];if(!V.length)return;let i=V.findIndex(x=>x.classList.contains('act'));if(i<0)i=V.findIndex(x=>x.classList.contains('on'));
   i=i<0?(d>0?0:V.length-1):Math.max(0,Math.min(V.length-1,i+d));V.forEach(x=>x.classList.remove('act'));V[i].classList.add('act');V[i].scrollIntoView({block:'nearest'})}
 // rev288: Match Selector dropdowns open and close without redrawing the page (no blinking)
-function msPaintPops(){const b=document.querySelector('#detail .msbar');if(!b)return false;
+function msPaintPops(){const b=document.querySelector('#detail .msx-l')||document.querySelector('#detail .msbar');if(!b)return false;
   b.querySelectorAll('[data-mspop]').forEach(x=>{const on=msPop===x.dataset.mspop;x.classList.toggle('open',on);x.setAttribute('aria-expanded',String(on));const p=x.parentElement.querySelector(':scope>.calpop');if(p){const was=!p.hidden;p.hidden=!on;if(on&&!was){const i=p.querySelector('.msl-in');if(i){i.value='';mslFilter(p.querySelector('.msl'),'');const o=p.querySelector('.msl-r.on');if(o)o.scrollIntoView({block:'nearest'});setTimeout(()=>i.focus({preventScroll:true}),0)}}}});
   const c=b.querySelector('[data-calopen]');if(c){c.classList.toggle('open',calOpen);c.setAttribute('aria-expanded',String(calOpen));const p=c.parentElement.querySelector(':scope>.calpop');if(p)p.hidden=!calOpen}
   return true}
@@ -6704,17 +6710,17 @@ function piHTML(team){
   <p class="pi-note">Pick rate = % of our sets where we picked it. All types of games (scrims and tournament) count, whatever the period on the left. Click a brawler to see all its changes.</p></div>
   <div><div class="pi-t">THEIR SIDE · CHANGED BRAWLERS WE FACE MOST</div>${thr}<div class="pi-t" style="margin-top:18px">MAPS · SET WR BEFORE → AFTER</div>${mapH}<p class="pi-note">Maps with 3+ sets before and after, biggest change first.</p></div></div></section>`}
 function dwPatches(){try{return typeof BAL!=='undefined'&&BAL&&BAL.days?BAL.days.map(x=>x.d):[]}catch(e){return []}}  // only if the Balance tab was already loaded (loading it here slowed the page)
-function dwChart(items,team,small){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),D={},wk=DWM==='week';for(const x of its){const k=wk?dwMon(x.d):x.d;const e=D[k]||(D[k]={d:k,n:0,w:0});e.n++;if(x.win===1)e.w++}
+function dwChart(items,team,small){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),D={},wk=DWM==='week';for(const x of its){const k=wk?dwMon(x.d):x.d;const e=D[k]||(D[k]={d:k,n:0,w:0,f:x.d});e.n++;if(x.win===1)e.w++;if(x.d<e.f)e.f=x.d}
   const L=Object.values(D).sort((a,b)=>a.d<b.d?-1:1);if(!L.length)return '';
   const col=p=>p>=.6?'#4ade80':p>=.53?'#86efac':p>.47?'#a8a4c8':p>.4?'#fca5a5':'#f87171';
   const W=typeof small==='number'?small:small?760:1500,H=small?240:260,pl=46,pr=16,pt=22,pb=56,cw=(W-pl-pr)/L.length,y=p=>pt+(1-p)*(H-pt-pb),fs=small&&L.length>12?9.5:11.5;
   let g='';for(const v of [0,.25,.5,.75,1])g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${v===.5?'#3b2a52':'#1d1b27'}"${v===.5?' stroke-dasharray="5 5"':''}/><text x="${pl-8}" y="${y(v)+4}" fill="#6e6a85" font-size="12" text-anchor="end">${v*100}%</text>`;
   const tw=its.filter(x=>x.win===1).length,avg=tw/its.length;
   const bars=L.map((e,i)=>{const x=pl+cw*i,p=e.w/e.n,bw=Math.min(34,cw*.62);
-    return `<g class="dw-b"${wk?'':` data-dwd="${e.d}"`} data-dwt="${esc(team||'')}"><rect x="${x}" y="${pt-10}" width="${cw}" height="${H-pt+10}" fill="transparent"/><rect class="dw-r" x="${x+cw/2-bw/2}" y="${y(p)}" width="${bw}" height="${Math.max(2,H-pb-y(p))}" fill="${col(p)}"${e.n<3?' opacity=".35"':''}/>
+    return `<g class="dw-b" data-dwd="${wk?e.f:e.d}" data-dwt="${esc(team||'')}"><rect x="${x}" y="${pt-10}" width="${cw}" height="${H-pt+10}" fill="transparent"/><rect class="dw-r" x="${x+cw/2-bw/2}" y="${y(p)}" width="${bw}" height="${Math.max(2,H-pb-y(p))}" fill="${col(p)}"${e.n<3?' opacity=".35"':''}/>
       <text x="${x+cw/2}" y="${y(p)-7}"${e.n<3?' opacity=".45"':''} fill="${col(p)}" font-size="${fs+.5}" font-weight="800" text-anchor="middle">${Math.round(100*p)}%</text>
       <text x="${x+cw/2}" y="${H-pb+18}" fill="#cfcce0" font-size="${fs}" font-weight="600" text-anchor="middle">${wk?'Wk ':''}${fmtDate(e.d).replace(/ \d{4}$/,'')}</text><text x="${x+cw/2}" y="${H-pb+34}" fill="#6e6a85" font-size="${fs-1}" text-anchor="middle">${e.n} sets</text>
-      <title>${wk?'Week of ':''}${fmtDate(e.d)} · ${e.w}W ${e.n-e.w}L (${Math.round(100*p)}%)${wk?'':' · click to open this day in Match Selector'}</title></g>`}).join('');
+      <title>${wk?'Week of ':''}${fmtDate(e.d)} · ${e.w}W ${e.n-e.w}L (${Math.round(100*p)}%)${wk?' · click to open its first day in Match Selector':' · click to open this day in Match Selector'}</title></g>`}).join('');
   const PT=dwPatches(),pat=PT.filter(d=>L.length&&d>=L[0].d&&d<=(wk?addDays(L[L.length-1].d,6):L[L.length-1].d)).map(d=>{let i=L.findIndex(e=>e.d>=(wk?dwMon(d):d));if(i<0)i=L.length-1;const x=pl+cw*i+(wk?cw/2:2);return `<line x1="${x}" x2="${x}" y1="${pt-14}" y2="${H-pb}" stroke="#c9a6ff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/><text x="${x+4}" y="${pt-4}" fill="#c9a6ff" font-size="10.5" font-weight="700">patch ${fmtDate(d).replace(/ \d{4}$/,'')}</text>`}).join('');
   const pts=L.map((e,i)=>(pl+cw*i+cw/2)+','+y(e.w/e.n)).join(' ');
   return `<section class="u-panel dw"><header><span class="u-hd">${small&&team?logo(team,'l20')+' ':''}Win rate by ${wk?'week':'day'}</span><small>average ${Math.round(100*avg)}% · dashed line = 50%${PT.length?' · purple dashes = patch':''} <span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></small></header>
@@ -15825,4 +15831,84 @@ html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-src b{color:#cfcce0}
 @media (max-width:1000px){html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-ks{grid-template-columns:repeat(3,minmax(0,1fr))}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-k:nth-child(3){border-right:0}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-k:nth-child(-n+3){border-bottom:1px solid #24222f}
  html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-g{grid-template-columns:minmax(0,1fr)}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-nav{position:static;flex-direction:row;flex-wrap:wrap}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-nav button{flex:1 1 200px;border-right:1px solid #24222f}}
 @media (max-width:640px){html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-ks{grid-template-columns:repeat(2,minmax(0,1fr))}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-k{border-bottom:1px solid #24222f}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-k:nth-child(2n){border-right:0}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-iss li{flex-wrap:wrap}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-iss li>span{flex:1 1 calc(100% - 24px)}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-go{margin-left:20px}html body #checkview:not(#_a):not(#_b):not(#_c) .chk .ttl{font-size:24px!important}html body #checkview:not(#_a):not(#_b):not(#_c) .dcb-h{flex-wrap:wrap;gap:8px}}
+</style><style id="redesign-match2">/* Match Selector sketch B: day + matches on the left, chosen match on the right */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start;margin-top:14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l{display:flex!important;flex-direction:column;gap:0!important;margin:0!important;position:sticky;top:64px;background:#13121b!important;border:1px solid #24222f!important;max-height:calc(100vh - 80px)}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l>.msb-c{border-right:0!important;border-bottom:1px solid #24222f!important;min-height:64px;box-shadow:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l .msx-team .msb-nm :is(b,span){font-size:20px!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l .calpop{z-index:30}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-lh{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8f8ba8;padding:12px 14px 8px;text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-ml{overflow:auto;display:flex;flex-direction:column}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-m{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px 12px;border-top:1px solid #24222f;border-left:3px solid transparent;transition:background .12s}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-m:hover{background:#1c1a27}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-m.on{background:#1f1c2c;border-left-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-m:focus-visible{outline:2px solid #a855f7;outline-offset:-2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-tm{font-family:var(--mono);font-size:12px;color:#8f8ba8;display:flex;flex-direction:column;align-items:center;gap:4px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-ms{display:flex;flex-direction:column;gap:5px;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-ln{display:flex;align-items:center;gap:8px;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-n{font-weight:700;font-size:13px;color:#e5e3f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-n small{color:#8f8ba8;font-weight:500;text-transform:none;margin-right:2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-rs{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sc{font-family:var(--mono);font-size:16px;font-weight:700;color:#cfcce0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sc i{font-style:normal;color:#6e6a85;margin:0 3px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) :is(.msx-sc,.msx-score) b.v{color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) :is(.msx-sc,.msx-score) b.d{color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sq{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sq i{width:7px;height:7px;background:#3b3850}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sq i.v{background:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sq i.d{background:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-live{font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:#facc15;border:1px solid #facc15;padding:1px 5px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-r{min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-hd{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:18px;padding:18px 22px;background:#16151f;border:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd{display:flex;align-items:center;gap:14px;min-width:0;padding-bottom:6px;border-bottom:2px solid transparent}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd.r{justify-content:flex-end}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd.w{border-bottom-color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd.l{border-bottom-color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-big :is(b,span){font-family:var(--display);font-size:28px;font-weight:700;text-transform:uppercase;color:#e5e3f0;letter-spacing:.01em}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score{display:flex;flex-direction:column;align-items:center;font-family:var(--mono);font-size:40px;font-weight:700;color:#cfcce0;line-height:1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score i{font-style:normal;color:#6e6a85;margin:0 6px;font-size:28px;align-self:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score>b,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score>i{display:inline}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score{display:grid;grid-template-columns:auto auto auto;justify-items:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score small{grid-column:1/-1;font-size:11px;font-weight:500;color:#8f8ba8;margin-top:10px;letter-spacing:.04em;white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid #24222f;border-top:0;background:#13121b;margin-bottom:14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-right:1px solid #24222f;border-top:3px solid #3b3850;text-align:center;transition:background .12s}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st:last-child{border-right:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st:hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.on{background:#1f1c2c}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.v{border-top-color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.d{border-top-color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.s{border-top-color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st img{width:20px;height:20px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sn{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-mp{font-weight:700;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st b{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:#cfcce0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.v b{color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.d b{color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-st.s b{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-r .cd-grid{grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-r>.mxd-wrap{margin-top:0}
+@media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx{grid-template-columns:1fr}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l{position:static;max-height:none}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-ml{max-height:none}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-big :is(b,span){font-size:20px}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score{font-size:30px}}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-n .pps{display:inline;background:none;border:0;padding:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-n .pp{display:inline;background:none!important;border:0!important;padding:0!important;font-size:12px;font-weight:600;text-transform:none;color:#cfcce0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-n .pp+.pp:before{content:' · ';color:#6e6a85}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-n{white-space:normal;line-height:1.3}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-r .bnm{display:block;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 auto}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score{column-gap:4px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets{display:flex;flex-direction:column;background:#0f0e16;border-left:3px solid #a855f7;padding:4px 0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st{display:grid;grid-template-columns:22px 18px minmax(0,1fr) 34px 44px;align-items:center;gap:8px;padding:6px 12px;border:0;border-left:3px solid #3b3850;text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st.v{border-left-color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st.d{border-left-color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st.s{border-left-color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st img{width:16px;height:16px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-sn{text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-mp{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-gs{font-family:var(--mono);font-size:12px;color:#cfcce0;text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st b{text-align:right;font-size:10.5px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-hd{margin-bottom:14px}
+@media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-hd{grid-template-columns:1fr 1fr;grid-template-areas:'sc sc' 'a b';gap:12px;padding:14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score{grid-area:sc}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd{grid-area:a;gap:8px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd.r{grid-area:b}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-big :is(b,span){font-size:16px;overflow-wrap:anywhere}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd .l40,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sd img{width:28px;height:28px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-r .cd-grid{grid-template-columns:1fr}}
 </style>
