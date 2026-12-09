@@ -5775,7 +5775,7 @@ function datesTab(){
     const hd=S?`<div class="msx-hd${S.tour?' tour':''}"><div class="msx-sd${F.w>F.l?' w':F.w<F.l?' l':''}">${logo(F.a||'','l40',F.a?'':mxSideReg(F,'a'))}<span class="msx-big">${sideH(F.a,pA(F),'Trio')}</span></div><div class="msx-score"><b class="${sc(F.w,F.l)}">${F.w}</b><i>–</i><b class="${sc(F.l,F.w)}">${F.l}</b><small>${mxHM(S.t0)}–${mxHM(S.t1)} · ${S.tour?'Tournament':'Scrim'} · ${(()=>{const n=S.sets.filter(x=>!x.m.s).length;return n?plural(n,'set'):'just started'})()}</small></div><div class="msx-sd r${F.l>F.w?' w':F.l<F.w?' l':''}"><span class="msx-big">${sideH(F.b,pB(F),'Rival')}</span>${logo(F.b||'','l40',F.b?'':mxSideReg(F,'b'))}</div></div>${strip}`:'';
     const body=S?cdBody(S.sets.map(x=>({m:x.m,L:x.L}))):'';
     const sum=C&&S?(()=>{const B_=cdBanSum(false,true),P_=cdBanSum(true,true);return B_.length||P_.length?`<div class="msx-sum"><div class="msx-sumh">Picks &amp; bans of the match</div><div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B_[i]||''}${P_[i]||''}</div>`).join('')}</div></div>`:''})():'';
-    return `${C?'':mxOptsHTML()}<div class="msx${C?' msc':''}"><aside class="msbar msx-l" data-noexport="1">${C?`<div class="msx-opts">${mxOptsHTML()}</div>`:''}
+    return `<div class="msx${C?' msc':''}"><aside class="msbar msx-l" data-noexport="1"><div class="msx-opts">${mxOptsHTML()}</div>
       <div class="msb-c msb-dt msb-pop msx-day">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
       <div class="msb-c msb-pop msb-dd msx-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${team&&!isTr?logo(team,'msb-l'):''}<span class="msb-nm">${team?tLbl:'<b>All teams</b>'}</span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>
       <div class="msx-lh">${team?'Matches':'All matches'} · ${L.length}</div><div class="msx-ml">${L.map((e,i)=>mrowB(e,i)+(i===si?setsL:'')).join('')||'<p class="msg">No matches this day.</p>'}</div></aside>
@@ -6317,7 +6317,7 @@ function mxCard(m,L,idx){const nm=g=>sheetName(g,(ds.names||{})[g])||g||'—',I=
   const [sc,st]=ya===1?['win','Victory']:ya===0?['lose','Defeat']:['draw','Draw'];
   const num=n=>I.first&&!I.po?(I.num[mkey(n)]||''):'';
   const stat=g=>{const q=ST&&ST.P[String(g||'').toUpperCase()];if(!q)return '';return `<span class="cd-st" title="${q.n} game${q.n>1?'s':''}: kills/deaths, damage per game"><b>${q.k}/${q.d}</b><span>${fmtK(q.dm/q.n)}</span>${q.st?'<i>★</i>':''}</span>`};
-  const trio=S=>`<div class="trio">${S.b.map((n,k)=>{const p=num(n);return `<div class="bcell"><span class="bnm">${p?`<i class="cd-n">${p}</i>`:''}${esc(n||'—')}</span>${bimg(n,'bi card')}<span class="pbold">${esc(nm(S.tg[k])).replace('|','|<wbr>')}</span>${stat(S.tg[k])}</div>`}).join('')}</div>`;
+  const trio=S=>`<div class="trio">${S.b.map((n,k)=>{const p=num(n);return `<div class="bcell"><span class="bnm" title="${esc(n||'')}">${p?`<i class="cd-n">${p}</i>`:''}${esc(n||'—')}</span>${bimg(n,'bi card')}<span class="pbold">${esc(nm(S.tg[k])).replace('|','|<wbr>')}</span>${stat(S.tg[k])}</div>`}).join('')}</div>`;
   const bans=(S,left)=>{const c=I.first?coinI(I.first===S.s,'cd-coin'+(left?' r':'')):'',B=S.bn.some(Boolean)?S.bn.filter(Boolean).map(x=>`<span class="bz-b" title="Ban: ${esc(x)}">${bimg(x,'mx-bni')}</span>`).join(''):'';return `<span class="cd-hb">${left?B+c:c+B}</span>`};
   return `<div class="set cd${m.s?' solo':''}${m.ty==='tournament'?' tour':''}" data-cdi="${idx}" title="Click to see it big and to set the pick order"><div class="cd-head"><span class="res ${sc}">${st.toUpperCase()}</span>${bans(a,true)}<span class="setmap"${mapCol(m.m)}>${esc(m.m)}${m.s?'<em class="cd-solo" title="Only one game of this set was found: it is only shown, it does not count anywhere">1 game only</em>':''}<small class="cd-tm">${mxHM(m.t)}${ST?' · '+ST.games+' game'+(ST.games>1?'s':''):''}</small></span>${bans(b)}<span class="mapimg">${mimg(m.m,'')}</span></div>
     <div class="matchup"><span class="setno">${L?m.w:m.l}-${L?m.l:m.w}</span>${trio(a)}<span class="vs">VS</span>${trio(b)}</div>${cdChips(m,L)}</div>`}
@@ -15941,14 +15941,26 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l{z-index:20}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st{grid-template-columns:22px 18px minmax(0,1fr) 34px 58px}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sets .msx-st b{white-space:nowrap}
 /* option C: filters inside the left box, one set at a time on the right, match picks & bans under it */
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-opts{border-bottom:1px solid #24222f;padding:10px 12px}
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-opts .mxs-row{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 10px;margin:0!important;padding:0!important;border:0!important}
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-opts .mxs-l{font-size:10px;letter-spacing:.12em}
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-opts .rs-seg{display:flex;flex-wrap:wrap}
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-opts .rs-seg button{padding:5px 8px!important;font-size:11.5px!important;min-height:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx .msx-opts{border-bottom:1px solid #24222f;padding:10px 12px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx .msx-opts .mxs-row{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 10px;margin:0!important;padding:0!important;border:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx .msx-opts .mxs-l{font-size:10px;letter-spacing:.12em}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx .msx-opts .rs-seg{display:flex;flex-wrap:wrap}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx .msx-opts .rs-seg button{padding:5px 8px!important;font-size:11.5px!important;min-height:0!important}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .sx-x{display:none}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-sets .msx-st.on{background:#241f33;box-shadow:inset -3px 0 0 #a855f7}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sum{margin-top:16px;border:1px solid #24222f;background:#16151f;padding:14px 16px}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sumh{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8f8ba8;margin-bottom:10px;text-align:center}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-r :is(.cd-wrap,.sx-wrap,.cd-back,.gm.cdw.msm){background:transparent!important}
+</style><style id="polish">/* rev405 polish: phone top bar, long brawler names in set cards, compact Match Selector filters */
+@media (max-width:700px){
+html body #fstrip:not(#_a):not(#_b):not(#_c){flex-wrap:wrap!important;gap:8px!important}
+html body #fstrip:not(#_a):not(#_b):not(#_c) .fs-f{flex:1 1 100%!important;min-width:0}
+html body #fstrip:not(#_a):not(#_b):not(#_c) .uxbar{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;gap:8px!important;align-items:stretch}
+html body #fstrip:not(#_a):not(#_b):not(#_c) .uxper{grid-column:1/-1;width:100%;justify-content:space-between}
+html body #fstrip:not(#_a):not(#_b):not(#_c) .uxsp{display:none}
+html body #fstrip:not(#_a):not(#_b):not(#_c) .uxshare{flex:1 1 100%!important;width:100%!important;margin:0!important;white-space:nowrap;padding:9px 12px!important}
+}
+/* long brawler names: cut with … instead of touching the next one */
+html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .bcell{min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .bnm{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
