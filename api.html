@@ -4229,11 +4229,11 @@ function convRow(r){const o=new Array(26).fill('');o[0]=r[23]||'';o[1]=r[0]||'';
 let PQ=null;
 const pqKey=d=>+d.slice(0,4)*10000+ +d.slice(5,7)*100+ +d.slice(8,10);
 function pqDs(days,pk,db){const matches=[],names={},nseq={},NH={};let raw=0,rounds=0,mir=0,rows=0;
-  for(const p of days){const D=p.datos||{},d=p.dia,dk=pqKey(d);
-    for(const x of D.s||[]){const w=x[11],l=x[12],m={d,ty:x[2]||'',nc:0};if(x[4])m.fs=1;if(x[3])m.evn=String(x[3]);
+  for(const p of days){const D=p.datos||{},d=p.dia,dk=pqKey(d),GS=p.gs;let j=-1;
+    for(const x of D.s||[]){j++;const gs=GS?GS[j]:x[20];const w=x[11],l=x[12],m={d,ty:x[2]||'',nc:0};if(x[4])m.fs=1;if(x[3])m.evn=String(x[3]);
       Object.assign(m,{m:x[1]||'',a:x[21]??null,xa:x[23]??null,b:x[22]??null,xb:x[24]??null,ba:x[7],bb:x[8],ta:x[5],tb:x[6]});
       if(Math.max(w,l)<2){m.na=null;m.nb=null}else if(x[9]||x[10]){m.na=x[9];m.nb=x[10]}
-      if(x[20])m.gs=x[20].map(o=>typeof o==='string'?o:JSON.stringify(o));if(x[19]!=null)m.u=+x[19];
+      if(gs)m.gs=gs.map(o=>typeof o==='string'?o:JSON.stringify(o));if(x[19]!=null)m.u=+x[19];
       Object.assign(m,{t:x[18],ht:x[26]?1:0,w,l,dr:x[13],q:x[17]||'',s:x[16],y:+x[14],sc:x[15]||''});
       m.i=matches.length;matches.push(m);rounds+=x[25]||0}
     for(const [g,n,sq] of D.n||[])if(nseq[g]==null||sq>nseq[g]){nseq[g]=sq;names[g]=n}
@@ -4256,13 +4256,15 @@ async function pqSync(full){
   const C=full?null:(PQ||await idbGet('pq')),have=(C&&C.dias)||{},sum=pqSum(L),pk=await pkP;
   const sig=sum+'#'+(pk?PSIG(pk):'')+'#'+CX.sig+'#'+(DB===DB_DEFAULT?'':JSON.stringify(DB));
   if(!full&&FULL&&FULL.pq&&FULL.pqSig===sig&&PQ){FULL.syncedAt=Date.now();lastCheck=Date.now();updateSheetInfo();return true} // nothing changed
-  const need=L.filter(x=>!have[x.dia]||have[x.dia].v!==x.version).map(x=>x.dia),got={};
+  const need=L.filter(x=>!have[x.dia]||have[x.dia].v!==x.version||have[x.dia].lite).map(x=>x.dia),got={};
+  // rev395: many days to download (first visit): the sets first, the per-player stats right after (they are 3/4 of the weight)
+  const lite=need.length>4&&!SB.noGs,cols=SB.noGs?'datos':lite?'datos':'datos,gs';
   if(need.length)setStatus('Downloading '+need.length+' day'+(need.length>1?'s':'')+' of sets…',false,20);
   const G=[];for(let i=0;i<need.length;i+=4)G.push(need.slice(i,i+4));let k=0,done=0;
-  const one=async()=>{while(k<G.length){const g=G[k++];const r=await sbGet('sets_dia?select=dia,version,datos&dia=in.('+g.join(',')+')');const R=await r.json();
-    if(!Array.isArray(R))throw new Error('Supabase sets_dia');for(const x of R)got[x.dia]={v:x.version,datos:x.datos};done+=g.length;setStatus('Downloading sets… '+done+' of '+need.length+' days',false,20+60*done/need.length)}};
+  const one=async()=>{while(k<G.length){const g=G[k++];let r;try{r=await sbGet('sets_dia?select=dia,version,'+cols+'&dia=in.('+g.join(',')+')')}catch(e){if(cols==='datos,gs'&&String(e&&e.message)==='Supabase 400'){SB.noGs=true;r=await sbGet('sets_dia?select=dia,version,datos&dia=in.('+g.join(',')+')')}else throw e}const R=await r.json();
+    if(!Array.isArray(R))throw new Error('Supabase sets_dia');for(const x of R)got[x.dia]=lite?{v:x.version,datos:x.datos,lite:1}:{v:x.version,datos:x.datos,gs:x.gs};done+=g.length;setStatus('Downloading sets… '+done+' of '+need.length+' days',false,20+60*done/need.length)}};
   await Promise.all([one(),one(),one(),one()]);
-  const dias={},list=[];for(const x of L){const p=got[x.dia]||have[x.dia];if(!p)return false;dias[x.dia]=p;list.push({dia:x.dia,datos:p.datos})}
+  const dias={},list=[];for(const x of L){const p=got[x.dia]||have[x.dia];if(!p)return false;dias[x.dia]=p;list.push({dia:x.dia,datos:p.datos,gs:p.gs})}
   setStatus('Building the page…',false,85);await new Promise(r=>setTimeout(r,20));
   const R=pqDs(list,pk,DB),nds=R.ds;window.NAMEH=R.nh;window.__MIRROR=R.mir;
   nds.missing=pk?pk.missing:[];nds.picksSig=pk?PSIG(pk):SIG(nds.official);if(pk){nds.pickTags=pk.tags;nds.pickPlayers=pk.players;nds.selected=pk.selected;nds.teamMeta=pk.meta}
@@ -4270,10 +4272,22 @@ async function pqSync(full){
   if(nds.matches.length<1)return false;
   nds.cxSig=CX.sig;nds.source='Google Sheets';nds.syncedAt=Date.now();nds.sheetRows=R.rows;nds.pq=1;nds.pqSig=sig;nds.pqSum=sum;nds.nh=R.nh;nds.mir=R.mir;
   nds.syncNote=(need.length?num(need.length)+' changed day'+(need.length>1?'s':'')+' downloaded':'nothing new')+' · sets ready-made in Supabase';
-  PQ={dias,from:SB.from};SAVEP={nds,pq:PQ};if(!C||Date.now()-SAVEAT>600000)setTimeout(cacheFlush,1500);
+  PQ={dias,from:SB.from};SAVEP={nds,pq:PQ};if(!lite&&(!C||Date.now()-SAVEAT>600000))setTimeout(cacheFlush,1500);if(lite)setTimeout(()=>pqGs(need,sig),50);
   store.set('tvt:src','sheet');store.del('tvt:ds');lastCheck=Date.now();
   setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
   build(nds,true);return true}
+// rev395: the per-player stats of the days downloaded light; when they are in, the page is rebuilt once (as after any refresh) and saved
+async function pqGs(days,sig){try{const G=[];for(let i=0;i<days.length;i+=6)G.push(days.slice(i,i+6));const got={};
+    try{await Promise.all(G.map(async g=>{const r=await sbGet('sets_dia?select=dia,version,gs&dia=in.('+g.join(',')+')');const R=await r.json();if(Array.isArray(R))for(const x of R)got[x.dia]=x}))}
+    catch(e){if(String(e&&e.message)!=='Supabase 400')throw e; // SQL step 21 not run yet: the stats are still inside each day (old format), nothing more to fetch
+      SB.noGs=true;if(PQ){for(const d of days)if(PQ.dias[d])delete PQ.dias[d].lite;if(FULL&&FULL.pq){SAVEP={nds:dsClean(FULL),pq:PQ};setTimeout(cacheFlush,1500)}}return}
+    if(!PQ||!FULL||!FULL.pq||FULL.pqSig!==sig)return;let n=0;
+    for(const d in got){const p=PQ.dias[d];if(p&&p.lite&&p.v===got[d].version){PQ.dias[d]={v:p.v,datos:p.datos,gs:got[d].gs};n++}}
+    if(!n)return;while(busy||sheetBusy)await new Promise(r=>setTimeout(r,300));if(!FULL||FULL.pqSig!==sig)return;
+    const list=Object.keys(PQ.dias).sort().map(d=>({dia:d,datos:PQ.dias[d].datos,gs:PQ.dias[d].gs}));
+    const R=pqDs(list,{off:FULL.official,known:FULL.knownTags,rank:FULL.rank},DB),nds=R.ds;window.NAMEH=R.nh;window.__MIRROR=R.mir;
+    for(const k of ['missing','picksSig','pickTags','pickPlayers','selected','teamMeta','btypes','cxSig','source','sheetRows','pq','pqSig','pqSum','syncNote'])if(FULL[k]!==undefined)nds[k]=FULL[k];
+    nds.syncedAt=Date.now();nds.nh=R.nh;nds.mir=R.mir;SAVEP={nds,pq:PQ};setTimeout(cacheFlush,1500);build(nds,true)}catch(e){console.warn('per-player stats not read yet (next refresh)',e)}}
 // the games themselves (Games tab only): the copy in this browser, plus what changed in Supabase
 async function pqRaw(){let c=RAWM||await idbGet('raw');
   if(c&&Array.isArray(c.rows)&&c.rows.length>100&&c.hasta&&c.rows.every(r=>r&&r[60])){
