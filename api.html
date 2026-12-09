@@ -2333,7 +2333,7 @@ let bnSubj=store.get('tvt:bnsubj')||'own',bnKind=store.get('tvt:bnkind')||'one';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bnsubj]');if(b){bnSubj=b.dataset.bnsubj;store.set('tvt:bnsubj',bnSubj);renderDetail();return}const k=e.target.closest&&e.target.closest('[data-bnkind]');if(k){bnKind=k.dataset.bnkind;store.set('tvt:bnkind',bnKind);renderDetail()}});
 // ===== Team Stats of one team: hero + sub tabs (Overview, Brawlers, Bans, Players, Comps, Drafts)
 let TSS='overview';try{TSS=store.get('tvt:tss')||'overview'}catch(e){}
-const TSS_L=[['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['results','Results'],['drafts','Drafts']];
+const TSS_L=[['overview','Overview'],['brawlers','Picks'],['comps','Comps'],['bans','Bans'],['players','Players'],['results','Results'],['drafts','Drafts']];
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-tss]');if(!t)return;TSS=t.dataset.tss;try{store.set('tvt:tss',TSS)}catch(x){}renderDetail();const h=document.querySelector('.u-sub');if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:'start'})});
 // lineups as a drop-down list (stays open while you tick lineups)
 const LUDD=new Set();
@@ -3480,7 +3480,7 @@ const drLastPick=d=>{for(let n=6;n>=1;n--)if(d.picks[n-1])return n;return 0};
 const drSlotOK=(d,slot)=>{const p=slot.split(':');if(p[0]!=='pick'||drOrdUnk(d))return true;const n=+p[1];return n===1||!!d.picks[n-2]||!!d.picks[n-1]};
 const drCanClear=(d,slot)=>true;
 const drImg=(v,cls)=>bimg(v,cls)||`<span class="dr-tx">${esc(v)}</span>`;
-const drSubHTML=()=>`<div class="dr-sub"><div class="seg2" role="group" aria-label="Draft mode"><button type="button" data-vsub="draft" aria-pressed="${!DR.sug&&!DR.sim}">Save Draft</button><button type="button" data-vsub="suggest" aria-pressed="${DR.sug&&!DR.sim}">Draft Suggestion</button><button type="button" data-dsim="1" aria-pressed="${!!DR.sim&&!DR.live}">Practice vs bot</button><button type="button" data-dlive="1" class="lv-tab" aria-pressed="${!!DR.live}">● Live draft</button></div></div>`;
+const drSubHTML=()=>`<div class="dr-sub"><div class="seg2" role="group" aria-label="Draft mode"><button type="button" data-vsub="draft" aria-pressed="${!DR.sug&&!DR.sim&&!DR.live}">Save Draft</button><button type="button" data-vsub="suggest" aria-pressed="${DR.sug&&!DR.sim}">Draft Suggestion</button><button type="button" data-dsim="1" aria-pressed="${!!DR.sim&&!DR.live}">Practice vs bot</button><button type="button" data-dlive="1" class="lv-tab" aria-pressed="${!!DR.live}">● Live draft</button></div></div>`;
 // ===== saved drafts (Team Stats): set which team had the 1st pick
 const DRCE={};
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-dce]');if(!b)return;const [id,coin]=b.dataset.dce.split('|');const o=drAll().find(x=>String(x.id)===id);if(!o)return;
@@ -4920,8 +4920,17 @@ function drEditorHTML(){
     <p class="dr-msg${DR.bad?' bad':''}" role="status" style="margin-top:8px">${esc(DR.msg)}</p>`;
   if(DR.sug)return `<section class="panel">${drSubHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Draft Suggestion</h2><span class="msg" style="font-size:12px">Click a slot to choose its brawler</span></div>
     ${head}${stage}${drWPHTML()}<div class="dr-btns" style="margin-top:10px"><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></section>`;
-  return `<section class="panel">${drSubHTML()}${fsBarHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Save Draft</h2><div class="seg2" style="margin-top:0" role="group" aria-label="How to choose brawlers"><button type="button" data-dmode="grid" aria-pressed="${DR.mode==='grid'}">Brawler rows</button><button type="button" data-dmode="list" aria-pressed="${DR.mode==='list'}">Pop-up list</button></div></div>
-    ${DR.mode==='grid'?drPoolHTML():''}${head}${stage}${drWPHTML()}${below}</section>`}
+  // Dec 2026 (Hugo, option B): the board in the centre with one column per team (like Live draft),
+  // the API sets on the left and the brawlers on the right; details and buttons under the board
+  const fs=fsBarHTML(),grid=DR.mode==='grid';
+  const col=(s,full,ps)=>`<div class="drb-tm ${full}">${drTeamBtn(full)}<div class="drb-ln"><span class="lbl">Bans</span><div class="dr-bans">${[0,1,2].map(i=>drBanSlot(s,i)).join('')}</div></div>
+      <div class="drb-ln"><span class="lbl">Global</span><div class="dr-gbs">${[0,1].map(i=>drGbSlot(s,i)).join('')}</div></div><div class="dr-picks">${ps.map(n=>drPickCard(n,full)).join('')}</div></div>`;
+  const coins=`<div class="dr-coins" role="group" aria-label="Coin: who picks first">${drUnk(d)?`<span class="dr-unk" title="The 1st pick side is not known">side unknown</span>`:`<button type="button" class="dr-coin" data-coin="blue" aria-pressed="${d.coin==='blue'}" title="Blue coin: blue picks first"><img src="${COIN.blue}" alt="Blue coin"></button><button type="button" class="dr-coin" data-coin="red" aria-pressed="${d.coin==='red'}" title="Red coin: red picks first"><img src="${COIN.red}" alt="Red coin"></button>`}</div>`;
+  const board=`<div class="drb-board">${col('b','blue',pos[0])}<div class="drb-mid"><span class="lbl">1st pick</span>${coins}${center}</div>${col('r','red',pos[1])}</div>`;
+  return `<section class="panel drb-p">${drSubHTML()}<div class="drb${fs?'':' nofs'}${grid?'':' nopool'}">${fs?`<aside class="drb-l">${fs}</aside>`:''}
+    <div class="drb-c"><div class="dr-hd"><h2 class="ttl" style="margin:0">Save Draft</h2><div class="seg2" style="margin-top:0" role="group" aria-label="How to choose brawlers"><button type="button" data-dmode="grid" aria-pressed="${grid}">Brawler rows</button><button type="button" data-dmode="list" aria-pressed="${!grid}">Pop-up list</button></div></div>
+    <div class="drb-bd">${board}${drWPHTML()}</div><div class="drb-dt">${below}</div></div>
+    ${grid?`<aside class="drb-r">${drPoolHTML()}</aside>`:''}</div></section>`}
 function drTI(n,kind,badge){
   if(!n)return `<div class="dr-ti${kind==='gb'?' gbi':''}"><span class="dr-t2"><span class="dr-tx">${badge||'–'}</span></span><small>&nbsp;</small></div>`;
   return `<div class="dr-ti${kind==='gb'?' gbi':''}"><span class="dr-t2 ${kind||''}">${drImg(n,'bi')}${kind==='ban'||kind==='gb'?'<u class="dr-no"></u>':''}${badge?`<i>${badge}</i>`:''}</span><small>${esc(n)}</small></div>`}
@@ -9096,7 +9105,7 @@ function tsPair(){const A=ddBuild(sel.a,'a','A',false),B=ddBuild(sel.b,'b','B',f
   const both=new Set(Object.keys(CA.B).filter(k=>CB.B[k]));
   const half=(D,C)=>`<div class="u-half">${tsHead(D.team,`<small>${REGION[D.team]?esc(REGION[D.team])+' · ':''}${plural(C.N,'set')}${D.luAct?' · lineup filter on':''}</small>`)}${tsTiles(C,1)}${luHero(D.team,D)}</div>`;
   const hero=`<section class="u-hero u-hero2">${half(A,CA)}<div class="u-vs">VS</div>${half(B,CB)}</section>`;
-  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['results','Results'],['drafts','Drafts']]);
+  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Picks'],['comps','Comps'],['bans','Bans'],['players','Players'],['results','Results'],['drafts','Drafts']]);
   let body='';
   if(k==='overview'){
     const two=f=>`<div class="u-grid2">${DD.map((D,i)=>f(D,CC[i])).join('')}</div>`;
@@ -9128,7 +9137,7 @@ function luHeroPool(D){const P=D.LU&&D.LU.pool;if(!P||!P.n)return '';const on=e=
 function tsPool(pt,label,cls,D,o){const C=tsAgg(D.items0),{pc,col,bar,top,row,none}=tsU;
   const logos=pt.map(t=>`<span title="${esc(t)}">${logo(t,'l28')}</span>`).join('');
   const hero=`<section class="u-hero"><div class="u-plogos">${logos}</div><div class="u-ht"><h1>${esc(label)} together</h1><p>${plural(C.N,'set')} in the period${D.luAct?' · lineup filter on':''} · each team counts its own sets</p></div>${tsTiles(C)}${luHeroPool(D)}</section>`;
-  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Brawlers'],['bans','Bans'],['players','Players'],['comps','Comps'],['results','Results'],['drafts','Drafts']]);
+  const [k,sub]=tsSub([['overview','Overview'],['brawlers','Picks'],['comps','Comps'],['bans','Bans'],['players','Players'],['results','Results'],['drafts','Drafts']]);
   const bnSum=(own,trio)=>{const S={T:{},F:{},Lc:{},ns:0,ndr:0,nf:0,nl:0,tot:0,mf:mapsFilter()};for(const t of pt){const r=bnCalc(t,{items0:(D.items0||[]).filter(x=>x.team===t)},own,trio);for(const q of ['T','F','Lc'])for(const b in r[q])S[q][b]=(S[q][b]||0)+r[q][b];for(const q of ['ns','ndr','nf','nl','tot'])S[q]+=r[q]}return S};
   let body='';
   if(k==='overview'){
@@ -15378,4 +15387,96 @@ html body #detail:not(#_a):not(#_b):not(#_c) .h2-leg i.r{background:rgba(248,113
 html body #detail:not(#_a):not(#_b):not(#_c) .h2-leg i.o{background:rgba(168,164,200,.14)!important}
 html body #detail:not(#_a):not(#_b):not(#_c) :is(.mu-card,.hm-card){border-radius:0!important}
 html body #detail:not(#_a):not(#_b):not(#_c) :is(.mu-card,.hm-card)::before,html body #detail:not(#_a):not(#_b):not(#_c) :is(.mu-card,.hm-card)::after{display:none!important}
+</style><style id="redesign-draft">/* Draft option B (Hugo picked it, Dec 2026). Save draft: API sets left, the board centre (one column per team), brawlers right.
+   All modes: flat blocks, square corners. Colours in the base purple palette so the theme engine recolours them. */
+html body #draftview:not(#_a):not(#_b):not(#_c) .panel :is(.dr-pk,.dr-sl,.dr-mapbtn,.dr-pool,.dr-pgrid,.dr-pb,.fs-row,.dr-tbtn,.dr-input,.btn){border-radius:0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb{display:grid;grid-template-columns:270px minmax(0,1fr) 300px;gap:16px;align-items:start;margin-top:12px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb.nofs{grid-template-columns:minmax(0,1fr) 300px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb.nopool{grid-template-columns:270px minmax(0,1fr)}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb.nofs.nopool{grid-template-columns:1fr}
+html body #draftview:not(#_a):not(#_b):not(#_c) :is(.drb-l,.drb-r,.drb-bd,.drb-dt){background:#16151f;border:1px solid #24222f}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-c{display:flex;flex-direction:column;gap:16px;min-width:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-c>.dr-hd{margin:0}
+/* left: API sets, stacked */
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l{position:sticky;top:12px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-bar{background:transparent!important;border:0!important;padding:0!important;margin:0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;border-bottom:1px solid #24222f}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd.fs-b{border-top:1px solid #24222f;border-bottom:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd>:is(select,input,.btn,label){width:100%;box-sizing:border-box;min-width:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd .msg{font-size:12px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-ttl{font-family:var(--display);font-size:18px;text-transform:uppercase}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-n{display:none}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-list{max-height:460px;gap:0;padding:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-row{grid-template-columns:minmax(0,1fr) auto!important;row-gap:2px;background:transparent!important;border:0!important;border-bottom:1px solid #24222f!important;padding:8px 12px!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-row.on{box-shadow:inset 3px 0 0 #a855f7}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-mp{grid-column:auto!important;text-align:right;font-size:12px;color:#a8a4c8}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-tm{text-align:left;min-width:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-tm small{display:none}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-st{display:block!important;text-align:right;font-size:11px;color:#a8a4c8}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-lib{font-size:11px;color:#a8a4c8}
+/* centre: the board */
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd{padding:16px;display:flex;flex-direction:column;gap:16px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-board{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:16px;align-items:start}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm{display:flex;flex-direction:column;gap:10px;min-width:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-tn{width:100%}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-tbtn{width:100%;min-height:44px;justify-content:center}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-ln{display:flex;align-items:center;gap:8px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-ln>.lbl{width:52px;flex:none;margin:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm.blue .drb-ln>.lbl{color:#a855f7}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm.red .drb-ln>.lbl{color:#f87171}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-bans{flex-direction:row;justify-content:flex-start;gap:6px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl{width:56px!important;min-height:56px;padding:3px!important;background:#13121b!important;border:1px dashed #3a3850!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl.fill{border-style:solid!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl.act{border:1px solid #a855f7!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl .bi.lg{width:34px!important;height:34px!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl small{font-size:9px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl b{font-size:9px;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-picks{display:flex!important;flex-direction:column;gap:8px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk{min-height:0!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:12px;padding:8px 12px 8px 40px!important;background:#13121b!important;border:1px solid #24222f!important;align-self:stretch}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk.act{border-color:#a855f7!important;box-shadow:inset 3px 0 0 #a855f7}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm.red .dr-pk.act{border-color:#f87171!important;box-shadow:inset 3px 0 0 #f87171}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .bi.lg,html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .ph0{width:56px!important;height:56px!important;flex:none}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .dr-pn{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:13px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .dr-next{position:absolute;right:8px;top:8px;left:auto}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk>b{font-size:13px;text-align:left}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid{display:flex;flex-direction:column;align-items:center;gap:10px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid>.lbl{margin:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-coins{display:flex;gap:6px;justify-content:center}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-coin img{width:40px;height:40px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-center{width:100%}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-mapbtn{background:#13121b!important;border:1px dashed #3a3850!important;min-height:180px;justify-content:center}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd .wp,html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd>:last-child{border-radius:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-dt{padding:16px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-dt .dr-below{margin:0;padding:0;border:0}
+/* right: brawlers in a column, like Draft prep */
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pool{background:transparent!important;border:0!important;margin:0!important;padding:12px!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh>b{font-family:var(--display);font-size:18px;text-transform:uppercase}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh .msg{font-size:12px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;margin:8px 0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pgrid{grid-auto-flow:row!important;grid-template-rows:none!important;grid-template-columns:repeat(4,1fr)!important;grid-auto-columns:auto!important;overflow:visible!important;background:transparent!important;border:0!important;gap:6px!important;padding:0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pb{min-width:0;padding:3px 1px!important;font-size:9px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pb .bi.lg{width:44px!important;height:44px!important}
+@media (max-width:1250px){html body #draftview:not(#_a):not(#_b):not(#_c) .drb{grid-template-columns:minmax(0,1fr) 280px}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l{grid-column:1/-1;position:static}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-list{max-height:240px}}
+@media (max-width:900px){html body #draftview:not(#_a):not(#_b):not(#_c) .drb{grid-template-columns:1fr}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r{position:static;max-height:none}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-board{grid-template-columns:1fr}}
+/* the other modes: flat */
+html body #draftview:not(#_a):not(#_b):not(#_c) .panel .dr-pk{background:#13121b!important;border:1px solid #24222f!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .panel .dr-sl{background:#13121b!important;border-color:#3a3850!important}
+/* mode switch: a tab bar like the rest of the page */
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub{display:flex;justify-content:flex-start;border-bottom:1px solid #24222f;margin-bottom:4px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2{background:transparent!important;border:0!important;padding:0!important;gap:0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;color:#a8a4c8!important;font-size:14px!important;font-weight:500!important;padding:10px 14px!important;margin-bottom:-1px;box-shadow:none!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button:hover{color:#e5e3f0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button[aria-pressed=true]{color:#e5e3f0!important;border-bottom-color:#a855f7!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button.lv-tab{color:#f87171!important}
+/* tighter ban lines so three bans fit the team column */
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-ln>.lbl{width:44px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl{width:48px!important;min-height:52px}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl .bi.lg{width:30px!important;height:30px!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh .dr-input{width:100%;box-sizing:border-box}
+html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd>:last-child{margin:0}
+html body #draftview:not(#_a):not(#_b):not(#_c) .dr-stage{background:#16151f!important;border:1px solid #24222f!important;border-radius:0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team{background:#16151f!important;border:1px solid #24222f!important;border-radius:0!important}
+html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team.us{box-shadow:inset 0 3px 0 #a855f7}
+html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team.them{box-shadow:inset 0 3px 0 #f87171}
 </style>
