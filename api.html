@@ -189,7 +189,8 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
     var H={apikey:K,Authorization:'Bearer '+K};if(tok)H['x-sesion']=tok;
     Promise.all([
       fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
-      tok?fetch(U+'/rest/v1/games?select=id',{headers:Object.assign({Prefer:'count=exact',Range:'0-0'},H),cache:'no-store'}).then(function(r){var c=(r.headers.get('content-range')||'').split('/')[1];return c&&!isNaN(+c)?+c:null}).catch(function(){return null}):Promise.resolve(null)
+      // rev396: the total comes from the per-day counts (contar_partidas), not from counting the whole table (0.2-5 s, and it slowed the page's own reads)
+      tok?fetch(U+'/rest/v1/rpc/contar_partidas?desde=2000-01-01&corte='+encodeURIComponent(new Date().toISOString()),{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&typeof j.total==='number'?j.total:null}).catch(function(){return null}):Promise.resolve(null)
     ]).then(function(x){
       var L=x[0]&&x[0][0],tot=x[1];
       var host=document.querySelector('header.hero .herotext')||document.body,b=document.getElementById('apiBadge');
@@ -4137,8 +4138,9 @@ async function gviz(params){
   return csvParse(txt)}
 async function sbGet(path,extra){const tok=sbTok();
   if(!SB_CHK)SB_CHK=fetch(SB.url+'/rest/v1/rpc/sesion_ok',{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},body:JSON.stringify({tok}),cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(await SB_CHK===false)throw new Error('Supabase session');
-  const r=await fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key},tok?{'x-sesion':tok}:{},extra||{}),cache:'no-store'});if(!r.ok&&r.status!==206)throw new Error('Supabase '+r.status);return r}
+  // rev396: the read goes out at the same time as the session check (Supabase checks the session on every read anyway), not after it
+  const [ok,r]=await Promise.all([SB_CHK,fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key},tok?{'x-sesion':tok}:{},extra||{}),cache:'no-store'})]);
+  if(ok===false)throw new Error('Supabase session');if(!r.ok&&r.status!==206)throw new Error('Supabase '+r.status);return r}
 // rev380: the counts come from contar_partidas (Supabase keeps the number of games of each day, so nothing goes over the whole table and the 3 s limit is never reached).
 // If that function is not in Supabase (yet), the page counts the rows as before.
 async function sbCount(filter){if(SB.rpc!==false){const m=/^utc=lt\.(.+)$/.exec(filter||''),cut=m?m[1]:new Date().toISOString();
@@ -4371,9 +4373,10 @@ async function sheetCheck(){
   // rev394: a copy saved by an older version (built from the games): switch to the ready-made sets once
   if(!FULL.pq&&SB.on&&!SB.failed&&!SB.noPq&&!SB.pqNo&&!window.SEASON_RO){autoSync();return}
   // rev394: ready-made sets: one tiny question (which days changed), then your manual changes and the Picks sheet
-  if(FULL.pq){try{if(!pqCan()){autoSync();return}const L=await pqList();lastCheck=Date.now();if(pqSum(L)!==FULL.pqSum){autoSync();return}
-      await cxLoad();if(CX.sig!==(FULL.cxSig||'')||!pqCan()){autoSync();return}
-      const pk=await readPicks(await getMcp());if(pk&&PSIG(pk)!==FULL.picksSig){autoSync();return}
+  if(FULL.pq){try{if(!pqCan()){autoSync();return}
+      // rev396: the three questions go out together
+      const mcp=await getMcp(),[L,,pk]=await Promise.all([pqList(),cxLoad(),readPicks(mcp)]);lastCheck=Date.now();
+      if(pqSum(L)!==FULL.pqSum||CX.sig!==(FULL.cxSig||'')||!pqCan()||(pk&&PSIG(pk)!==FULL.picksSig)){autoSync();return}
       if(pk&&pk.types.length>20&&JSON.stringify(pk.types)!==JSON.stringify(FULL.btypes||[])){FULL.btypes=pk.types;BTYPE=setTypes(pk.types);idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy)renderDetail()}
       if(pk&&(JSON.stringify(pk.tags)!==JSON.stringify(FULL.pickTags||null)||JSON.stringify(pk.players)!==JSON.stringify(FULL.pickPlayers||null))){FULL.pickTags=pk.tags;FULL.pickPlayers=pk.players;idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy&&tab==='players')renderDetail()}
       updateSheetInfo()}catch(e){if(String(e&&e.message)==='Supabase 404'){SB.noPq=true;autoSync()}}return}
