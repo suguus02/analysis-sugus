@@ -5,25 +5,33 @@
 /* page colour themes: the page is written in purple; this recolours every purple (and the dark greys around it)
    to the chosen theme before it is drawn. Win green, loss red, doubt yellow and region colours never change. */
 (function(){
-var TH={blue:{n:'Night blue',sw:'#4f7cff',h:225,s:1,nh:225,ns:.38,dk:1},
-        green:{n:'Dark green',sw:'#2fa865',h:150,s:.55,nh:150,ns:.22,dk:.85,lm:.42},
-        gold:{n:'Gold',sw:'#c99a2e',h:40,s:.62,nh:38,ns:.14,dk:.9,lm:.47},
-        copper:{n:'Copper',sw:'#f07a3a',h:22,s:.85,nh:20,ns:.15,dk:.9,lm:.56}};
-var k;try{k=localStorage.getItem('tvt:theme')}catch(e){}if(!TH[k])k='blue';
+var TH={noche:{n:'Night',sw:'#ffb000',h:41,s:1,nh:48,ns:.08,dk:.72,lm:.5,bl:1},
+        graphite:{n:'Graphite',sw:'#d4d4d4',h:0,s:0,nh:0,ns:0,dk:1,gr:1},
+        papel:{n:'Paper',sw:'#f4f2ec',h:39,s:1,nh:45,ns:.12,dk:1,lt:1,bl:1},
+        blue:{n:'Blue',sw:'#4f7cff',h:225,s:1,nh:225,ns:.38,dk:1}};
+var k;try{k=localStorage.getItem('tvt:theme')}catch(e){}if(!TH[k])k='noche';
 var t=TH[k];window.__THEME=k;window.__THEMES=TH;document.documentElement.setAttribute('data-theme',k);
 function h2r(h,s,l){if(!s)return[l,l,l];function f(p,q,x){if(x<0)x+=1;if(x>1)x-=1;if(x<1/6)return p+(q-p)*6*x;if(x<.5)return q;if(x<2/3)return p+(q-p)*(2/3-x)*6;return p}
   var q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;return[f(p,q,h+1/3),f(p,q,h),f(p,q,h-1/3)]}
-var C={};
-function conv(r,g,b){var key=r+','+g+','+b;if(key in C)return C[key];
+var C={'154,61,243':null,'214,92,211':null,'140,160,224':null,'0,207,255':null,'23,161,233':null};/* + EMEA blue: region colours keep their colour in every theme *//* game-mode colours (Gem Grab, Heist) keep their real colour in every theme */
+var OUT={};/* paper: a colour already converted is never converted again (else dark/light would flip back and forth) */
+function conv(r,g,b){var key=r+','+g+','+b;if(t.lt&&OUT[key])return null;if(key in C)return C[key];
   var R=r/255,G=g/255,B=b/255,mx=Math.max(R,G,B),mn=Math.min(R,G,B),l=(mx+mn)/2,d=mx-mn,s=0,H=0,o=null;
   if(d){s=l>.5?d/(2-mx-mn):d/(mx+mn);H=mx===R?((G-B)/d+(G<B?6:0)):mx===G?((B-R)/d+2):((R-G)/d+4);H*=60}
-  if(d&&H>=245&&H<=335&&!(s>=.45&&H>300)){var x;
+  if(t.lt){var x2,pur=d&&((H>=245&&H<=335&&!(s>=.45&&H>300))||(H>=200&&H<245&&(s>=.3||l<.35)));
+    if(pur&&s>=.45&&l>.25&&l<.95)x2=h2r(t.h/360,1,.28);                       /* the one accent, dark amber */
+    else if(!d||s<.35||pur)x2=h2r(t.nh/360,Math.min(s,t.ns),l<.5?.955-l*.35:Math.max(.08,1.06-l));  /* greys: dark ground -> paper, light text -> ink */
+    else if(l>.42)x2=h2r(H/360,s,Math.max(.22,l*.55));                           /* win, loss, doubt: darker to read on white */
+    else x2=null;
+    o=x2?x2.map(function(v){return Math.round(v*255)}):null;if(o)OUT[o.join(',')]=1;return C[key]=o}
+  if(d&&((H>=245&&H<=335&&!(s>=.45&&H>300))||((t.gr||t.bl)&&H>=200&&H<245&&(s>=.3||l<.35)))){var x;
     if(s>=.45&&l>.25&&l<.95){var nl=l;if(t.lm&&l<.8)nl=Math.min(l,t.lm);x=h2r(t.h/360,Math.min(s,t.s),nl)}
     else x=h2r(t.nh/360,Math.min(s,t.ns),l<.25?l*t.dk:l);
     o=x.map(function(v){return Math.round(v*255)})}
   return C[key]=o}
 function hx(n){return('0'+n.toString(16)).slice(-2)}
 function fix(v){if(typeof v!=='string'||(v.indexOf('#')<0&&v.indexOf('rgb')<0))return v;
+  if(t.lt)v=v.replace(/#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])\b(?![0-9a-fA-F])/g,function(m,a,b,c){return '#'+a+a+b+b+c+c}).replace(/(:\s*)white\b/g,'$1#ffffff');
   return v.replace(/#([0-9a-fA-F]{6})\b/g,function(m,c){var o=conv(parseInt(c.slice(0,2),16),parseInt(c.slice(2,4),16),parseInt(c.slice(4,6),16));return o?'#'+hx(o[0])+hx(o[1])+hx(o[2]):m})
           .replace(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/g,function(m,r,g,b){var o=conv(+r,+g,+b);return o?'rgba('+o.join(','):m})}
 window.__thFix=fix;
@@ -53,6 +61,8 @@ function icon(){var l=document.querySelector('link[rel="icon"]');if(!l)return;va
   var svg=decodeURIComponent(h.slice(i+1)),f=fix(svg);if(f!==svg)l.setAttribute('href',h.slice(0,i+1)+encodeURIComponent(f))}
 document.addEventListener('DOMContentLoaded',function(){parsing=false;deep(document.documentElement);icon();mount()});
 // theme button, next to the zoom
+// each theme's square keeps its own colour: written with the browser's own setter, so the recolouring above never touches it
+function sw(i,c){sp.call(i.style,'background-color',c);sp.call(i.style,'box-shadow','inset 0 0 0 1px rgba(127,127,127,.45)')}
 function mount(){var st=document.createElement('style');st.textContent=
  '#tqTheme{position:fixed;z-index:9990;right:142px;bottom:18px;height:42px;padding:0 12px;border:1px solid #4b3566;background:#151018;color:#e6def0;font:inherit;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px}#tqTheme:hover{background:#24143a}'+
  '#tqTheme i,#tqTh i{display:inline-block;width:12px;height:12px}'+
@@ -61,17 +71,19 @@ function mount(){var st=document.createElement('style');st.textContent=
  '@media print{#tqTheme,#tqTh{display:none}}';
  document.head.appendChild(st);
  var b=document.createElement('button');b.id='tqTheme';b.type='button';b.title='Colour of the page';
- b.innerHTML='<i style="background:'+t.sw+'"></i>Theme';document.body.appendChild(b);
+ b.innerHTML='<i></i>Theme';sw(b.firstChild,t.sw);document.body.appendChild(b);
  setInterval(function(){if(!document.body.contains(b))document.body.appendChild(b)},2000);
  b.onclick=function(e){e.stopPropagation();var m=document.getElementById('tqTh');if(m){m.remove();return}
-  var d=document.createElement('div');d.id='tqTh';var h='';for(var q in TH)h+='<button data-tqth="'+q+'"'+(q===k?' class="on"':'')+'><i style="background:'+TH[q].sw+'"></i>'+TH[q].n+(q===k?' ✓':'')+'</button>';
-  d.innerHTML=h;document.body.appendChild(d)};
+  var d=document.createElement('div');d.id='tqTh';var h='';for(var q in TH)h+='<button data-tqth="'+q+'"'+(q===k?' class="on"':'')+'><i></i>'+TH[q].n+(q===k?' ✓':'')+'</button>';
+  d.innerHTML=h;[].forEach.call(d.querySelectorAll('[data-tqth]'),function(x){sw(x.firstChild,TH[x.getAttribute('data-tqth')].sw)});document.body.appendChild(d)};
  document.addEventListener('click',function(e){var x=e.target.closest&&e.target.closest('[data-tqth]'),m=document.getElementById('tqTh');
   if(!x){if(m&&!e.target.closest('#tqTh'))m.remove();return}
   var q=x.getAttribute('data-tqth');if(m)m.remove();if(q===k)return;try{localStorage.setItem('tvt:theme',q)}catch(er){}location.reload()})}
 })();
 </script>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23121118'/%3E%3Cpath d='M22 18v28l24-14z' fill='%23a855f7'/%3E%3C/svg%3E">
 <style>
 @font-face{font-display:swap;font-family:SgInter;font-weight:400;src:url(assets/68f645c6b6ff.woff2) format("woff2")}
@@ -204,6 +216,43 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7}
 .toast.on{display:block}
 .gate{max-width:520px;margin:12vh auto;text-align:center}
 @media (max-width:1000px){.rw{grid-template-columns:1fr}.side{position:static;max-height:none}.ml{max-height:60vh}}
+
+/* Dec 2026 redesign: same fonts and look as the page (themes Night, Graphite, Paper, Blue; flat blocks, square corners) */
+:root{--display:'Barlow Condensed','Arial Narrow',sans-serif;--body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+html,body{font-family:var(--body);font-feature-settings:'tnum' 1}
+.top h1{font-family:var(--display);font-size:22px;letter-spacing:.04em;font-weight:700}
+.top h1 small{font-family:var(--mono);font-weight:500;letter-spacing:.08em;font-size:11px}
+.card::before,.card::after{display:none!important}
+.card{background:#16151f;border-color:#24222f}
+.lbl,.side h3,.rv .src{font-family:var(--mono);font-weight:500;letter-spacing:.08em}
+.lib-h h2,.rh h2{font-family:var(--display);font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.lib-h h2{font-size:40px;line-height:1}.rh h2{font-size:28px;line-height:1}
+.rv b{font-family:var(--display);font-size:22px;font-weight:700;text-transform:uppercase;letter-spacing:.01em}
+.side h3{font-family:var(--display);font-size:20px;letter-spacing:.02em;font-weight:700}
+.mk .t,.ctl .t,.tl em{font-family:var(--mono)}
+.keys kbd{font-family:var(--mono);font-weight:600}
+/* option B */
+.vb .lib{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.vb .rv{padding:0;display:flex;flex-direction:column}
+.vb .rv-map{height:96px;background:#13121b center 40%/cover no-repeat;position:relative;border-bottom:1px solid #24222f}
+.vb .rv-map::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,12,18,.1),rgba(13,12,18,.85))}
+.vb .rv-map span{position:absolute;left:14px;bottom:8px;z-index:1;font-family:var(--display);font-size:18px;font-weight:700;text-transform:uppercase;color:#e5e3f0}
+.vb .rv-map em{position:absolute;right:10px;top:8px;z-index:1;font-style:normal;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;background:#0d0c12;border:1px solid #3a3850;padding:2px 6px;color:#cfcce0}
+.vb .rv-in{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.vb .rv-vs{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:#cfcce0}
+.vb .rv-vs img{width:26px;height:26px;object-fit:contain}
+.vb .rv-vs i{font-style:normal;font-family:var(--mono);font-size:11px;color:#8f8ba8}
+.vb .rv-bar{display:flex;height:8px;gap:2px;background:#24222f}
+.vb .rv-ft{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:#8f8ba8}
+.vb .rh-vs{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:#cfcce0}
+.vb .rh-vs img{width:28px;height:28px;object-fit:contain}
+.vb .tlw{display:grid;grid-template-columns:96px minmax(0,1fr);margin-top:10px}
+.vb .tll{display:flex;flex-direction:column;padding-top:3px;border:1px solid #24222f;border-right:0;background:#13121b}
+.vb .tll span{height:19px;display:flex;align-items:center;gap:6px;padding-left:8px;font-family:var(--mono);font-size:10px;color:#a8a4c8;white-space:nowrap}
+.vb .tll span i{width:7px;height:7px;display:inline-block}
+.vb .tl.lanes{margin-top:0;height:152px;background:#0d0c12 repeating-linear-gradient(180deg,transparent 0,transparent 21px,#1a1925 21px,#1a1925 22px);background-size:100% 19px;background-position:0 0}
+.vb .tl.lanes i{width:6px;margin-left:-3px}
+@media (max-width:640px){.vb .tlw{grid-template-columns:84px minmax(0,1fr)}.vb .tll span{padding-left:6px;gap:5px}.vb .tll span i{flex:0 0 7px}.top h1 small{display:none}.top .back{white-space:nowrap;font-size:12px}.top .me{display:none}.lib-h h2{font-size:32px}}
 </style></head><body>
 <div class="top"><h1>ANALYSIS SUGUS<small>VOD REVIEW</small></h1><span class="sp"></span><span class="me" id="me"></span><a class="back" href="api.html">← Back to the page</a><span id="thSlot"></span></div>
 <main id="app"><p class="msg">Loading…</p></main>
@@ -211,10 +260,14 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#a855f7}
 <script>
 (function(){
 'use strict';
+document.documentElement.classList.add('vb');
+const enc=x=>encodeURI(String(x||'').toUpperCase()).replace(/'/g,'%27').replace(/#/g,'%23');
+const LOGO=t=>t?`<img src="LOGOS%20EQUIPOS/${enc(t)}.png" alt="" onerror="this.style.visibility='hidden'">`:'';
+const MAPIMG=m=>m?`MAPAS%20BRAWL/${enc(m)}.png`:'';
 const API={url:'https://script.google.com/macros/s/AKfycbwDBOrumF2pEIsbS3IhyuQ71k1nl-znai4E7C1jVcpR5zQk_ke5ZtlAZEeepn-86D4lDA/exec',token:'SUGUS'};
-const TYPES=[['push','Push','P','#4ade80'],['error','Error','E','#f87171'],['rot','Rotation','R','#facc15'],['press','Pressure','G','#60a5fa'],['draft','Draft','D','#a855f7'],['good','Good play','B','#2dd4bf'],['note','Note','N','#cfcce0']];
+const TYPES=[['push','Push','P','#4ade80'],['error','Error','E','#f87171'],['rot','Rotation','R','#facc15'],['press','Pressure','G','#38bdf8'],['draft','Draft','D','#f472b6'],['good','Good play','B','#2dd4bf'],['note','Note','N','#cfcce0']];
 const TY={};TYPES.forEach(t=>TY[t[0]]={k:t[0],n:t[1],key:t[2],c:t[3]});
-const COLS=['#facc15','#f87171','#4ade80','#60a5fa','#ffffff'];
+const COLS=['#facc15','#f87171','#4ade80','#38bdf8','#ffffff'];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -266,9 +319,9 @@ let libQ='';
 function renderLib(){
   const L=Object.values(DB.rv).filter(r=>!libQ||[r.title,r.team,r.opp,r.map,r.by].join(' ').toLowerCase().includes(libQ.toLowerCase())).sort((a,b)=>String(b.date||b.created||'').localeCompare(String(a.date||a.created||'')));
   const cnt=rid=>{const M=Object.values(DB.mk[rid]||{}).filter(m=>!m.del),c={};M.forEach(m=>c[m.ty]=(c[m.ty]||0)+1);return [M.length,c]};
-  $('#app').innerHTML=`<div class="lib-h"><div><div class="lbl">ANALYSIS SUGUS</div><h2>VOD REVIEW</h2><p>Open a recording or a YouTube link, mark the moments that matter with one key, draw on the image and write what happened. Every review is shared with the whole team.</p></div><span class="sp"></span><input type="search" id="libq" placeholder="Search a review, team or map" value="${esc(libQ)}"><button class="btn pri" id="newRv">+ New review</button></div>
+  $('#app').innerHTML=`<div class="lib-h"><div><h2>VOD REVIEW</h2></div><span class="sp"></span><input type="search" id="libq" placeholder="Search a review, team or map" value="${esc(libQ)}"><button class="btn pri" id="newRv">+ New review</button></div>
   ${DB.err?`<p class="err">${esc(DB.err)}</p>`:''}
-  ${!DB.loaded&&!L.length?'<p class="msg">Loading the reviews…</p>':L.length?`<div class="lib">${L.map(r=>{const [n,c]=cnt(r.id);return `<div class="card rv" data-open="${esc(r.id)}"><b>${esc(r.title||'Untitled review')}</b><div class="m"><span class="src">${r.src==='yt'?'YOUTUBE':'FILE'}</span>${esc([r.team&&r.opp?r.team+' vs '+r.opp:r.team||r.opp,r.map,r.date].filter(Boolean).join(' · '))}</div><div class="m">${n} mark${n===1?'':'s'} · by ${esc(r.by||'?')}</div><div class="ty">${TYPES.filter(t=>c[t[0]]).map(t=>`<i style="border-color:${t[3]}55"><span style="color:${t[3]}">●</span> ${c[t[0]]} ${t[1]}</i>`).join('')}</div></div>`}).join('')}</div>`:`<div class="empty">No reviews yet. Press <b>+ New review</b> to start with a recording or a YouTube link.</div>`}`;
+  ${!DB.loaded&&!L.length?'<p class="msg">Loading the reviews…</p>':L.length?`<div class="lib">${L.map(r=>{const [n,c]=cnt(r.id);return `<div class="card rv" data-open="${esc(r.id)}"><div class="rv-map"${r.map?` style="background-image:url('${MAPIMG(r.map)}')"`:''}><em>${r.src==='yt'?'YOUTUBE':'FILE'}</em><span>${esc(r.map||'')}</span></div><div class="rv-in"><b>${esc(r.title||'Untitled review')}</b>${r.team||r.opp?`<div class="rv-vs">${LOGO(r.team)}${esc(r.team||'')}${r.opp?` <i>vs</i> ${LOGO(r.opp)}${esc(r.opp)}`:''}</div>`:''}<div class="rv-bar" title="${TYPES.filter(t=>c[t[0]]).map(t=>c[t[0]]+' '+t[1]).join(' · ')}">${TYPES.filter(t=>c[t[0]]).map(t=>`<i style="flex:${c[t[0]]};background:${t[3]}"></i>`).join('')}</div><div class="rv-ft"><span>${n} mark${n===1?'':'s'}</span><span>${esc(r.date||'')} · by ${esc(r.by||'?')}</span></div></div></div>`}).join('')}</div>`:`<div class="empty">No reviews yet.</div>`}`;
   $('#newRv').onclick=()=>formReview();
   const q=$('#libq');q.oninput=()=>{libQ=q.value;const p=q.selectionStart;renderLib();const n=$('#libq');n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>{location.hash='r='+e.dataset.open});
@@ -332,13 +385,13 @@ function visible(){return marks().filter(m=>(!Object.keys(S.ft).length||S.ft[m.t
 function openReview(rid){
   if(P.kind)P.destroy();
   const r=DB.rv[rid];view={rid};S.rid=rid;S.sel='';S.tool='';S.ft={};S.fp='';S.hist=[];S.fut=[];S.snap={};snapAll();
-  $('#app').innerHTML=`<div class="rh"><a class="btn sm" href="#">← All reviews</a><div><h2>${esc(r.title||'Review')}</h2><div class="m">${esc([r.team&&r.opp?r.team+' vs '+r.opp:r.team||r.opp,r.map,r.date,'by '+(r.owner||r.by||'?')].filter(Boolean).join(' · '))}</div></div><span class="sp"></span><span class="sv" id="svst"></span><button class="btn sm" id="cpLink">Copy link</button><button class="btn sm" id="edRv">Edit</button></div>
+  $('#app').innerHTML=`<div class="rh"><a class="btn sm" href="#">← All reviews</a><div><h2>${esc(r.title||'Review')}</h2>${(r.team||r.opp)?`<div class="rh-vs">${LOGO(r.team)}${esc(r.team||'')}${r.opp?` <span class="m">vs</span> ${LOGO(r.opp)}${esc(r.opp)}`:''}</div>`:''}<div class="m">${esc([r.map,r.date,'by '+(r.owner||r.by||'?')].filter(Boolean).join(' · '))}</div></div><span class="sp"></span><span class="sv" id="svst"></span><button class="btn sm" id="cpLink">Copy link</button><button class="btn sm" id="edRv">Edit</button></div>
   <div class="rw"><div>
    <div class="stage" id="stage"><div class="hud" id="hud"></div><div class="hit" id="hit"></div><canvas id="cv"></canvas>
     <div class="tools" id="tools"><button data-tool="arrow" title="Arrow (A)">➜</button><button data-tool="circle" title="Circle (C)">◯</button><button data-tool="rect" title="Zone (Z)">▭</button><button data-tool="pen" title="Free hand (F)">✎</button><button data-tool="text" title="Text (T)">T</button><button data-act="undo" title="Undo the last drawing (Ctrl+Z)">⟲</button><button data-act="clear" title="Clear the drawing of this mark">✕</button><div class="cols">${COLS.map(c=>`<i data-col="${c}" style="background:${c}"></i>`).join('')}</div></div></div>
    <div class="ctl"><button class="btn" data-sk="-5" title="Back 5 s (←)">⏪ 5s</button><button class="btn" data-sk="-f" title="One frame back (,)">‹ frame</button><button class="btn pri" id="pp" title="Play / pause (Space)">▶</button><button class="btn" data-sk="f" title="One frame forward (.)">frame ›</button><button class="btn" data-sk="5" title="Forward 5 s (→)">5s ⏩</button>
      ${[.25,.5,1,1.5,2].map(x=>`<button class="btn rate" data-rate="${x}">${x}×</button>`).join('')}<button class="btn" id="muteB" title="Sound on / off (M)"></button><button class="btn" id="undoB" title="Undo (Ctrl+Z)">⟲</button><button class="btn" id="redoB" title="Redo (Ctrl+Y)">⟳</button><span class="t" id="tm">0:00 / 0:00</span><span class="sp"></span><button class="btn" id="prevM" title="Previous mark ([)">◀ mark</button><button class="btn" id="nextM" title="Next mark (])">mark ▶</button></div>
-   <div class="tl" id="tl"><div class="pl" id="plh"></div></div>
+   <div class="tlw"><div class="tll">${TYPES.map(t=>`<span><i style="background:${t[3]}"></i>${t[1]}</span>`).join('')}</div><div class="tl lanes" id="tl"><div class="pl" id="plh"></div></div></div>
    <div class="keys" id="keys">${TYPES.map(t=>`<button data-add="${t[0]}" title="Add a ${t[1]} mark at this moment"><kbd>${t[2]}</kbd><i style="background:${t[3]}"></i>${t[1]}</button>`).join('')}<span>Space play · ← → 5 s · , . frame · [ ] marks · A C Z F T draw</span></div>
   </div>
   <div class="side"><div class="card"><h3>MARKS <small id="mcnt"></small></h3><div class="flt" id="fty"></div><div class="flt" id="fpl"></div><div class="ml" id="ml"></div></div></div></div>`;
@@ -408,7 +461,7 @@ let _nt=0;document.addEventListener('input',e=>{if(e.target.id!=='mnote')return;
 function drawTL(){const tl=$('#tl');if(!tl)return;const d=P.dur()||Math.max(60,...marks().map(m=>m.t+10));const V=new Set(visible().map(m=>m.id));
   tl.querySelectorAll('i,em').forEach(e=>e.remove());
   const step=d>1800?300:d>600?120:d>240?60:30;let h='';for(let s=step;s<d;s+=step)h+=`<em style="left:${100*s/d}%">${fmt(s)}</em>`;
-  h+=marks().map(m=>`<i data-tlm="${m.id}" class="${m.id===S.sel?'on':''}${V.has(m.id)?'':' dim'}" style="left:${100*m.t/d}%;background:${(TY[m.ty]||TY.note).c}" title="${fmt(m.t)} · ${esc((TY[m.ty]||TY.note).n)}${m.note?' · '+esc(m.note.slice(0,60)):''}"></i>`).join('');
+  h+=marks().map(m=>`<i data-tlm="${m.id}" class="${m.id===S.sel?'on':''}${V.has(m.id)?'':' dim'}" style="left:${100*m.t/d}%;background:${(TY[m.ty]||TY.note).c};top:${6+19*Math.max(0,TYPES.findIndex(x=>x[0]===m.ty))}px;height:12px" title="${fmt(m.t)} · ${esc((TY[m.ty]||TY.note).n)}${m.note?' · '+esc(m.note.slice(0,60)):''}"></i>`).join('');
   tl.insertAdjacentHTML('beforeend',h)}
 document.addEventListener('click',e=>{const tl=e.target.closest&&e.target.closest('#tl');if(!tl)return;const i=e.target.closest('[data-tlm]');if(i){selMark(i.dataset.tlm,true);return}});
 // timeline: press and drag to move through the video (the image follows the mouse)
