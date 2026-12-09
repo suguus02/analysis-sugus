@@ -3603,8 +3603,6 @@ const dsMaps=()=>{const c={};for(const m of ((FULL&&FULL.matches)||[]))if(m.m)c[
 const dsLogit=p=>Math.log(Math.max(.01,Math.min(.99,p))/(1-Math.max(.01,Math.min(.99,p)))),dsSig=x=>1/(1+Math.exp(-x));
 const dsName=t=>t?wbName(t):'Meta',dsLogo=t=>t?logo(t,'l28'):'<span class="ds-meta">M</span>';
 const dsSide=s=>{const pos=drPos(DS.d.coin);return (s==='me'?pos[0]:pos[1]).map(n=>DS.d.picks[n-1]).filter(Boolean)};
-const dsChoose=L=>{const k=DS.diff==='hard'?1:DS.diff==='easy'?8:3,top=L.slice(0,Math.min(k,L.length));if(!top.length)return null;
-  const w=top.map((x,i)=>Math.pow(.55,i)),t=w.reduce((a,b)=>a+b,0);let r=Math.random()*t;for(let i=0;i<top.length;i++){r-=w[i];if(r<=0)return top[i]}return top[0]};
 document.addEventListener('click',e=>{if(!DR.sim||view!=='draft')return;const t=e.target;if(!t.closest)return;
   if(t.closest('[data-dspop]')){DS.pop=true;DS.q='';drRender();const n=document.querySelector('.dz-pop [data-dsq]');if(n)n.focus();return}
   if(t.closest('[data-dspopx]')||(DS.pop&&t.closest('.dz-popw')&&!t.closest('.dz-pop'))){DS.pop=false;drRender();return}
@@ -5108,18 +5106,44 @@ function dsBanFreq(team,first){const mapK=mkey(DS.map||''),cnt={};let n=0;
     if(drUnk(d))w*=.15;else w*=(((d.coin==='blue')===(side==='b'))===first)?1:.05;
     if(onMap&&(!team||t===team))n++;for(const b of bans)if(b){const k=mkey(b);cnt[k]=(cnt[k]||0)+w}}}
   return {cnt,n,mx:Math.max(1e-9,...Object.values(cnt))}}
-function dsBotBans(){const opp=DS.opp,botFirst=DS.d.coin==='red',F=dsBanFreq(opp,botFirst);
-  const L=dsScores('ban',opp,DS.me,[],[],{picks:Array(6).fill(''),bans:{b:[],r:[]},gb:{b:[],r:[]},coin:DS.d.coin});
-  const sMax=Math.max(...L.map(x=>x.score),.01),sc=L.map(x=>{const f=F.cnt[mkey(x.name)]||0;return {name:x.name,score:.7*f/F.mx+.3*(x.score/sMax),f}}).sort((a,b)=>b.score-a.score);
-  const out=[],pool=sc.slice();while(out.length<3&&pool.length){const c=dsChoose(pool);out.push(c);pool.splice(pool.indexOf(c),1)}
-  const ord=botFirst?'with the 1st pick':'without the 1st pick';
-  return out.map(c=>({name:c.name,why:c.f>.5?(opp?`what ${esc(wbName(opp))} bans ${ord}${DS.map?' (this map counts more)':''}`:`one of the most banned ${ord} in the saved drafts${DS.map?' (this map counts more)':''}`):(opp?'one of your strongest picks here':'strong in the meta on this map')}))}
-function dsBotPick(){const opp=DS.opp,mine=dsSide('bot'),theirs=dsSide('me'),L=dsScores('pick',opp,DS.me,mine,theirs);
-  const MM=sgMeta(DS.map,'p'),MA=sgMeta('','p'),T=opp?sgTeam(opp,'p'):{own:{}},use=k=>{if(!opp)return ((MM[k]||{}).n||0)+.3*((MA[k]||{}).n||0);const e=T.own[k];if(!e)return 0;return (DS.map?((e.m[DS.map]||{}).n||0):0)+.3*e.n};const mx=Math.max(1,...L.map(x=>use(mkey(x.name))));
-  const sc=L.map(x=>({name:x.name,score:.55*x.score+.45*use(mkey(x.name))/mx,u:use(mkey(x.name)),info:x.info})).sort((a,b)=>b.score-a.score);
-  const c=dsChoose(sc);if(!c)return null;const q=dsCnt(c.name,opp,DS.map),qt=opp&&DS.map?dsCnt(c.name,opp,''):null,pr=` (${q.w}/${q.n} won)`;
-  if(!opp)return {name:c.name,why:q.n?`picked in ${q.n} ${q.n===1?'set':'sets'} on this map by the teams in the period${pr}`:'good with its picks / against yours'};
-  return {name:c.name,why:q.n?`${esc(wbName(opp))} played it in ${q.n} ${q.n===1?'set':'sets'}${DS.map?' on this map':''} in the period${pr}${qt&&qt.n?', '+qt.n+' on all maps':''}`:'good against your picks / with their picks'}}
+// rev393: bot bans = what the team bans in the API sets (this map counts most) + what everyone bans on the map lately + its habits in the saved drafts (same coin side)
+function dsBotBans(){const opp=DS.opp,botFirst=DS.d.coin==='red',F=dsBanFreq(opp,botFirst),I=dsImitData(),Z={_t:0},N=drNames().length,hasF=Object.keys(F.cnt).length>0;
+  const T=I?(I.BT[opp+'|'+DS.map]||Z):Z,TA=I?(I.BT[opp]||Z):Z,MM=I?(I.BM[DS.map]||Z):Z,BAt=I?I.BAt:0;
+  const sc=drNames().map(n=>{const k=mkey(n),pA=(((I&&I.BA[k])||0)+.5)/(BAt+.5*N),pM=((MM[k]||0)+10*pA)/(MM._t+10),pTA=((TA[k]||0)+6*pM)/(TA._t+6),pT=((T[k]||0)+3*pTA)/(T._t+3),f=F.cnt[k]||0;
+    return {name:n,score:.6*Math.log(pT)+.4*Math.log(pM)+(hasF?Math.log(1+4*f/F.mx):0),f:f/F.mx,nt:T[k]||0}}).sort((a,b)=>b.score-a.score);
+  const out=[],pool=sc.slice();while(out.length<3&&pool.length){const c=dsDraw(pool);out.push(c);pool.splice(pool.indexOf(c),1)}
+  const ord=botFirst?'with the 1st pick':'without the 1st pick',who=opp?esc(wbName(opp)):'the teams';
+  return out.map(c=>({name:c.name,why:c.f>.5?`what ${who} bans ${ord} in the saved drafts`:c.nt>=.5?`${who} banned it on this map lately`:'banned a lot on this map lately'}))}
+// rev393: how a team really drafts. Model checked against real sets (pick by pick, the next 3 weeks):
+// what the team picks on this map + what its current players play + what everyone picks on the map lately + what goes with the picks it already has.
+// Recent sets weigh more (half every 5 days, 60 days back from the end of the period); every side of every set counts, scrims too.
+const DSI={k:null,v:null},DSIP={H:5,days:60,a1:.5,a2:.3,a3:.5,a4:.5,k1:4,k2:8,k3:20,kc:5};
+function dsImitData(){const F=FULL;if(!F||!F.matches)return null;const end=rangeOf(F).to,key=hsh(String(F.matches.length)+'|'+end+'|'+(flt2.type||''));if(DSI.k===key)return DSI.v;
+  const P=DSIP,ty=hasTypes(F)&&flt2.type!=='all'?flt2.type:null,TE=Date.parse(end)+864e5,TM={},TA={},MM={},MA={},CO={},PP={},BT={},BM={},BA={};let MAt=0,BAt=0;
+  const inc=(o,a,b,w)=>{const e=o[a]||(o[a]={_t:0});e[b]=(e[b]||0)+w;e._t+=w};
+  for(const m of F.matches){if(m.s||m.sh||m.d>end||(ty&&m.ty!==ty))continue;const age=(TE-Date.parse(m.d))/864e5;if(age>P.days)continue;const w=Math.pow(.5,age/P.H);
+    for(const [tm,bs,tg] of [[m.a,m.ba,m.ta],[m.b,m.bb,m.tb]]){const B=(bs||[]).filter(Boolean).map(mkey);
+      for(const b of B){if(tm){inc(TM,tm+'|'+m.m,b,w);inc(TA,tm,b,w)}inc(MM,m.m,b,w);MA[b]=(MA[b]||0)+w;MAt+=w;for(const a of B)if(a!==b)inc(CO,a,b,w)}
+      for(let i=0;i<3;i++){const g=tg&&tg[i],b=bs&&bs[i];if(!g||!b)continue;inc(PP,g+'|'+m.m,mkey(b),w);inc(PP,g,mkey(b),w)}}
+    for(const [tm,bn] of [[m.a,m.na],[m.b,m.nb]])for(const b0 of (bn||[])){if(!b0)continue;const b=mkey(b0);if(tm){inc(BT,tm+'|'+m.m,b,w);inc(BT,tm,b,w)}inc(BM,m.m,b,w);BA[b]=(BA[b]||0)+w;BAt+=w}}
+  DSI.k=key;return DSI.v={TM,TA,MM,MA,MAt,CO,PP,BT,BM,BA,BAt,last:{}}}
+// the players of the team's latest set in the period (its current lineup)
+function dsLineup(team){const I=dsImitData();if(!team||!I)return [];if(I.last[team])return I.last[team];let best=null;
+  for(const x of Engine.setList(noSh(ds),DB,team,null))if(!x.s&&(!best||x.d>best.d))best=x;return I.last[team]=best?best.myTags.filter(Boolean):[]}
+// score of every free brawler for `team` (log scale: higher = more likely); allies = its picks already made
+function dsImit(team,map,allies,used){const I=dsImitData();if(!I)return [];const P=DSIP,Z={_t:0},N=drNames().length,tags=dsLineup(team);
+  const TM=I.TM[team+'|'+map]||Z,TA=I.TA[team]||Z,MM=I.MM[map]||Z,A=(allies||[]).map(mkey);
+  return drNames().filter(n=>!used[mkey(n)]).map(n=>{const k=mkey(n),pMA=((I.MA[k]||0)+.5)/(I.MAt+.5*N),pMM=((MM[k]||0)+P.k3*pMA)/(MM._t+P.k3),pTA=((TA[k]||0)+P.k2*pMM)/(TA._t+P.k2),pTM=((TM[k]||0)+P.k1*pTA)/(TM._t+P.k1);
+    let pl=0;for(const g of tags){const X=I.PP[g+'|'+map]||Z,Y=I.PP[g]||Z,py=((Y[k]||0)+P.k2*pMM)/(Y._t+P.k2);pl+=((X[k]||0)+P.k1*py)/(X._t+P.k1)}pl=tags.length?pl/tags.length:pTM;
+    let co=0;for(const a of A){const C=I.CO[a]||Z;co+=Math.log(((C[k]||0)+P.kc)/(C._t*pMM*1.5+P.kc))}
+    return {name:n,score:P.a1*Math.log(pTM)+P.a2*Math.log(pl)+P.a3*Math.log(pMM)+P.a4*co}}).sort((a,b)=>b.score-a.score)}
+// difficulty = how the bot picks from that list: Hard plays the most likely, Normal picks like the team really does (same odds), Easy tries other drafts
+function dsDraw(L){if(!L.length)return null;const T=DS.diff==='hard'?.12:DS.diff==='easy'?2.2:1,top=L.slice(0,DS.diff==='easy'?20:12),mx=top[0].score,w=top.map(x=>Math.exp((x.score-mx)/T)),t=w.reduce((a,b)=>a+b,0);
+  let r=Math.random()*t;for(let i=0;i<top.length;i++){r-=w[i];if(r<=0)return top[i]}return top[0]}
+function dsBotPick(){const opp=DS.opp,mine=dsSide('bot'),L=dsImit(opp,DS.map,mine,drUsedMap(DS.d));
+  const c=dsDraw(L);if(!c)return null;const q=dsCnt(c.name,opp,DS.map),qt=opp&&DS.map?dsCnt(c.name,opp,''):null,pr=` (${q.w}/${q.n} won)`;
+  if(!opp)return {name:c.name,why:q.n?`picked in ${q.n} ${q.n===1?'set':'sets'} on this map by the teams in the period${pr}`:'common on this map lately'};
+  return {name:c.name,why:q.n?`${esc(wbName(opp))} played it in ${q.n} ${q.n===1?'set':'sets'}${DS.map?' on this map':''} in the period${pr}${qt&&qt.n?', '+qt.n+' on all maps':''}`:'its players use it / common on this map lately'}}
 // real number of sets (each set counted once) in the selected period with this brawler; team='' -> any listed team
 function dsCnt(name,team,map){const k=mkey(name),T=new Set(M.D.off);let n=0,w=0;
   for(const m of noSh(ds).matches){if(m.s||(map&&m.m!==map))continue;
