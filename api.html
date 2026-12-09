@@ -8503,7 +8503,7 @@ function rsVisible(C){
   const gOf=e=>{if(!e.team)return 'unk';const v=String(TOUR[e.team]||'').toUpperCase();return /CHALL/.test(v)?'chall':/LEAG|LIGA/.test(v)?'league':'other'};
   // rev272: player search: every trio with that player (name or tag), in any region and status; period and min. sets still apply
   const q=String(RSQ||'').trim().toLowerCase(),hit=e=>(e.names||[]).some(n=>String(n).toLowerCase().includes(q))||e.tags.some(g=>g.toLowerCase().includes(q.replace(/^#?/,'#'))||g.toLowerCase().includes(q))||String(e.team||e.vt||'').toLowerCase().includes(q);
-  const L=C.E.filter(e=>q?(e.s>=Math.min(RS.min,2)&&hit(e)):(e.reg===RS.reg&&e.s>=RS.min&&(RS.show==='all'||e.st===RS.show)&&(RS.grp==='all'||gOf(e)===RS.grp))).sort((a,b)=>b.n-a.n);
+  const L=C.E.filter(e=>q?(e.s>=Math.min(RS.min,2)&&hit(e)):(e.reg===RS.reg&&e.s>=RS.min&&(RS.show==='all'||RS.show==='disc'||e.st===RS.show)&&(RS.grp==='all'||gOf(e)===RS.grp))).sort((a,b)=>b.n-a.n);
   const sv={games:e=>e.s*1e4+e.n,last:e=>e.last,first:e=>e.first,wr:e=>e.s?e.sw/e.s:-1}[RS.sort]||(e=>e.n);
   L.sort((a,b)=>{const x=sv(a),y=sv(b);return (x<y?-1:x>y?1:0)*(RS.dir||-1)||b.n-a.n});
   return {regs,L}}
@@ -8553,6 +8553,20 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
   const rawReg=(()=>{for(const g in C.seg)if(C.seg[g].reg===RS.reg&&C.seg[g].raw)return C.seg[g].raw;return String(RS.reg).toUpperCase()})();
   const dB=`<div class="rs-box"><div class="rs-h">PLAYERS DISCOVERED <small>players we don't track, seen in these trios</small></div>${(PGdc=pgSlice('rsdc',D)).items.map(d=>`<div class="rs-dc"><b>${esc(d.name)}<small>${esc(d.g)}</small></b><span class="rs-num">${d.n}<small>games</small></span><span class="rs-mut">plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</span>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:'<span></span>'}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}${PGdc.ctl}
     <p class="rs-hint">${rsAdmin()?'The button adds the player to the SEGUIMIENTO tab of the sheet (tag, name, region). If the sheet can\'t be reached, it copies them for you to paste.':'Only admins can add players and teams to the sheet.'}</p></div>`;
+  {
+    // Hugo picked option B (Dec 2026, without the VS column): the four numbers are the tabs (all, new, changes, discovered); the changes on top; one wide table with the days each trio played
+    const sh=RS.show||'all',nNew=all.filter(e=>e.st==='new').length,nChg=all.filter(e=>e.st==='chg').length;
+    const kb=(v,l,n,sub,c)=>`<button type="button" class="rsb-k${sh===v?' on':''}" data-rs="show" data-v="${v}"${c?` style="--k:${c}"`:''}><span>${l}</span><b>${n}</b><small>${sub}</small></button>`;
+    const kpB=`<div class="rsb-kp">${kb('all','Trios playing',all.length,'in '+esc(rsRegShort(RS.reg))+' · last '+RS.days+' days')}${kb('new','New trios',nNew,'never seen before','#c9a6ff')}${kb('chg','Roster changes',nChg,'known team, new player','#facc15')}${kb('disc','Players discovered',D.length,'not tracked yet')}</div>`;
+    const chg=all.filter(e=>e.st==='chg').sort((a,b)=>a.first<b.first?1:-1).slice(0,6);
+    const chS=chg.length?`<div class="rsb-chs">${chg.map(e=>`<div class="rsb-ch">${rsLogo(e.team,'l40')}<div><b>${esc(e.team)}</b><small>${rsD(e.first)} · ${e.n} games together</small></div><div class="rsb-io">${(e.outT||[]).map(g=>`<span class="o">− ${nmT(g)}</span>`).join('')}${e.newT.map(g=>`<span class="n">+ ${nmT(g)}</span>`).join('')}</div></div>`).join('')}</div>`:'';
+    const rowsB=PGr.items.map(e=>`<tr class="rs-row${RS.open===e.k?' op':''}" data-rsopen="${esc(e.k)}"><td>${teamC(e)}</td><td>${pls(e)}</td><td class="rs-num">${e.s}<small>${e.n} games</small></td><td>${act(e)}</td><td class="rs-dt"><b>${rsD(e.last)}</b><small>since ${rsD(e.first)}</small></td><td>${rsWr(e.s,e.sw)}</td><td class="rs-bt"><button type="button" class="rs-btn" data-rsstats="${esc(e.k)}" title="Open Team Stats for this ${e.team?'team':'trio'}">See stats</button>${e.team||!rsAdmin()?'':`<button type="button" class="rs-btn ghost" data-rspicks="${esc(e.k)}" title="Add this roster as a team in the Picks sheet">+ Picks</button>`}</td></tr>${RS.form===e.k&&rsAdmin()?rsForm(e,C):RS.open===e.k?det(e):''}`).join('');
+    const srch=`<div class="rs-srch"><input type="search" id="rsQ" value="${esc(RSQ)}" placeholder="Search a player (name or tag) to see every trio they played in" autocomplete="off">${RSQ?`<span>${plural(L.length,'trio')} with “${esc(RSQ)}” · all regions</span><button type="button" data-rsq="1">Clear</button>`:''}</div>`;
+    const tblB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Trios playing together</b><small>${esc(tyTxt)} · click a column to sort · click a trio to see who it played and its maps</small></div>${srch}
+      ${L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb"><thead><tr><th>TEAM</th><th>PLAYERS</th>${rsTh('SETS','games')}<th>DAYS PLAYED</th><th>${rsTh('LAST PLAYED','last',1)} · ${rsTh('SINCE','first',1)}</th>${rsTh('SET WR','wr')}<th></th></tr></thead><tbody>${rowsB}</tbody></table></div>${PGr.ctl}`:'<p class="rs-hint">No trio with these filters. Try a longer period, fewer minimum sets or “Both”.</p>'}
+      <div class="rs-leg"><span><i></i>tracked player (Picks or SEGUIMIENTO)</span><span><i class="no"></i>not tracked (seen as teammate or rival)</span></div></div>`;
+    const dcB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Players discovered</b><small>players we don't track, seen in the trios of ${esc(rsRegShort(RS.reg))}</small></div><div class="rsb-dg">${(PGdc=pgSlice('rsdc',D)).items.map(d=>`<div class="rsb-dc"><div><b>${esc(d.name)}</b><small>${esc(d.g)}</small></div><span class="rs-num">${d.n}<small>games</small></span><p>plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</p>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:''}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}</div>${PGdc.ctl}</div>`;
+    return `<div class="rs rsb">${kpB}${sh!=='disc'?chS:''}${sh==='disc'?dcB:tblB}</div>`}
   return `<div class="rs">${kp}<div class="rs-main">${tbl}${dB}</div>${chB}</div>`}
 
 // rev232: "See stats" for a trio. A trio that is not a Picks team becomes a temporary team (only on this browser) so Team Stats works for it.
@@ -15708,5 +15722,76 @@ html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero>*,html body #predview:n
   html body #predview:not(#_a):not(#_b):not(#_c) .prb-maps{grid-template-columns:1fr 1fr}
   html body #predview:not(#_a):not(#_b):not(#_c) .prb-m:nth-child(odd){border-left:0}html body #predview:not(#_a):not(#_b):not(#_c) .prb-m:nth-child(n+3){border-top:1px solid #24222f}
   html body #predview:not(#_a):not(#_b):not(#_c) .prb-pop{left:8px!important;right:8px!important;max-width:none}
+}
+</style><style id="redesign-rosters">/* Rosters redesign (Dec 2026). Flat blocks, 1px lines, square corners, tables centred, the three players in one line.
+   Colours in the base purple palette so the theme engine recolours them. */
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-box{background:#16151f!important;border:1px solid #24222f!important;padding:16px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-box.rsb-box{padding:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-box::before,html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-box::after{display:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-tb{table-layout:auto}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-tb :is(th,td){text-align:center!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-tb th{font-family:var(--mono);font-weight:500;letter-spacing:.06em;font-size:10.5px;padding:10px 8px!important;border-bottom:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-tb td{padding:8px 8px!important;border-bottom:1px solid #1f1d2a}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-tm{justify-content:center;text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-pl{justify-content:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb .rs-pl,html body #detail:not(#_a):not(#_b):not(#_c) .rsb .rs-tb .rs-pl{flex-wrap:nowrap!important;max-width:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-p{background:#13121b;border-color:#24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-vs{justify-content:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-btn{border-radius:0;font-family:var(--mono);font-weight:500;letter-spacing:.04em;text-transform:none;font-size:11px;padding:6px 10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-act{justify-content:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-act b{height:18px;background:#24222f}html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-act b.on{background:#7c5cc4}html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-act b.hi{background:#c9a6ff}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-so{font-family:var(--mono);font-weight:500;letter-spacing:.06em;font-size:10.5px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-num small,html body #detail:not(#_a):not(#_b):not(#_c) .rs .rs-dt small{font-family:var(--mono);font-size:10.5px}
+
+/* option B: the four numbers are the tabs, the changes on top, one wide table */
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb{display:flex;flex-direction:column;gap:16px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #24222f;background:#16151f}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"l l" "n s";column-gap:10px;align-items:baseline;padding:14px 18px;border-left:1px solid #24222f;box-shadow:inset 0 -3px 0 transparent;transition:background .12s}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k:first-child{border-left:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k:hover{background:#1d1b28}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k:focus-visible{outline:2px solid #a855f7;outline-offset:-2px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k.on{background:#1d1b28;box-shadow:inset 0 -3px 0 #a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k span{grid-area:l;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:#a8a4c8;margin-bottom:4px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k b{grid-area:n;font-family:var(--display);font-size:40px;line-height:1;color:var(--k,#e5e3f0)}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k small{grid-area:s;font-size:12px;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-chs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:0;border:1px solid #24222f;background:#16151f}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-ch{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-left:1px solid #24222f;box-shadow:inset 3px 0 0 #facc15}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-ch b{font-family:var(--display);font-size:20px;text-transform:uppercase;color:#e5e3f0;display:block;line-height:1.05}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-ch small{font-family:var(--mono);font-size:10.5px;color:#a8a4c8;white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-io{display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-weight:600;font-size:12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-io .n{color:#4ade80}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-io .o{color:#f87171}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-h{display:flex;align-items:baseline;gap:12px;padding:12px 16px;border-bottom:1px solid #24222f;flex-wrap:wrap}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-h b{font-family:var(--display);font-size:22px;text-transform:uppercase;color:#e5e3f0}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-h small{font-family:var(--mono);font-size:11px;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-box .rs-srch{margin:12px 16px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-box .rs-srch input{border-radius:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-box .rs-leg{padding:10px 16px;margin:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-box .pg,html body #detail:not(#_a):not(#_b):not(#_c) .rsb-box [class*="pg-"]{margin-bottom:8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 16px;border-bottom:1px solid #24222f;border-right:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc b{font-weight:700;color:#e5e3f0;display:block}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc small{font-family:var(--mono);font-size:10.5px;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc .rs-num{text-align:center;font-family:var(--display);font-size:22px;line-height:1}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc .rs-num small{display:block;font-size:10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc p{grid-column:1/3;margin:0;font-size:12px;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .rsb-dc .rs-btn{grid-column:1/3;justify-self:start}
+@media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c) .rsb-kp{grid-template-columns:1fr 1fr}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k:nth-child(3){border-left:0}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k:nth-child(n+3){border-top:1px solid #24222f}}
+@media (max-width:640px){html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k b{font-size:30px}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-k{padding:10px 12px}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-ch{grid-template-columns:auto 1fr}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-io{grid-column:1/3;flex-direction:row;flex-wrap:wrap;align-items:flex-start}}
+@media (max-width:1250px){html body #detail:not(#_a):not(#_b):not(#_c) .rsb .rs-tb .rs-pl{flex-direction:column;align-items:center;flex-wrap:nowrap!important}}
+@media (max-width:760px){html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb th:nth-child(4),html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(4){display:none}}
+/* phone: each trio as a card (team + win rate, the players, then sets, last played and the button) */
+@media (max-width:640px){
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb,html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tbody{display:block;width:100%!important}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb thead{display:none}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-box .tablewrap{height:auto!important;max-height:none!important;overflow:visible!important}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row,html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td{height:auto!important;min-height:0!important}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row{display:grid;grid-template-columns:1fr 1fr auto;grid-template-areas:"tm tm wr" "pl pl pl" "st dt bt";gap:10px 12px;padding:14px 16px;border-bottom:1px solid #24222f;align-items:center}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td{border:0!important;padding:0!important;background:none!important}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(1){grid-area:tm}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(2){grid-area:pl}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(3){grid-area:st}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(5){grid-area:dt}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(6){grid-area:wr}html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row>td:nth-child(7){grid-area:bt}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-row .rs-tm{justify-content:flex-start}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb .rs-tb .rs-pl{flex-direction:row;flex-wrap:wrap!important;justify-content:flex-start}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-det,html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb tr.rs-det>td{display:block;height:auto!important}
+  html body #detail:not(#_a):not(#_b):not(#_c) .rsb-tb .rs-dg{grid-template-columns:1fr!important}
 }
 </style>
