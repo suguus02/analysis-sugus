@@ -3903,7 +3903,7 @@ window.CTXINFO=function(){const P=[];const ex=x=>esc(x);let teams='';
   if(view==='pred'&&sel&&sel.a){teams=`${logo(String(sel.a).toUpperCase(),'')}<b>${ex(sel.a)}</b> vs ${logo(String(sel.b).toUpperCase(),'')}<b>${ex(sel.b)}</b>`}
   else if(view==='stats'){if(tab==='scout'&&SC&&SC.rival)teams=`${logo(SC.rival,'')}<b>${ex(SC.rival)}</b>`+(SC.map?' · '+ex(SC.map):'');
     else if(tab==='tier')teams='';
-    else if(scope==='one'){const t=curOne();teams=`${logo(t,'')}<b>${ex(t)}</b>`}else if(scope==='pool'){teams=`<b>${(poolTeams||[]).length} teams together</b>`}else if(sel&&sel.a){teams=`${logo(sel.a,'')}<b>${ex(sel.a)}</b> vs ${logo(sel.b,'')}<b>${ex(sel.b)}</b>`}}
+    else if(scope==='one'){const t=(typeof M!=='undefined'&&M&&M.D)?curOne():oneTeam;if(t)teams=`${logo(t,'')}<b>${ex(t)}</b>`}else if(scope==='pool'){teams=`<b>${(poolTeams||[]).length} teams together</b>`}else if(sel&&sel.a){teams=`${logo(sel.a,'')}<b>${ex(sel.a)}</b> vs ${logo(sel.b,'')}<b>${ex(sel.b)}</b>`}}
   if(teams)P.push(teams);const per=($('sbPer')||{}).textContent||'';if(per)P.push(`<b>${ex(per)}</b>`);
   const ty=(flt2&&flt2.type)||'all';P.push(ty==='all'?'All games':ty==='tournament'?'Tournament':'Friendly');
   if(view==='stats'&&tab!=='scout'&&tab!=='tier')P.push(ex(filterLabel()));
@@ -8122,35 +8122,7 @@ function render(){
   if(!sel.maps.length){R.innerHTML=predCas(null,'Pick at least one map below: the maps you pick are the maps of the series.');$('maptable').innerHTML='';$('h2hpanel').hidden=true;renderDetail();howText();return}
   const mapIdx=sel.maps.map(m=>D.maps.indexOf(m));
   const r=Engine.predict(M,a+1,b+1,mapIdx);
-  const PBA=predBrAll(A,B),PBB=predBrAll(B,A);
-  const pbCell=mn=>`<div class="pbr">${[[PBA(mn),'var(--a)'],[PBB(mn),'var(--b)']].map(([L,c])=>`<div class="pbrow" style="--c:${c}">${L.map(x=>`<span class="pbi" title="${esc(x.b)} · used in about ${Math.round(x.r*100)}% of its sets${x.n<5?' (little data on this map)':''}">${bimg(x.b,'bi')||esc(x.b)}<small>${Math.round(x.r*100)}%</small></span>`).join('')}</div>`).join('')}</div>`;
-  const n=mapIdx.length,even=n%2===0;
-  let pa=Math.round(r.series.A*100),pt=even?Math.round(r.series.T*100):0,pb=100-pa-pt;
-  const avg=r.perMap.reduce((x,y)=>x+y,0)/n;
-  const nmin=Math.min(DESC.tot[A].n,DESC.tot[B].n),width=r.serA[1]-r.serA[0];
-  const lvl=(nmin<60||width>.25)?'baja':(nmin>=250&&width<.15)?'alta':'media';
-  const lvlTxt={alta:'High',media:'Medium',baja:'Low'}[lvl];
-  const h=ds.matches.filter(m=>{const mb=(x=>typeof x==='string'?x.replace(/\u2060/g,''):x)(m.b);return !m.s&&((m.a===A&&mb===B)||(m.a===B&&mb===A))});
-  const hw=h.filter(m=>(m.a===A)===(m.y===1)).length;
-  const h2h=h.length?`${esc(A)} ${hw}–${h.length-hw} ${esc(B)} in ${plural(h.length,'set')}`:'no games between them in the data';
-  R.innerHTML=`<div class="ttl" style="margin-top:0">Probability of winning the ${plural(n,'map')} series${even?' (most maps won)':''}</div>
-    <div class="names"><span class="teamrow" style="color:var(--a)">${logo(A,'l44')}<span>${esc(A)}</span></span><span class="teamrow" style="color:var(--b);justify-content:flex-end;text-align:right"><span>${esc(B)}</span>${logo(B,'l44')}</span></div>
-    ${gbBarHTML()}
-    <div class="pcts"><span style="color:var(--a)">${pa}%</span>${even?`<span class="tie">draw ${pt}%</span>`:''}<span style="color:var(--b)">${pb}%</span></div>
-    <div class="bar" role="img" aria-label="${esc(A)} ${pa}%, ${esc(B)} ${pb}%"><i class="ba" style="width:${pa}%"></i>${even?`<i class="bt" style="width:${pt}%"></i>`:''}<i class="bb" style="width:${pb}%"></i></div>
-    <div class="strip" aria-label="Maps of the series">${mapIdx.map((mi,k)=>{const q=Math.round(r.perMap[k]*100);return `<div class="mcard"><div class="mimg">${mimg(D.maps[mi],'')}<span class="mnum">${k+1}</span></div><div class="mname">${esc(D.maps[mi])}</div><div class="mp"><span style="color:var(--a)">${q}%</span><span style="color:var(--b)">${100-q}%</span></div>${pbCell(D.maps[mi])}</div>`}).join('')}</div>
-    <p class="msg" style="margin:6px 0 0">Under each map: the 3 brawlers each team is most likely to use there. It uses the team's own history on that map and its overall use, giving more weight to the sets it played against this same rival and, less, to rivals of similar strength. ${gbAll().length?`The global bans you selected (${gbAll().map(esc).join(', ')}) are left out for both teams and the next most likely brawlers take their place. `:''}It does not know the other bans or the pick order of this match, so read it as what the team usually plays in that situation, not as a draft prediction. The small % is the share of its sets that use that brawler.</p>
-    ${(()=>{const sd=scoreDist(r.perMap);const all=[...sd.A.map(o=>({o,w:'A'})),...sd.T.map(o=>({o,w:''})),...sd.B.map(o=>({o,w:'B'}))].sort((x,y)=>y.o.p-x.o.p);
-      const medal=['🥇','🥈','🥉'];
-      const cell=(x,i)=>{const o=x.o,c=x.w==='A'?'var(--a)':x.w==='B'?'var(--b)':'var(--muted)',t=x.w==='A'?A:x.w==='B'?B:'';
-        return `<div class="sc${i===0?' top':''}" style="--c:${c}">${i<3?`<u class="medal" title="${i===0?'Most likely':i===1?'Second most likely':'Third most likely'}">${medal[i]}</u>`:''}<div class="win">${t?`${logo(t,'l20')}<em>Winner</em>`:'<em>Draw</em>'}</div><b>${o.a}–${o.b}</b><span>${(o.p*100).toFixed(o.p<.095?1:0)}%</span><i style="height:${Math.max(3,Math.round(o.p*100*1.6))}%"></i></div>`};
-      return `<div class="ttl">Probability of each result · most likely first (${plural(n,'map')}${even?', all maps played':', series ends when a team clinches'})</div><div class="scores">${all.map(cell).join('')}</div>`})()}
-    <div class="meta">
-      <span>Likely range for ${esc(A)}: <b>${M.pending?'calculating…':Math.round(r.serA[0]*100)+'–'+Math.round(r.serA[1]*100)+'%'}</b></span>
-      <span>Average per map: <b>${Math.round(avg*100)}%</b> / <b>${100-Math.round(avg*100)}%</b></span>
-      <span>Reliability: ${M.pending?'<b>calculating…</b>':`<span class="badge ${lvl}">${lvlTxt}</span>`}</span>
-      <span>Head to head: <b>${h2h}</b></span>
-    </div>`;
+  // the page shows the caster layout (predCas); the old summary built here was drawn and replaced at once, so it is gone
   R.innerHTML=predCas(r);
   // map-by-map table: one column per figure
   let rows='';
@@ -15706,7 +15678,7 @@ html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-t .rk{width:20px}htm
 @media (max-width:900px){html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero{grid-template-columns:1fr 1fr}html body #predview:not(#_a):not(#_b):not(#_c) .prb-c{grid-column:1/3;grid-row:2}html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot{grid-template-columns:1fr 1fr}html body #predview:not(#_a):not(#_b):not(#_c) .prb-res{grid-column:1/3;grid-row:2}}
 @media (max-width:640px){html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4{grid-template-columns:1fr!important}html body #predview:not(#_a):not(#_b):not(#_c) .prb-pg{grid-template-columns:1fr 1fr}}
 html body #predview:not(#_a):not(#_b):not(#_c) .prb-tk .th-f>span{white-space:nowrap}
-html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-duo{flex-wrap:nowrap!important;gap:8px}
+html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-duo{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px}html body #predview:not(#_a):not(#_b):not(#_c) .prb-g4 .cas-duo .cas-kd{margin-top:0;white-space:normal!important;line-height:1.2;text-align:left;max-width:64px;overflow:visible}
 html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero>*,html body #predview:not(#_a):not(#_b):not(#_c) .prb-foot>*{min-width:0}
 @media (max-width:640px){
   html body #predview:not(#_a):not(#_b):not(#_c) .prb-hero{grid-template-columns:1fr 1fr;gap:16px;padding:16px}
