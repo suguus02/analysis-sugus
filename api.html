@@ -10823,18 +10823,28 @@ function rpPrep(team){const lastD=FULL.matches.reduce((m,x)=>x.d>m?x.d:m,'');
   const key=`<p class="tp-key"><span class="tp-r hit"><i></i>green</span> practised before and used in the tournament · <span class="tp-r miss"><i></i>red</span> used in the tournament without practising it (0–1 times) · <span class="tp-nw">NEW</span> new pick: played 2+ times in those 2 weeks and not once in the 45 days before</p>`;
   const help=T.length?'':`<p class="msg">Add this team's tournaments in the <b>TORNEOS</b> tab of the sheet (team, tournament, start and end date, result) to compare what they practise the 2 weeks before each tournament with what they play in it.</p>`;
   return `${sum}${key}<div class="tp-wrap">${now}${cols}</div>${help}`}
-// ===== rev414: Data tab (only admins) — edit the teams of Picks and the tracked players (SEGUIMIENTO) on the page, in a grid like the sheet.
+// ===== rev414: Data tab (only admins) — edit on the page, in a grid like the sheet: teams of Picks, tracked players (SEGUIMIENTO); rev415: names, maps, travels.
 // Saved in Supabase (SQL step 24: equipos_guardar / seguimiento_guardar, only for Admin accounts; every change goes to the history).
 // A list keeps being edited in the Sheet until "Edit here" is pressed for it (datos_editar_aqui): from then on the Sheet's tab no longer counts for it.
-const DX={sec:store.get('tvt:dxsec')==='seguimiento'?'seguimiento':'equipos',st:null,L:{},cur:{r:0,c:1},ed:null,undo:[],redo:[],msg:'',err:'',busy:false,ld:false,q:'',ask:false,bad:{}};
+const DX_SECS=[['equipos','Teams'],['seguimiento','Tracked players'],['nombres','Names'],['mapas','Maps'],['viajes','Travels']];
+// rev415: Names (NOMBRES), Maps (MAPAS) and Travels (VIAJES) too (SQL step 25)
+const DX_TXT={equipos:['The teams','Picks','teams','a team, player or a tag'],seguimiento:['The tracked players','SEGUIMIENTO','players','a name or a tag'],nombres:['The names','NOMBRES','names','a name or a tag'],mapas:['The maps','MAPAS','maps','a map or a mode'],viajes:['The travels','VIAJES','travels','a team, a tag or a region']};
+const DX={sec:DX_SECS.some(x=>x[0]===store.get('tvt:dxsec'))?store.get('tvt:dxsec'):'equipos',st:null,L:{},cur:{r:0,c:1},ed:null,undo:[],redo:[],msg:'',err:'',busy:false,ld:false,q:'',ask:false,bad:{}};
 const DX_REG=['NORTH AMERICA','SOUTH AMERICA','EMEA','APAC','CHINA'];
-const DX_SECS=[['equipos','Teams'],['seguimiento','Tracked players']];
 const dxTagN=x=>{let t=String(x||'').toUpperCase().replace(/\s/g,'');if(t&&t[0]!=='#')t='#'+t;return t};
 const dxTags=s=>String(s||'').split(/[\s,;]+/).filter(Boolean).map(dxTagN);
 const dxTagOk=t=>/^#[0-9A-Z]{3,14}$/.test(t);
+// dates: typed as 2026-12-10 or 10/12/2026; kept as 2026-12-10 (anything else stays as typed and is marked in red)
+function dxDate(v){v=String(v||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v),y,mo,d;if(m){y=+m[1];mo=+m[2];d=+m[3]}else{m=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v);if(!m)return v;y=+m[3];mo=+m[2];d=+m[1]}
+  const D=new Date(Date.UTC(y,mo-1,d));if(D.getUTCMonth()!==mo-1||D.getUTCDate()!==d)return v;return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+// a travel's "who": a tag if it has # (or digits and 6+ characters, like the sheet did), else a team name
+const dxTagV=q=>{let t=String(q||'').toUpperCase().replace(/\s/g,'');if(/^[0-9A-Z]{3,14}$/.test(t)&&/\d/.test(t)&&t.length>=6)t='#'+t;return /^#[0-9A-Z]{3,14}$/.test(t)?t:''};
+const dxDateOk=v=>/^\d{4}-\d{2}-\d{2}$/.test(v);
 async function dxRpc(fn,body){const h=await window.__sbHead({'Content-Type':'application/json'});
   const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
   if(!r.ok){const m=(j&&(j.message||j.error))||('error '+r.status);throw new Error(r.status===404?'run SQL step 24 in Supabase first':m)}return j}
+// every row of a table (1,000 per request)
+async function dxAll(q){const out=[];for(let o=0;o<100000;o+=1000){const r=await sbGet(q+'&offset='+o+'&limit=1000');const L=await r.json();if(!Array.isArray(L))throw new Error('Supabase '+r.status);out.push(...L);if(L.length<1000)break}return out}
 // ---- reading: the state of every list (who edits it, its version) and the rows of both lists, straight from the tables (no cache)
 async function dxLoad(force){if(DX.ld&&!force)return;DX.ld=true;DX.err='';
   try{const r=await sbGet('datos_bloques?select=bloque,fuente,version,filas,avisos,error');const L=await r.json();const st={};for(const x of L)st[x.bloque]=x;
@@ -10844,23 +10854,34 @@ async function dxLoad(force){if(DX.ld&&!force)return;DX.ld=true;DX.err='';
     const eq=E.slice().sort((a,b)=>a.orden-b.orden).map(e=>({id:e.id,nombre:e.nombre,torneo:e.torneo||'',region:e.region||'',estado:e.estado||'Team',sel:e.sel_orden==null?'':String(e.sel_orden),
       pl:(byId[e.id]||[]).sort((a,b)=>a.posicion-b.posicion).map(j=>({n:j.nombre||'',t:(j.tags||[]).join(' ')}))}));
     const sg=S.map(s=>({id:s.id,nombre:s.nombre||'',tags:(s.tags||[]).join(' '),region:s.region||'',subregion:s.subregion||'',nota:s.nota||''}));
-    DX.st=st;DX.L={equipos:{rows:eq,base:JSON.stringify(eq)},seguimiento:{rows:sg,base:JSON.stringify(sg)}};DX.undo=[];DX.redo=[];DX.ed=null}
+    const [N,M,V]=await Promise.all([dxAll('nombres?select=tag,nombre,origen,nota&order=orden.asc,tag.asc'),dxAll('mapas?select=id,mapa,modo,desde,hasta,nota&order=orden.asc'),dxAll('viajes?select=id,quien,region,desde,hasta,nota&order=orden.asc')]);
+    const nm=N.map(x=>({id:x.tag,tag:x.tag,nombre:x.nombre||'',origen:x.origen||'',nota:x.nota||''}));
+    const mp=M.map(x=>({id:x.id,mapa:x.mapa||'',modo:x.modo||'',desde:x.desde||'',hasta:x.hasta||'',nota:x.nota||''}));
+    const vj=V.map(x=>({id:x.id,quien:x.quien||'',region:x.region||'',desde:x.desde||'',hasta:x.hasta||'',nota:x.nota||''}));
+    const L0={equipos:eq,seguimiento:sg,nombres:nm,mapas:mp,viajes:vj};DX.L={};for(const k in L0)DX.L[k]={rows:L0[k],base:JSON.stringify(L0[k])};DX.st=st;DX.undo=[];DX.redo=[];DX.ed=null}
   catch(e){DX.err=/400/.test(String(e&&e.message))?'Run SQL step 24 in Supabase first.':'Could not read the lists ('+(e&&e.message||e)+').';DX.ld=false}
   if(view==='datos')renderDatos()}
 // the seguimiento select needs the subregion and the note too (the rest of the page reads only name, tags and region)
 DT_Q.seguimiento='seguimiento?select=id,nombre,tags,region,subregion,nota&order=orden.asc';
 // ---- columns of each grid
-function dxCols(){if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
+function dxCols(){if(DX.sec==='nombres')return [{k:'tag',h:'Tag',tg:1},{k:'nombre',h:'Name'},{k:'origen',h:'Where from'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1}];
+  if(DX.sec==='mapas')return [{k:'mapa',h:'Map'},{k:'modo',h:'Mode',dl:'dxmodes'},{k:'desde',h:'From',dt:1},{k:'hasta',h:'To',dt:1},{k:'nota',h:'Note'}];
+  if(DX.sec==='viajes')return [{k:'quien',h:'Team or tag',dl:'dxteams'},{k:'region',h:'Region',reg:1},{k:'desde',h:'From',dt:1},{k:'hasta',h:'To (empty = not back yet)',dt:1},{k:'nota',h:'Note'}];
+  if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
   const R=(DX.L.equipos||{}).rows||[];const P=Math.max(3,...R.map(r=>r.pl.filter(p=>p.n||p.t).length))+1;const c=[{k:'sel',h:'In lists',num:1},{k:'nombre',h:'Team'}];
   for(let i=0;i<P;i++)c.push({k:'pn'+i,h:'Player '+(i+1)},{k:'pt'+i,h:'Accounts',tg:1});
   return c.concat([{k:'torneo',h:'Tournament'},{k:'region',h:'Region',reg:1},{k:'estado',h:'Status',opt:['Team','Tryout','Old']}])}
 function dxGet(r,k){if(/^p[nt]\d+$/.test(k)){const p=r.pl&&r.pl[+k.slice(2)];return p?(k[1]==='n'?p.n:p.t):''}
-  if(k==='ign'){const t=dxTags(r.tags)[0];return t&&FULL&&FULL.names&&FULL.names[t]||''}
+  if(k==='ign'){const t=DX.sec==='nombres'?r.tag:dxTags(r.tags)[0];return t&&FULL&&FULL.names&&FULL.names[t]||''}
   if(k==='last'){let mx=0;for(const t of dxTags(r.tags)){const o=window.NAMEH&&window.NAMEH[t];if(o)for(const n in o)mx=Math.max(mx,o[n][1])}if(!mx)return '';const s=String(mx);return fmtDate(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8))}
   return r[k]==null?'':String(r[k])}
 function dxSet(r,k,v){v=String(v==null?'':v);
   if(/^p[nt]\d+$/.test(k)){const i=+k.slice(2);r.pl=r.pl||[];while(r.pl.length<=i)r.pl.push({n:'',t:''});if(k[1]==='n')r.pl[i].n=v.trim();else r.pl[i].t=dxTags(v).join(' ');
     while(r.pl.length&&!r.pl[r.pl.length-1].n&&!r.pl[r.pl.length-1].t)r.pl.pop();return}
+  if(DX.sec==='nombres'&&k==='tag'){r[k]=dxTagN(v).replace(/O/g,'0');if(r[k]==='#')r[k]='';return}
+  if((k==='desde'||k==='hasta')&&DX.sec!=='equipos'){r[k]=dxDate(v);return}
+  if(DX.sec==='viajes'&&k==='quien'){r[k]=v.trim();return}
+  if(DX.sec==='mapas'&&k==='mapa'){r[k]=v.trim();return}
   if(k==='tags')v=dxTags(v).join(' ');else if(k==='sel')v=v.replace(/[^\d]/g,'');else if(k==='estado'){const m=['Team','Tryout','Old'].find(x=>x.toLowerCase().startsWith(v.trim().toLowerCase().slice(0,2)||'#'));v=m||'Team'}
   else if(k==='nombre'&&DX.sec==='equipos')v=v.trim().toUpperCase();else if(k==='region'||k==='torneo')v=v.trim().toUpperCase();else v=v.trim();
   r[k]=v}
@@ -10873,6 +10894,12 @@ function dxCheck(){const B={},R=dxRows(),put=(r,k,m)=>{B[r+'|'+k]=m};
       r.pl.forEach((p,j)=>{const T=dxTags(p.t);if(T.some(t=>!dxTagOk(t)))put(i,'pt'+j,'Not a valid tag: '+T.filter(t=>!dxTagOk(t)).join(' '));else if(T.length>4)put(i,'pt'+j,'4 accounts at most');else if(p.n&&!T.length)put(i,'pt'+j,'This player has no account');
         for(const t of T)(tg[t]||(tg[t]=new Set())).add(n)})});
     DX.warn=Object.entries(tg).filter(([t,s])=>s.size>1).map(([t,s])=>t+' is in '+[...s].join(' and '))}
+  else if(DX.sec==='nombres'){const seen={};R.forEach((r,i)=>{if(!r.tag&&!r.nombre)return;if(!dxTagOk(r.tag))put(i,'tag',r.tag?'Not a valid tag: '+r.tag:'No tag');else if(seen[r.tag]!=null)put(i,'tag',r.tag+' is also in row '+(seen[r.tag]+1));else seen[r.tag]=i;if(!r.nombre)put(i,'nombre','No name')});DX.warn=[]}
+  else if(DX.sec==='mapas'){R.forEach((r,i)=>{if(!r.mapa&&(r.modo||r.desde||r.hasta))put(i,'mapa','No map name');for(const k of ['desde','hasta'])if(r[k]&&!dxDateOk(r[k]))put(i,k,'Not a date: '+r[k]+' (write 10/12/2026)');if(dxDateOk(r.desde)&&dxDateOk(r.hasta)&&r.hasta<r.desde)put(i,'hasta','It ends before it starts')});DX.warn=[]}
+  else if(DX.sec==='viajes'){const T=new Set(((DX.L.equipos||{}).rows||[]).map(e=>e.nombre.toUpperCase()));DX.warn=[];
+    R.forEach((r,i)=>{if(!r.quien&&!r.region&&!r.desde&&!r.hasta)return;if(!r.quien)put(i,'quien','Who travels?');if(!DX_REG.includes(r.region))put(i,'region',r.region?'Not a region: '+r.region:'No region');
+      if(!r.desde)put(i,'desde','No start date');for(const k of ['desde','hasta'])if(r[k]&&!dxDateOk(r[k]))put(i,k,'Not a date: '+r[k]+' (write 10/12/2026)');if(dxDateOk(r.desde)&&dxDateOk(r.hasta)&&r.hasta<r.desde)put(i,'hasta','It ends before it starts');
+      if(r.quien&&!dxTagV(r.quien)&&!T.has(r.quien.toUpperCase()))DX.warn.push(r.quien+' is not a team in the list (nor a tag)')})}
   else{const seen={};R.forEach((r,i)=>{const T=dxTags(r.tags);if(T.some(t=>!dxTagOk(t)))put(i,'tags','Not a valid tag: '+T.filter(t=>!dxTagOk(t)).join(' '));else if(T.length>4)put(i,'tags','4 accounts at most');else if(r.nombre&&!T.length)put(i,'tags','No account');
       for(const t of T){if(seen[t]!=null&&seen[t]!==i)put(i,'tags',t+' is also in row '+(seen[t]+1));else seen[t]=i}});DX.warn=[]}
   DX.bad=B;return Object.keys(B).length}
@@ -10886,24 +10913,25 @@ function renderDatos(){const el=$('datosview');if(!el)return;
   const q=DX.q.trim().toUpperCase(),show=R.map((r,i)=>i).filter(i=>!q||JSON.stringify(R[i]).toUpperCase().includes(q));
   const head='<tr><th class="dx-rn"></th>'+cols.map(c=>`<th>${esc(c.h)}</th>`).join('')+(ed?'<th class="dx-x"></th>':'')+'</tr>';
   const cell=(r,i,c,j)=>{const v=dxGet(r,c.k),cur=DX.cur.r===i&&DX.cur.c===j,bad=DX.bad[i+'|'+c.k];
-    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
+    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl}"`:'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
     else if(c.tg)inner=v?dxTags(v).map(t=>`<span class="dx-tag${dxTagOk(t)?'':' bad'}">${esc(t)}</span>`).join(''):'';
+    else if(c.dt)inner=v&&dxDateOk(v)?esc(fmtDate(v)):esc(v);
     else if(c.k==='sel')inner=v?`<span class="dx-sel"><i></i>${esc(v)}</span>`:'<span class="dx-sel off"><i></i>–</span>';
     else if(c.k==='estado')inner=`<span class="dx-pill ${v==='Tryout'?'t':v==='Old'?'o':''}">${esc(v||'Team')}</span>`;
     else inner=esc(v);
     return `<td data-r="${i}" data-c="${j}" class="${cur?'cur':''}${c.ro?' ro':''}${bad?' bad':''}${c.k==='nombre'?' nm':''}"${bad?` title="${esc(bad)}"`:''}><div>${inner}</div></td>`};
   const body=show.map(i=>{const r=R[i];return `<tr><td class="dx-rn">${i+1}</td>${cols.map((c,j)=>cell(r,i,c,j)).join('')}${ed?`<td class="dx-x"><button type="button" data-dxdel="${i}" title="Delete this row" aria-label="Delete row ${i+1}">✕</button></td>`:''}</tr>`}).join('');
   const cnt=dirty?dxCount():0;
-  const top=ed?`<div class="dx-tb"><input class="dx-q" data-dxq placeholder="Search a ${DX.sec==='equipos'?'team, player':'name'} or a tag" value="${esc(DX.q)}" spellcheck="false"><span class="dx-sp"></span>
+  const top=ed?`<div class="dx-tb"><input class="dx-q" data-dxq placeholder="Search ${DX_TXT[DX.sec][3]}" value="${esc(DX.q)}" spellcheck="false"><span class="dx-sp"></span>
       <button type="button" class="dx-b" data-dxadd>+ Row</button><button type="button" class="dx-b" data-dxundo${DX.undo.length?'':' disabled'}>Undo</button><button type="button" class="dx-b" data-dxredo${DX.redo.length?'':' disabled'}>Redo</button></div>`
-    :`<div class="dx-sheet"><p>${DX.sec==='equipos'?'The teams are':'The tracked players are'} still edited in the Sheet (${DX.sec==='equipos'?'Picks':'SEGUIMIENTO'} tab). From the moment you move them here, that tab stops counting for them.</p>
-      ${DX.ask?`<div class="dx-ask"><b>Move ${DX.sec==='equipos'?'the teams':'the tracked players'} to the page?</b><span>Changes made in the ${DX.sec==='equipos'?'Picks':'SEGUIMIENTO'} tab after this are not used.</span><button type="button" class="dx-b" data-dxaskno>Cancel</button><button type="button" class="dx-b p" data-dxmove>Move them</button></div>`:'<button type="button" class="dx-b p" data-dxask>Edit here from now on</button>'}</div>`;
+    :`<div class="dx-sheet"><p>${DX_TXT[DX.sec][0]} are still edited in the Sheet (${DX_TXT[DX.sec][1]} tab). From the moment you move them here, that tab stops counting for them.</p>
+      ${DX.ask?`<div class="dx-ask"><b>Move ${DX_TXT[DX.sec][0].toLowerCase()} to the page?</b><span>Changes made in the ${DX_TXT[DX.sec][1]} tab after this are not used.</span><button type="button" class="dx-b" data-dxaskno>Cancel</button><button type="button" class="dx-b p" data-dxmove>Move them</button></div>`:'<button type="button" class="dx-b p" data-dxask>Edit here from now on</button>'}</div>`;
   const foot=ed?`<div class="dx-ft${dirty?' on':''}">${DX.err?`<span class="dx-err">${esc(DX.err)}</span>`:nBad?`<span class="dx-err">${nBad===1?'1 cell needs':nBad+' cells need'} fixing before saving (in red): ${esc(Object.values(DX.bad)[0]||'')}</span>`:DX.msg?`<span class="dx-ok">${esc(DX.msg)}</span>`:dirty?`<span>${cnt===1?'1 row changed':cnt+' rows changed'}</span>`:''}
       ${DX.warn&&DX.warn.length?`<span class="dx-warn">${esc(DX.warn.slice(0,3).join(' · '))}${DX.warn.length>3?' · +'+(DX.warn.length-3):''}</span>`:''}<span class="dx-sp"></span>
       <button type="button" class="dx-b" data-dxdiscard${dirty&&!DX.busy?'':' disabled'}>Discard changes</button><button type="button" class="dx-b p" data-dxsave${dirty&&!nBad&&!DX.busy?'':' disabled'}>${DX.busy?'Saving…':'Save changes'}</button></div>`:'';
-  el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">${ed?'Edited here':'Edited in the Sheet'} · ${esc(String(R.length))} ${DX.sec==='equipos'?'teams':'players'}</span></div>
+  el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">${ed?'Edited here':'Edited in the Sheet'} · ${esc(String(R.length))} ${DX_TXT[DX.sec][2]}</span></div>
     <div class="dx-g"><nav class="dx-nav">${nav}</nav><div class="dx-body">${top}<div class="dx-wrap"><table class="dxg${ed?'':' ro'}"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="dx-empty">${q?'Nothing found':'No rows yet'}</td></tr>`}</tbody></table></div>${foot}</div></div>
-    <datalist id="dxreg">${DX_REG.map(r=>`<option value="${r}">`).join('')}</datalist></section>`;
+    <datalist id="dxreg">${DX_REG.map(r=>`<option value="${r}">`).join('')}</datalist>${DX.sec==='mapas'?`<datalist id="dxmodes">${[...new Set(dxRows().map(r=>r.modo).filter(Boolean))].sort().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`:''}${DX.sec==='viajes'?`<datalist id="dxteams">${((DX.L.equipos||{}).rows||[]).map(e=>`<option value="${esc(e.nombre)}">`).join('')}</datalist>`:''}</section>`;
   if(DX.ed){const i=el.querySelector('[data-dxin]');if(i){i.focus();if(i.select&&DX.ed.sel)i.select();else if(i.setSelectionRange){const n=i.value.length;i.setSelectionRange(n,n)}}}
   else{const c=el.querySelector('td.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest',inline:'nearest'})}}
 function dxCount(){const B=DX.L[DX.sec];if(!B)return 0;const base=JSON.parse(B.base),byId={};for(const r of base)byId[r.id]=JSON.stringify(r);let n=0;const ids=new Set();
@@ -10914,7 +10942,8 @@ function dxPut(i,k,v){const R=dxRows(),c=dxCols().find(x=>x.k===k);if(!c||c.ro||
 function dxStart(v,sel){const c=dxCols()[DX.cur.c],r=dxRows()[DX.cur.r];if(!c||c.ro||!r||!dxEditable())return;DX.ed={v:v==null?dxGet(r,c.k):v,sel:!!sel};renderDatos()}
 function dxCommit(){if(!DX.ed)return;const i=document.querySelector('#datosview [data-dxin]'),v=i?i.value:DX.ed.v;DX.ed=null;const c=dxCols()[DX.cur.c];if(c)dxPut(DX.cur.r,c.k,v)}
 function dxMove(dr,dc){const n=dxRows().length,m=dxCols().length;DX.cur={r:Math.max(0,Math.min(n-1,DX.cur.r+dr)),c:Math.max(0,Math.min(m-1,DX.cur.c+dc))}}
-function dxNewRow(){return DX.sec==='equipos'?{id:null,nombre:'',torneo:'',region:'',estado:'Team',sel:'',pl:[]}:{id:null,nombre:'',tags:'',region:'',subregion:'',nota:''}}
+function dxNewRow(){if(DX.sec==='nombres')return {id:null,tag:'',nombre:'',origen:'',nota:''};if(DX.sec==='mapas')return {id:null,mapa:'',modo:'',desde:'',hasta:'',nota:''};if(DX.sec==='viajes')return {id:null,quien:'',region:'',desde:'',hasta:'',nota:''};
+  return DX.sec==='equipos'?{id:null,nombre:'',torneo:'',region:'',estado:'Team',sel:'',pl:[]}:{id:null,nombre:'',tags:'',region:'',subregion:'',nota:''}}
 function dxUndo(back){const A=back?DX.undo:DX.redo,B=back?DX.redo:DX.undo;if(!A.length)return;B.push(JSON.stringify(dxRows()));DX.L[DX.sec].rows=JSON.parse(A.pop());DX.ed=null;dxMove(0,0);renderDatos()}
 // paste a block copied from the Sheet (tabs between cells, one line per row), starting at the chosen cell
 function dxPaste(txt){const L=String(txt).replace(/\r/g,'').split('\n');if(L.length&&L[L.length-1]==='')L.pop();if(!L.length)return;const cols=dxCols(),R=dxRows();dxSnap();
@@ -10923,10 +10952,16 @@ async function dxSave(){if(DX.busy||dxCheck())return;const s=DX.sec,R=dxRows(),s
   try{let j;
     if(s==='equipos'){const L=R.filter(r=>r.nombre||r.pl.length);
       j=await dxRpc('equipos_guardar',{p_version:st.version,p_equipos:L.map(r=>({id:r.id,nombre:r.nombre,torneo:r.torneo,region:r.region,estado:r.estado||'Team',sel_orden:r.sel===''?null:+r.sel,jugadores:r.pl.filter(p=>p.n||p.t).map(p=>({nombre:p.n,tags:dxTags(p.t)}))}))})}
+    else if(s==='nombres')j=await dxRpc('nombres_guardar',{p_version:st.version,p_filas:R.filter(r=>r.tag||r.nombre).map(r=>({tag:r.tag,nombre:r.nombre,origen:r.origen,nota:r.nota}))});
+    else if(s==='mapas')j=await dxRpc('mapas_guardar',{p_version:st.version,p_filas:R.filter(r=>r.mapa||r.modo||r.desde||r.hasta).map(r=>({id:r.id,mapa:r.mapa,modo:r.modo,desde:r.desde,hasta:r.hasta,nota:r.nota}))});
+    else if(s==='viajes')j=await dxRpc('viajes_guardar',{p_version:st.version,p_filas:R.filter(r=>r.quien||r.region||r.desde||r.hasta).map(r=>({id:r.id,quien:r.quien,region:r.region,desde:r.desde,hasta:r.hasta,nota:r.nota}))});
     else{const L=R.filter(r=>r.nombre||r.tags);j=await dxRpc('seguimiento_guardar',{p_version:st.version,p_filas:L.map(r=>({id:r.id,nombre:r.nombre,tags:dxTags(r.tags),region:r.region,subregion:r.subregion,nota:r.nota}))})}
     const keep=DX.sec;DX.ld=false;DX.busy=false;await dxLoad(true);DX.sec=keep;DX.msg='Saved'+(j&&j.cambios!=null?' · '+j.cambios+(j.cambios===1?' change':' changes'):'');
     // the rest of the page picks the new lists up now (teams, players, names)
     if(s==='seguimiento'){RSEG=null;RSEGt=0;try{rsSegLoad()}catch(e){}}
+    if(s==='nombres'){DT.nombres=null;DTat.nombres=0;NOMB=null;NOMBt=0;try{nombLoad()}catch(e){}}
+    if(s==='mapas'){DT.mapas=null;DTat.mapas=0;POOL=null;try{poolLoad()}catch(e){}}
+    if(j&&j.avisos&&j.avisos.length)DX.warn=j.avisos.slice();
     try{sheetCheck()}catch(e){}}
   catch(e){DX.busy=false;DX.err='Not saved: '+(e&&e.message||e)}
   renderDatos()}
@@ -10967,7 +11002,7 @@ document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='da
   if(k.length===1&&!mod&&!e.altKey){const c=dxCols()[DX.cur.c];if(c&&c.opt){dxPut(DX.cur.r,c.k,k);renderDatos()}else dxStart(k);e.preventDefault()}});
 document.addEventListener('paste',e=>{if(typeof view==='undefined'||view!=='datos'||DX.ed||!dxEditable())return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))return;
   const t=e.clipboardData&&e.clipboardData.getData('text/plain');if(t){dxPaste(t);e.preventDefault()}});
-addEventListener('beforeunload',e=>{if(dxDirty('equipos')||dxDirty('seguimiento')){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(DX_SECS.some(x=>dxDirty(x[0]))){e.preventDefault();e.returnValue=''}});
 // ---- Rosters' "add to SEGUIMIENTO" and "add to Picks" buttons: once the list is edited here, they save in the tables instead of the Sheet
 window.dxAlta=async function(b){try{if(!SB.on||SB.failed||window.SEASON_RO)return null;
     const r=await sbGet('datos_bloques?select=bloque,fuente,version');const st={};for(const x of await r.json())st[x.bloque]=x;
