@@ -15958,6 +15958,12 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-sets .msx-st.on{
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sum{margin-top:16px;border:1px solid #24222f;background:#16151f;padding:14px 16px}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-sumh{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8f8ba8;margin-bottom:10px;text-align:center}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msc .msx-r :is(.cd-wrap,.sx-wrap,.cd-back,.gm.cdw.msm){background:transparent!important}
+/* rev409: matches list (with filters) on the right, day win rate / chosen match on the left (computer only; phone keeps list first) */
+@media (min-width:901px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx{grid-template-columns:minmax(0,1fr) 330px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx>.msx-l{order:2}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx>.msx-r{order:1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l .calpop{left:auto;right:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-l .msx-team>.calpop.mspop{left:auto;right:0}}
 </style><style id="polish">/* rev405 polish: phone top bar, long brawler names in set cards, compact Match Selector filters */
 @media (max-width:700px){
 html body #fstrip:not(#_a):not(#_b):not(#_c){flex-wrap:wrap!important;gap:8px!important}
