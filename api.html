@@ -2495,7 +2495,7 @@ let msOff='';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxpick]');if(!b)return;const x=MXL[+b.dataset.mxpick];if(!x)return;
   if(b.classList.contains('msx-m')&&b.classList.contains('on')&&msTeam){mxSelK='';msOff=dateSel+'|'+msTeam;CDK=null;msPop='';calOpen=false;if(!msxSwap())renderDetail();return}
   msOff='';mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;CDK=null;const had=!!msTeam;mxAdoptTeam(x);msPop='';calOpen=false;if(!had||!msxSwap())renderDetail()});
-function msxSwap(){const d=document.getElementById('detail'),old=d&&d.querySelector('.msx');if(!old||tab!=='match')return false;
+function msxSwap(){const d=document.getElementById('detail'),old=d&&d.querySelector('.msx');if(!old||tab!=='match')return false;if(old.classList.contains('mse'))return false;
   if(old.classList.contains('msd')){const y=scrollY,T=document.createElement('template');T.innerHTML=datesTab();const nw=T.content.querySelector('.msx');if(!nw||!nw.classList.contains('msd'))return false;
     const oL=old.querySelector('.msx-ml'),nL=nw.querySelector('.msx-ml'),oR=[...oL.querySelectorAll('.msx-m')],nR=[...nL.querySelectorAll('.msx-m')];if(oR.length!==nR.length)return false;
     oL.querySelectorAll('.msd-mt').forEach(x=>x.remove());oR.forEach((r,i)=>{r.className=nR[i].className;const s=nR[i].nextElementSibling;if(s&&s.classList.contains('msd-mt'))r.after(s)});
@@ -4023,6 +4023,16 @@ DB=loadDb();
     setTimeout(wait,50);
   }
 })();
+
+// sketch E (window.MSE): the chosen match opens in a layer over the page, a set opens in a second layer over everything
+function mseClose(){if(!document.querySelector('#detail .mse-ov1'))return false;mxSelK='';msOff=dateSel+'|'+msTeam;CDK=null;renderDetail();document.documentElement.classList.remove('mse-lock');return true}
+function mseClose2(){const o=document.querySelector('#detail .mse-ov2');if(!o)return false;o.remove();CDK=null;return true}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!document.querySelector('#detail .msx.mse'))return;
+  if(t.closest('[data-msex2]')||t.matches('.mse-ov2')||(t.closest('.mse-ov2')&&t.closest('[data-cdback]'))){e.stopPropagation();e.preventDefault();mseClose2();return}
+  if(t.closest('[data-msex]')||t.matches('.mse-ov1')){e.stopPropagation();e.preventDefault();mseClose();return}
+  const c=t.closest('.mse-ov1 [data-cdi]');if(c&&!t.closest('button:not([data-cdi]),a,input,select')){e.stopPropagation();e.preventDefault();
+    const box=document.querySelector('#detail .msx.mse');const o=document.createElement('div');o.className='mse-ov mse-ov2';o.dataset.mse2='';o.innerHTML='<div class="mse-box mse-box2"><div class="cd-wrap"></div></div>';box.appendChild(o);cdOpen(o.querySelector('.cd-wrap'),+c.dataset.cdi)}},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!document.querySelector('#detail .msx.mse'))return;if(mseClose2()||mseClose()){e.stopPropagation()}},true);
 
 
 
@@ -5763,7 +5773,7 @@ function datesTab(){
   // rev280: selector bar (day · team · score · rival) like the Results sheet; the chosen match is shown on the page (same design as the old window)
   const mk=e=>(e.a||(e.at||[]).join(','))+'|'+(e.b||(e.bt||[]).join(','))+'|'+e.t0;
   if(team||mxSelK)msNone=false;
-  let si=team?L.findIndex(e=>mk(e)===mxSelK):-1;if(si<0&&L.length&&!msNone&&team&&msOff!==dateSel+'|'+team)si=0;const S=si>=0?L[si]:null;
+  let si=team?L.findIndex(e=>mk(e)===mxSelK):-1;if(si<0&&L.length&&!msNone&&team&&!!window.MSC&&msOff!==dateSel+'|'+team)si=0;const S=si>=0?L[si]:null;
   if(S){mxSelK=mk(S);try{mgbCtx(S.sets.map(x=>({m:x.m,L:x.L})))}catch(er){}}
   // the chosen team always on the left of the bar and of the list
   const fl=e=>{if(!e)return e;const sw=team&&!isTr&&e.a!==team&&e.b===team;return sw?{...e,a:e.b,b:e.a,ap:e.bp,bp:e.ap,at:e.bt,bt:e.at,w:e.l,l:e.w}:e};
@@ -5784,6 +5794,16 @@ function datesTab(){
     const hd=S?`<div class="msx-hd${S.tour?' tour':''}"><div class="msx-sd${F.w>F.l?' w':F.w<F.l?' l':''}">${logo(F.a||'','l40',F.a?'':mxSideReg(F,'a'))}<span class="msx-big">${sideH(F.a,pA(F),'Trio')}</span></div><div class="msx-score"><b class="${sc(F.w,F.l)}">${F.w}</b><i>–</i><b class="${sc(F.l,F.w)}">${F.l}</b><small>${mxHM(S.t0)}–${mxHM(S.t1)} · ${S.tour?'Tournament':'Scrim'} · ${(()=>{const n=S.sets.filter(x=>!x.m.s).length;return n?plural(n,'set'):'just started'})()}</small></div><div class="msx-sd r${F.l>F.w?' w':F.l<F.w?' l':''}"><span class="msx-big">${sideH(F.b,pB(F),'Rival')}</span>${logo(F.b||'','l40',F.b?'':mxSideReg(F,'b'))}</div></div>${strip}`:'';
     const body=S?cdBody(S.sets.map(x=>({m:x.m,L:x.L}))):'';
     const sum=C&&S?(()=>{const B_=cdBanSum(false,true),P_=cdBanSum(true,true);return B_.length||P_.length?`<div class="msx-sum"><div class="msx-sumh">Picks &amp; bans of the match</div><div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B_[i]||''}${P_[i]||''}</div>`).join('')}</div></div>`:''})():'';
+    if(!C){const dt=mxDayTable(dateSel,team).replace('class="mxd-body" hidden','class="mxd-body"').replace('<span class="mxd-ar">▸</span>','<span class="mxd-ar">▾</span>');
+      const b1=S?body.replace(' data-cdre="1"',''):'',ov2=S&&CDK?`<div class="mse-ov mse-ov2" data-mse2><div class="mse-box mse-box2"><div class="cd-wrap" data-cdre="1"></div></div></div>`:'';
+      const ov=S?`<div class="mse-ov mse-ov1" data-mse1><div class="mse-box" role="dialog" aria-modal="true"><button type="button" class="mse-x" data-msex title="Close (Esc)" aria-label="Close">✕</button>${hd}<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${b1}</div></div></div>${ov2}`:'';
+      queueMicrotask(()=>document.documentElement.classList.toggle('mse-lock',!!document.querySelector('#detail .mse-ov')));
+      return `<div class="msx mse"><aside class="msbar msx-l mse-bar" data-noexport="1"><div class="msx-opts">${mxOptsHTML()}</div>
+      <div class="msb-c msb-dt msb-pop msx-day">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}"><b>${fmtDate(dateSel)}</b><small>${plural(dayT.length,'team')} played</small></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
+      <div class="msb-c msb-pop msb-dd msx-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${team&&!isTr?logo(team,'msb-l'):''}<span class="msb-nm">${team?tLbl:'<b>All teams</b>'}</span></span><span class="dcar">▾</span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div></aside>
+      <section class="mse-col mse-wr">${dt||'<p class="msg">No sets this day.</p>'}</section>
+      <section class="mse-col msx-r"><div class="msx-lh">${team?'Matches of '+(isTr?'the trio':esc(team)):'All matches'} · ${L.length}</div><div class="msx-ml">${L.map((e,i)=>mrowB(e,i)).join('')||'<p class="msg">No matches this day.</p>'}</div></section>${ov}</div>
+      <div class="msx-after">${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}</div>`}
     if(!C){const mblk=S?`<div class="msd-mt in">${hd}<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${body}</div></div>`:'';
       const dt=mxDayTable(dateSel,team).replace('class="mxd-body" hidden','class="mxd-body"').replace('<span class="mxd-ar">▸</span>','<span class="mxd-ar">▾</span>');
       return `<div class="msx msd"><aside class="msbar msx-l" data-noexport="1"><div class="msx-opts">${mxOptsHTML()}</div>
@@ -16012,6 +16032,51 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msd-wr :is(th,td){padding
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msd-wr :is(th,td):is(:nth-child(1),:nth-child(5)){display:none}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msd-wr .mxd-t b{font-size:11px}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msd-wr table.mxd tr>:nth-child(6){display:table-cell}}
+/* rev411: filters bar on top, day win rate | day matches side by side (same size), match and set open in layers over the page */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx.mse{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx.mse>.mse-bar{grid-column:1/-1;position:static;max-height:none;flex-direction:row!important;flex-wrap:wrap;align-items:stretch}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-bar>.msx-opts{border-bottom:0!important;border-right:1px solid #24222f;flex:1 1 420px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-bar>.msb-c{border-bottom:0!important;border-right:1px solid #24222f!important;flex:1 1 220px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-bar>.msx-team{border-right:0!important;flex:1 1 300px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-bar .calpop{left:0;right:auto}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-bar .msx-team>.calpop.mspop{left:auto;right:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-col{background:#13121b;border:1px solid #24222f;min-width:0;height:calc(100vh - 330px);min-height:420px;display:flex;flex-direction:column}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr .mxd-wrap{margin:0!important;border:0!important;background:transparent!important;padding:0!important;height:100%;display:flex;flex-direction:column}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr .mxd-body{overflow:auto;flex:1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr .mxd-tg{padding:12px 14px!important;text-align:center;justify-content:center;font-size:10.5px!important;border-bottom:1px solid #24222f!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr table.mxd{width:100%!important;min-width:0!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr table.mxd tr>:nth-child(n+7){display:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr :is(th,td){white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr .mxd-tm{font-family:var(--mono);font-size:12px;color:#cfcce0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-lh{border-bottom:1px solid #24222f;padding:12px 14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-ml{overflow:auto;flex:1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m{grid-template-columns:56px minmax(0,1fr) 70px 120px;padding:11px 16px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sc{text-align:center;font-size:18px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sq{grid-column:auto}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sq i{width:9px;height:9px}
+html.mse-lock{overflow:hidden}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-ov{position:fixed;inset:0;z-index:10000;background:rgba(6,5,10,.72);display:flex;justify-content:center;align-items:flex-start;padding:40px 24px;overflow:auto;animation:msxFade .2s ease-out both}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-ov2{z-index:10050;background:rgba(6,5,10,.6);padding-top:70px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-box{position:relative;width:min(1280px,100%);background:#100f17;border:1px solid #3b3850;box-shadow:0 24px 80px rgba(0,0,0,.6);padding:18px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-box2{width:min(1000px,100%);border-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-box .msx-hd{margin-bottom:14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-box .cd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-x{all:unset;box-sizing:border-box;position:absolute;top:-1px;right:-1px;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;background:#1c1a27;border:1px solid #3b3850;color:#e5e3f0;font-size:16px;z-index:2}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-x:hover{background:#a855f7;color:#fff}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-x:focus-visible{outline:2px solid #a855f7}
+@media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx.mse{grid-template-columns:minmax(0,1fr)}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx.mse>.mse-bar{flex-direction:column!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-bar>*{border-right:0!important;border-bottom:1px solid #24222f!important;flex:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-col{height:auto;min-height:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr table.mxd tr>:nth-child(6){display:table-cell}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr table.mxd tr>:is(:nth-child(1),:nth-child(5)){display:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-wr :is(th,td){padding-left:3px!important;padding-right:3px!important;font-size:11.5px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m{grid-template-columns:46px minmax(0,1fr) auto;padding:10px 12px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sq{grid-column:2/-1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-ov{padding:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-box{min-height:100%;padding:44px 8px 12px;border:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-box .cd-grid{grid-template-columns:1fr}}
+@media (min-width:901px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-ov{top:56px;padding-top:24px}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse-ov2{padding-top:44px}}
 </style><style id="polish">/* rev405 polish: phone top bar, long brawler names in set cards, compact Match Selector filters */
 @media (max-width:700px){
 html body #fstrip:not(#_a):not(#_b):not(#_c){flex-wrap:wrap!important;gap:8px!important}
