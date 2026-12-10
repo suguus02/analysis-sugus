@@ -3353,7 +3353,10 @@ $('detailpanel').addEventListener('click',e=>{
   const mtc=e.target.closest('[data-mt]');if(mtc){msTeam=mtc.dataset.mt;msTeamLbl=mtc.dataset.mtl||'';if(!msTeam)mxSelK='';rivalSel=0;mxOpen=0;renderDetail();return}
   const dt=e.target.closest('[data-dt]');if(dt){dateTeam=dt.dataset.dt;dateSel=null;rivalSel=0;calMonth=null;renderDetail();return}
   const ri=e.target.closest('[data-ri]');if(ri){rivalSel=+ri.dataset.ri;renderDetail();const t=document.querySelector('.mviewrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});return}
-  const dy=e.target.closest('[data-day]');if(dy){dateSel=dy.dataset.day;rivalSel=+(dy.dataset.lri||0);calMonth=dateSel.slice(0,7);calOpen=false;const fromList=!!dy.closest('.recent');renderDetail();if(fromList){const t=document.querySelector('.mpickrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}return}
+  const dy=e.target.closest('[data-day]');if(dy){dateSel=dy.dataset.day;rivalSel=+(dy.dataset.lri||0);calMonth=dateSel.slice(0,7);calOpen=false;const fromList=!!dy.closest('.recent');
+    // a match of "Latest scrims": open that match (the one with that set), not the first of the day
+    if(fromList&&dy.dataset.lsi!==undefined&&dy.dataset.lsi!==''){const id=+dy.dataset.lsi;let x=null;try{x=mxMatches(dateSel,msTeam||'').find(q=>q.sets.some(z=>z.m.i===id))}catch(er){}
+      if(x){msOff='';mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;CDK=null;mxAdoptTeam(x);msPop=''}}renderDetail();if(fromList){const t=document.querySelector('.mpickrow');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}return}
   const co=e.target.closest('[data-calopen]');if(co){calOpen=!calOpen;if(co.closest('.msbar')){msPop='';if(msPaintPops())return}renderDetail();return}
   const cl=e.target.closest('[data-cal]');if(cl&&!cl.disabled){const [y,m]=calMonth.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+(+cl.dataset.cal),1));calMonth=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');renderDetail();return}
 });
@@ -6605,7 +6608,7 @@ function recentHTML(team,mf){
   const rows=dts.map(x=>{const L=Engine.dayMatches(ds,DB,team,x.d,mf).filter(r=>r.w+r.l+r.d>0).sort((a,b)=>a.first-b.first);
     const ts=L.flatMap(r=>r.sets.filter(s=>!s.s&&s.t!=null).map(s=>s.t)),h0=ts.length?hr(Math.min(...ts)):null,h1=ts.length?hr(Math.max(...ts)):null;
     const hrs=h0==null?'':h0===h1?h0+'h':h0+'h – '+h1+'h';
-    const cells=L.map((r,k)=>{const [c]=outcome(r.w,r.l);return `<span class="lsc ${c}${r.tour?' tour':''}${x.d===dateSel&&k===rivalSel?' sel':''}" data-day="${x.d}" data-lri="${k}" title="${r.tour?'Tournament · ':''}Open this match${r.start!=null?' · from '+clk(r.start):''}">${r.tour?'<em class="lsc-t">T</em>':''}${r.named?logo(r.name,'l28')+`<span class="lsn">${esc(r.name)}</span>`:`<span class="stack">${r.players.map(p=>`<span>${esc(p)}</span>`).join('')}</span>`}<b>${r.w}-${r.l}</b></span>`}).join('');
+    const cells=L.map((r,k)=>{const [c]=outcome(r.w,r.l);return `<span class="lsc ${c}${r.tour?' tour':''}${x.d===dateSel&&k===rivalSel?' sel':''}" data-day="${x.d}" data-lri="${k}" data-lsi="${r.sets[0]?r.sets[0].i:''}" title="${r.tour?'Tournament · ':''}Open this match${r.start!=null?' · from '+clk(r.start):''}">${r.tour?'<em class="lsc-t">T</em>':''}${r.named?logo(r.name,'l28')+`<span class="lsn">${esc(r.name)}</span>`:`<span class="stack">${r.players.map(p=>`<span>${esc(p)}</span>`).join('')}</span>`}<b>${r.w}-${r.l}</b></span>`}).join('');
     return `<div class="lsrow"><div class="lsd" data-day="${x.d}" title="Open this day"><b>${fmtDate(x.d)}</b><small>${hrs}</small></div><div class="lscells">${cells}</div></div>`}).join('');
   return `<div class="recent"><div class="ttl" style="margin-top:0">Latest scrims · last ${dts.length} days played${mf?' · selected maps only':''}</div><div class="lslist">${rows||'<p class="msg">No sets</p>'}</div></div>`;
 }
