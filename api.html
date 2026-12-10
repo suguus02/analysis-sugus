@@ -95,10 +95,48 @@ window.SEASONS={'2027':window.API_SHEET_ID,'2026':'14y0dpUa1GM2qlavmagSzsJmO8CPX
 window.SEASON=(function(){try{var v=localStorage.getItem('tvt:season');return window.SEASONS[v]?v:window.SEASON_NOW}catch(e){return window.SEASON_NOW}})();
 window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASON!==window.SEASON_NOW;
 
-/* ACCESS: the page asks for a username that must be in the USUARIOS tab of the sheet (column A, header in A1).
-   It only keeps out people who just have the link: it is not real security (the code and the sheet link are public). */
+/* ACCESS: accounts of Supabase (rev412). Every table checks the session in the database (RLS), so without an account the page shows nothing. */
 (function(){
-  var KEY='tvt:user',TAB='USUARIOS',H=document.documentElement;H.classList.add('gated');
+  // ---- rev412: accounts live in Supabase (Authentication). Username + password -> a Supabase session (access token for 1 hour + refresh token).
+  // The access token goes on every read of Supabase (Authorization) and, until the Sheet programs are retired, on every call to the Apps Script (session).
+  var SK='tvt:sess',RK='tvt:role',BK='tvt:sb',SBU='https://bwwboxtbmpfkwzathwrk.supabase.co',SBK='sb_publishable_BO-RohlieDUKF4y3jX-Mqw_v0hIqjq6';
+  window.__SB={url:SBU,key:SBK};
+  var gs=function(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},ss=function(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch(e){}};
+  // the username is kept as the e-mail <username>@sugus.invalid (nothing is ever sent there); odd letters go as hex (x--<hex>). Same rule as the "cuentas" function.
+  var correo=function(n){var u=String(n||'').trim().toLowerCase();
+    if(/^[a-z0-9](?:[a-z0-9_-]|\.(?!\.))*$/.test(u)&&u.indexOf('--')<0&&u.slice(-1)!=='.'&&u.length<=40)return u+'@sugus.invalid';
+    var b=new TextEncoder().encode(u),h='';for(var i=0;i<b.length;i++)h+=('0'+b[i].toString(16)).slice(-2);return 'x--'+h+'@sugus.invalid'};
+  var sesGet=function(){try{var o=JSON.parse(gs(BK)||'null');return o&&o.a&&o.r?o:null}catch(e){return null}};
+  var sesPut=function(j){var o={a:j.access_token,r:j.refresh_token,e:Date.now()+((+j.expires_in||3600)-30)*1000};ss(BK,JSON.stringify(o));ss(SK,o.a);return o};
+  var sesEnd=function(){ss(BK,'');ss(SK,'');ss(RK,'')};
+  var auth=function(grant,body){return fetch(SBU+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(j){j.__s=r.status;return j})})};
+  // a valid access token ('' = not signed in). Refreshed shortly before it runs out; one refresh at a time.
+  var REF=null;
+  window.__sbTok=function(){var o=sesGet();if(!o)return Promise.resolve('');if(o.e-Date.now()>120000)return Promise.resolve(o.a);
+    if(!REF)REF=auth('refresh_token',{refresh_token:o.r}).then(function(j){REF=null;if(j.access_token)return sesPut(j).a;
+        if(j.__s===400||j.__s===401){var cur=sesGet();if(cur&&cur.r===o.r){sesEnd();location.reload()}return ''}return o.a})
+      .catch(function(){REF=null;return o.a});
+    return REF};
+  window.__sbHead=function(extra){return window.__sbTok().then(function(t){return Object.assign({apikey:SBK,Authorization:'Bearer '+(t||SBK)},extra||{})})};
+  // Accounts screen (admins): list and role in SQL (cuentas_lista, cuenta_rol); create / new password / delete in the Supabase function "cuentas"
+  window.__accCall=function(action,o){o=o||{};
+    var go=function(path,body){return window.__sbHead({'Content-Type':'application/json'}).then(function(h){return fetch(SBU+path,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'})})
+      .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}return {s:r.status,ok:r.ok,j:j}})})};
+    var bad=function(x){return {ok:false,error:x.s===404?'nofn':(x.j&&(x.j.message||x.j.error))||('error '+x.s)}};
+    if(action==='acc_list')return go('/rest/v1/rpc/cuentas_lista').then(function(x){return x.ok&&x.j?{ok:true,users:x.j.users||[],me:x.j.me,old:x.j.old||[]}:bad(x)});
+    if(action==='acc_role')return go('/rest/v1/rpc/cuenta_rol',{p_usuario:o.name,p_rol:o.role}).then(function(x){return x.ok?{ok:true}:bad(x)});
+    return go('/functions/v1/cuentas',Object.assign({action:action},o)).then(function(x){return x.j&&typeof x.j.ok==='boolean'?x.j:bad(x)})};
+  var yo=function(t){return fetch(SBU+'/rest/v1/rpc/yo',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:'{}',cache:'no-store'})
+    .then(function(r){if(r.status===401||r.status===403)return {gone:1};if(!r.ok)return null;return r.json().then(function(j){return j||{none:1}})})};
+  // keep the session fresh while the page is open (other code reads tvt:sess directly)
+  setInterval(function(){var o=sesGet();if(o&&o.e-Date.now()<600000)window.__sbTok()},60000);
+  // every call to the Apps Script carries the session of whoever is signed in
+  (function(){var of=window.fetch;window.fetch=function(u,o){try{if(o&&String(o.method).toUpperCase()==='POST'&&/script\.google(usercontent)?\.com\/macros/.test(String(u&&u.url||u))&&typeof o.body==='string'&&o.body.charAt(0)==='{'){var self=this;
+      return window.__sbTok().then(function(t){var b=JSON.parse(o.body);if(t)b.session=t;return of.call(self,u,Object.assign({},o,{body:JSON.stringify(b)}))})}}catch(e){}
+    return of.apply(this,arguments)}})();
+  // ---- the sign-in screen (tests skip from here on: the session helpers above stay)
+  var KEY='tvt:user',H=document.documentElement;H.classList.add('gated');
   var st=document.createElement('style');st.textContent='html.gated body>*:not(#gate){visibility:hidden!important}html.gated body{overflow:hidden!important}'+
     '#gate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 30%,#1d1730,#0b0a10 70%);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;color:#e5e3f0}'+
     '#gate .gbox{width:min(360px,90vw);background:#121118;border:1px solid #2a2838;border-radius:16px;padding:28px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}'+
@@ -108,50 +146,37 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
     '#gate .gerr{min-height:18px;margin-top:10px;font-size:12.5px;color:#f87171}#gate .ghelp{margin-top:6px;font-size:12px;color:#6e6a85}#gate p{line-height:1.5}#gate .gwait{color:#8e8ab0;font-size:13px}';
   document.head.appendChild(st);
   var get=function(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}},set=function(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY)}catch(e){}};
-  var norm=function(x){return String(x||'').trim().toLowerCase()};
-  function csv(t){var rows=[],r=[],f='',q=false;for(var i=0;i<t.length;i++){var c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f!==''||r.length){r.push(f);rows.push(r)}return rows}
-  // ---- rev149: accounts with username + password (checked by the Apps Script). Old list (USUARIOS) only while the new code is not in the sheet yet.
-  var SK='tvt:sess',RK='tvt:role';
-  // rev242: the sheet is private, so every call to the Apps Script carries the session of whoever is signed in
-  (function(){var of=window.fetch;window.fetch=function(u,o){try{if(o&&String(o.method).toUpperCase()==='POST'&&/script\.google(usercontent)?\.com\/macros/.test(String(u&&u.url||u))&&typeof o.body==='string'&&o.body.charAt(0)==='{'){var b=JSON.parse(o.body);if(!b.session){var t=localStorage.getItem('tvt:sess');if(t){b.session=t;o=Object.assign({},o,{body:JSON.stringify(b)})}}}}catch(e){}return of.apply(this,arguments.length>1?[u,o]:arguments)}})();
-  var gs=function(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},ss=function(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch(e){}};
-  var oldList=function(){return fetch('https://docs.google.com/spreadsheets/d/'+window.API_SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(TAB)+'&range=A1:A1000&headers=0',{cache:'no-store'})
-    .then(function(r){return r.text()}).then(function(t){if(/^\s*</.test(t))throw 0;var R=csv(t);if(!R.length||!/^(usuarios?|users?|username)$/i.test(String(R[0][0]||'').trim()))throw 0;
-      var S={};R.slice(1).forEach(function(x){var n=norm(x[0]);if(n)S[n]=String(x[0]).trim()});return S})};
-  var cfgP=function(){return new Promise(function(res){var n=0;(function w(){var c=null;try{c=window.__uxCfg&&window.__uxCfg()}catch(e){}if(c&&c.url)res(c);else if(++n>150)res(null);else setTimeout(w,100)})()})};
-  var call=function(o){return cfgP().then(function(c){if(!c)throw new Error('nocfg');o.token=c.token;return fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)}).then(function(r){return r.json()})})};
-  window.__accCall=function(action,o){o=o||{};o.action=action;o.session=gs(SK);return call(o)};
-  var tokExp=function(t){try{var p=atob(String(t).split('.')[0].replace(/-/g,'+').replace(/_/g,'/'));return +p.split('|')[2]||0}catch(e){return 0}};
-  var legacy=function(o){return o&&(o.error==='setup'||o.error==='unknown action')};
   function open_(name,role){set(name);ss(RK,role||'');H.classList.remove('gated');var g=document.getElementById('gate');if(g)g.remove();window.__USER=name;window.__ROLE=role||'';try{track(name)}catch(e){}
     var put=function(){var host=document.querySelector('header.hero .herotext');if(!host){setTimeout(put,500);return}var u=document.getElementById('userBadge');if(!u){u=document.createElement('div');u.id='userBadge';host.appendChild(u)}
       u.style.cssText='margin-top:6px;font-size:12px;color:#9a97ad';
       u.innerHTML='👤 '+String(window.__USER).replace(/</g,'&lt;')+(window.__ROLE==='Admin'?' · <a href="#" data-acc style="color:#c4b5fd">Accounts</a>':'')+' · <a href="#" data-out style="color:#c4b5fd">log out</a>';
       u.querySelector('[data-out]').onclick=function(e){e.preventDefault();window.uxLogout()};var A=u.querySelector('[data-acc]');if(A)A.onclick=function(e){e.preventDefault();if(window.accOpen)window.accOpen()}};put();window.__badge=put}
+  // sign in: password grant, then "who am I" (username and role). An account without a profile has no access.
+  window.__sbLogin=function(n,p){return auth('password',{email:correo(n),password:p}).then(function(j){
+      if(!j.access_token)return {ok:false,error:j.__s===429?'wait':'wrong'};var o=sesPut(j);
+      return yo(o.a).then(function(y){if(!y||!y.usuario){sesEnd();return {ok:false,error:'noaccess'}}return {ok:true,user:y.usuario,role:y.rol}})})};
   function show(){var g=document.createElement('div');g.id='gate';document.body.appendChild(g);
     var form=function(msg){g.innerHTML='<form class="gbox" autocomplete="on"><h1>ANALYSIS SUGUS</h1><p>Brawl Stars scouting and draft analysis for the team.<br>Sign in with the account your admin gave you.</p><input type="text" name="username" autocomplete="username" placeholder="Username" spellcheck="false" autocapitalize="off"><input type="password" name="password" autocomplete="current-password" placeholder="Password" style="margin-top:10px"><button type="submit">Sign in</button><div class="gerr">'+(msg||'')+'</div><div class="ghelp">No account or lost password? Ask your team admin for one.</div></form>';
       var f=g.querySelector('form'),u=f.querySelector('[name=username]'),pw=f.querySelector('[name=password]'),err=f.querySelector('.gerr'),btn=f.querySelector('button');
       u.value=get();setTimeout(function(){(u.value?pw:u).focus()},50);
       f.onsubmit=function(e){e.preventDefault();var n=u.value.trim();if(!n){u.focus();return}btn.disabled=true;err.textContent='';btn.textContent='Checking…';
-        call({action:'login',user:n,pass:pw.value}).then(function(o){
-          if(o&&o.ok){ss(SK,o.token);open_(o.user,o.role);return}
-          if(legacy(o))return oldList().then(function(S){if(S[norm(n)])open_(S[norm(n)],'');else throw 1});
-          err.textContent=o&&o.error==='wait'?'Too many wrong tries. Wait 10 minutes and try again.':'Wrong username or password.';pw.select()})
-        .catch(function(){err.textContent='Could not check your account (no connection, or this username is not on the list). Try again.'})
+        window.__sbLogin(n,pw.value).then(function(o){
+          if(o.ok){open_(o.user,o.role);return}
+          err.textContent=o.error==='wait'?'Too many tries. Wait a few minutes and try again.':o.error==='noaccess'?'This account has no access to the page. Ask your team admin.':'Wrong username or password.';pw.select()})
+        .catch(function(){err.textContent='Could not check your account (no connection). Try again.'})
         .then(function(){btn.disabled=false;btn.textContent='Sign in'})}};
-    var tok=gs(SK),saved=get();
-    // signed in before: enter straight away and check the session in the background
-    if(tok&&tokExp(tok)>Date.now()&&saved){open_(saved,gs(RK));
-      call({action:'me',session:tok}).then(function(o){if(o&&o.ok){set(o.user);ss(RK,o.role);window.__USER=o.user;window.__ROLE=o.role;if(window.__badge)window.__badge()}
-        else if(o&&o.error==='session'){ss(SK,'');ss(RK,'');location.reload()}}).catch(function(){});return}
-    if(tok)ss(SK,'');
-    // old access (username only) while the sheet has no accounts yet
-    if(saved){g.innerHTML='<div class="gbox"><h1>ANALYSIS SUGUS</h1><p class="gwait">Checking access…</p></div>';
-      call({action:'me',session:''}).then(function(o){if(legacy(o))return oldList().then(function(S){if(S[norm(saved)])open_(S[norm(saved)],'');else{set('');form()}});form()}).catch(function(){form()});return}
+    var o=sesGet(),saved=get();
+    // signed in before: enter straight away and check the session in the background (role changes are picked up here)
+    if(o&&saved){open_(saved,gs(RK));
+      window.__sbTok().then(function(t){if(!t)return;return yo(t).then(function(y){
+        if(y&&y.usuario){set(y.usuario);ss(RK,y.rol);window.__USER=y.usuario;window.__ROLE=y.rol;if(window.__badge)window.__badge()}
+        else if(y&&(y.none||y.gone)){sesEnd();location.reload()}})}).catch(function(){});return}
+    // a session of the old accounts (before rev412) is not valid any more: sign in again
+    if(gs(SK)&&!o){ss(SK,'');ss(RK,'')}
     form()}
   if(document.body)show();else document.addEventListener('DOMContentLoaded',show);
-  window.uxLogout=function(){set('');ss(SK,'');ss(RK,'');location.reload()};
-  // ---- visits: who uses the page, when, for how long and which tabs/teams (ACCESOS tab of the sheet)
+  window.uxLogout=function(){var o=sesGet();if(o)fetch(SBU+'/auth/v1/logout',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+o.a},keepalive:true}).catch(function(){});set('');sesEnd();location.reload()};
+  // ---- visits: who uses the page, when, for how long and which tabs/teams (table accesos in Supabase; Accounts shows them)
   function track(name){
     var dev=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'Móvil':'Ordenador';
     var S=null,lastAct=Date.now(),lastSent='',hiddenAt=0;
@@ -163,11 +188,12 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
     var look=function(){try{if(!window.__uxState)return;var x=window.__uxState(),v=x.view,t=x.tab;
         add(S.tabs,v==='stats'?(LBL[t]||t):(VIEW[v]||v));add(S.teams,x.team)}catch(e){}};
     var send=function(beacon){try{
-        var c=window.__uxCfg?window.__uxCfg():null;if(!c||!c.url)return;
-        var body={token:c.token,action:'visit',user:name,sid:S.sid,start:S.start,mins:S.mins,tabs:S.tabs.join(', '),teams:S.teams.join(', '),device:dev},k=JSON.stringify([body.mins,body.tabs,body.teams]);
-        if(k===lastSent)return;lastSent=k;var js=JSON.stringify(body);
-        if(beacon&&navigator.sendBeacon)navigator.sendBeacon(c.url,new Blob([js],{type:'text/plain;charset=utf-8'}));
-        else fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:js}).catch(function(){})}catch(e){}};
+        var body={p_sid:S.sid,p_entrada:S.start,p_minutos:S.mins,p_pestanas:S.tabs.join(', '),p_equipos:S.teams.join(', '),p_dispositivo:dev},k=JSON.stringify([body.p_minutos,body.p_pestanas,body.p_equipos]);
+        if(k===lastSent)return;lastSent=k;
+        // leaving the page: no time to refresh the session, the current token goes as it is (keepalive lets the request finish after the page closes)
+        var post=function(h){return fetch(SBU+'/rest/v1/rpc/visita',{method:'POST',headers:h,body:JSON.stringify(body),keepalive:true}).catch(function(){})};
+        if(beacon){var o=sesGet();if(o)post({apikey:SBK,Authorization:'Bearer '+o.a,'Content-Type':'application/json'})}
+        else window.__sbHead({'Content-Type':'application/json'}).then(post).catch(function(){})}catch(e){}};
     ['pointerdown','keydown','wheel','touchstart','scroll'].forEach(function(ev){addEventListener(ev,function(){lastAct=Date.now()},{passive:true,capture:true})});
     // every 15 s: note the tab; a minute counts as used if the page is visible and was touched in the last 2 minutes
     var ticks=0;setInterval(function(){if(document.hidden)return;look();ticks++;if(ticks%4===0&&Date.now()-lastAct<120000)S.mins++;if(ticks%8===0)send(false)},15000);
@@ -185,13 +211,12 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
   function csv(t){return t.split('\n').map(function(l){return l.replace(/^"|"$/g,'').split('","')})}
   // rev337: the badge reads Supabase (the games are collected there every 2 min), not the sheet
   function pinta(){
-    var U='https://bwwboxtbmpfkwzathwrk.supabase.co',K='sb_publishable_BO-RohlieDUKF4y3jX-Mqw_v0hIqjq6',tok='';try{tok=localStorage.getItem('tvt:sess')||''}catch(e){}
-    var H={apikey:K,Authorization:'Bearer '+K};if(tok)H['x-sesion']=tok;
-    Promise.all([
+    var U=window.__SB.url;
+    window.__sbHead().then(function(H){var tok=H.Authorization!=='Bearer '+window.__SB.key;return Promise.all([
       fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
       // rev396: the total comes from the per-day counts (contar_partidas), not from counting the whole table (0.2-5 s, and it slowed the page's own reads)
       tok?fetch(U+'/rest/v1/rpc/contar_partidas?desde=2000-01-01&corte='+encodeURIComponent(new Date().toISOString()),{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&typeof j.total==='number'?j.total:null}).catch(function(){return null}):Promise.resolve(null)
-    ]).then(function(x){
+    ])}).then(function(x){
       var L=x[0]&&x[0][0],tot=x[1];
       var host=document.querySelector('header.hero .herotext')||document.body,b=document.getElementById('apiBadge');
       if(!b){b=document.createElement('div');b.id='apiBadge';host.appendChild(b)}
@@ -2284,8 +2309,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&gbPop)gbClose()});
 // ---------- detail: brawlers, combos, rivals, matches by date ----------
 let tfs={own:{n:1,k:''},enemy:{n:1,k:''}};
 /* ===== STATE MAP (read this before changing how the page remembers things) =====
-   1. ACCESS      (first <script>)   no session -> form -> signed in (token in tvt:sess, name tvt:user, role tvt:role) -> background check "me" -> ok | session ended (reload to form).
-                                      While the sheet has no accounts ("setup" / "unknown action") it falls back to the old USUARIOS list.
+   1. ACCESS      (first <script>)   no session -> form -> Supabase account (session in tvt:sb, access token copied to tvt:sess, name tvt:user, role tvt:role)
+                                      -> background check rpc "yo" -> ok | account gone (reload to form). window.__sbTok()/__sbHead() give a fresh token.
    2. TEAMS       scope = one | pair | pool  with oneTeam / sel.a + sel.b / poolTeams. Saved in tvt:selT (and tvt:sel). Only setSelTeams() and the pickers may change it:
                   a team that is missing for a moment must NOT overwrite the choice (see SEL_KEEP and curOne()). A shared link (#v=…) is applied once and then removed from the address.
    3. WHERE       view (stats, draft, pred, suggest, check, bal, worlds) + tab (Team Stats tabs) + per-tab sub state (TSS, PP.view, SC.*). renderDetail() is the single repaint.
@@ -3426,8 +3451,8 @@ const SB={url:'https://bwwboxtbmpfkwzathwrk.supabase.co',key:'sb_publishable_BO-
 // Choosing an older period downloads the missing days at that moment.
 SB.DAYS=60;SB.from=(()=>{const d=new Date(Date.now()-SB.DAYS*864e5).toISOString().slice(0,10);let f='';try{f=localStorage.getItem('tvt:from')||''}catch(e){}f=String(f).replace(/"/g,'');return /^\d{4}-\d\d-\d\d$/.test(f)&&f<d?f:d})();
 SB.flt=()=>'day=gte.'+SB.from;
-// rev319: the games are private — every read carries the page session (x-sesion); Supabase checks it. A session it does not accept -> Google Sheets as before
-let SB_CHK=null;const sbTok=()=>{try{return localStorage.getItem('tvt:sess')||''}catch(e){return ''}};
+// rev319/rev412: the games are private — every read carries the account session (Authorization); Supabase checks it. A session it does not accept -> Google Sheets as before
+let SB_CHK=null;
 const sbDay=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||'');return m?(+m[3])+'-'+(+m[2])+'-'+m[1]:''};
 const sbUtc=u=>{if(!u)return '';const t=Date.parse(u);return isNaN(t)?'':new Date(t).toISOString().replace('.000Z','Z')};
 if(SB.on){const _tr=GV.tabRows,_ct=GV.count,_cf=GV.config;
@@ -4175,10 +4200,10 @@ async function gviz(params){
   const txt=await res.text();
   if(!res.ok||/^\s*</.test(txt))throw {code:'gviz_private',message:'HTTP '+res.status}
   return csvParse(txt)}
-async function sbGet(path,extra){const tok=sbTok();
-  if(!SB_CHK)SB_CHK=fetch(SB.url+'/rest/v1/rpc/sesion_ok',{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},body:JSON.stringify({tok}),cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+async function sbGet(path,extra){const h=await window.__sbHead();   // rev412: the Supabase session (account) goes as Authorization
+  if(!SB_CHK)SB_CHK=fetch(SB.url+'/rest/v1/rpc/sesion_peticion',{method:'POST',headers:Object.assign({},h,{'Content-Type':'application/json'}),body:'{}',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   // rev396: the read goes out at the same time as the session check (Supabase checks the session on every read anyway), not after it
-  const [ok,r]=await Promise.all([SB_CHK,fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key},tok?{'x-sesion':tok}:{},extra||{}),cache:'no-store'})]);
+  const [ok,r]=await Promise.all([SB_CHK,fetch(SB.url+'/rest/v1/'+path,{headers:Object.assign({},h,extra||{}),cache:'no-store'})]);
   if(ok===false)throw new Error('Supabase session');if(!r.ok&&r.status!==206)throw new Error('Supabase '+r.status);return r}
 // rev380: the counts come from contar_partidas (Supabase keeps the number of games of each day, so nothing goes over the whole table and the 3 s limit is never reached).
 // If that function is not in Supabase (yet), the page counts the rows as before.
@@ -5968,7 +5993,7 @@ function cxRow(r,keep,k){if(!CX.list.length)return r;if(CX.hide[k]&&!keep)return
   const CE=CX.cell[k];if(CE){if(o===r)o=r.slice();for(const col in CE){const ri=GM_COLRAW[col];if(ri==null)continue;let v=CE[col];if(+col===0){const m=/^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(v);if(m)v=(+m[1])+'-'+(+m[2])+'-'+m[3]}else if(+col===24){if(/^\d{1,2}:\d\d$/.test(v))v=v.padStart(5,'0')+':00'}else if([5,7,9,14,16,18].includes(+col))v=String(v).toUpperCase();o[ri]=v}}
   if(CX.set[k]){if(o===r)o=r.slice();o[40]='SET'}return o}
 async function cxLoad(){if(!SB||!SB.on)return CX;try{const r=await sbGet('cambios?select=*&order=id.asc');const L=await r.json();if(Array.isArray(L)){CX=cxIdx(L);try{localStorage.setItem('tvt:cx',JSON.stringify(L))}catch(e){}}}catch(e){}return CX}
-async function sbSend(method,path,body,extra){const tok=sbTok();const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:Object.assign({apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},tok?{'x-sesion':tok}:{},extra||{}),body:body==null?undefined:JSON.stringify(body),cache:'no-store'});
+async function sbSend(method,path,body,extra){const h=await window.__sbHead({'Content-Type':'application/json'});const r=await fetch(SB.url+'/rest/v1/'+path,{method,headers:Object.assign(h,extra||{}),body:body==null?undefined:JSON.stringify(body),cache:'no-store'});
   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text().catch(()=>'')).slice(0,160));return r}
 // save: items [{tipo,clave,valor,info}] (upsert); drop: ids to remove. Then the page is rebuilt with the new list.
 // rev369: changes are saved one after the other (fast typing never mixes two saves); with keys, only those rows are drawn again
@@ -12494,7 +12519,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   if(!go()){const t=setInterval(()=>{if(go())clearInterval(t)},200)}})();
 </script>
 <script>
-/* rev149: Accounts — only admins (the Apps Script checks the role on every action) */
+/* rev149/rev412: Accounts — only admins (Supabase checks the role on every action: SQL cuentas_lista / cuenta_rol and the function "cuentas") */
 (function(){
   var A={users:[],me:'',busy:false,msg:'',err:'',ask:null,pw:null,newOpen:false};
   var e_=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
@@ -12538,10 +12563,11 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
     o.innerHTML='<div class="ac-w"><div class="ac-top"><h2>Accounts</h2><small>only admins see this · '+A.users.length+' account'+(A.users.length===1?'':'s')+'</small><button class="ac-new" data-accnew>+ New account</button><button class="ac-x" data-accclose>Close</button></div>'+
       (A.err?'<div class="ac-msg bad">'+e_(A.err)+'</div>':A.msg?'<div class="ac-msg ok">'+e_(A.msg)+'</div>':'')+pw+nb+
       '<div class="ac-card"><table><tr><th>USER</th><th>ROLE</th><th>LAST CONNECTED</th><th>LAST SESSION</th><th>THIS WEEK</th><th></th></tr>'+(A.users.length?A.users.map(row).join(''):'<tr><td colspan="6" style="color:#8e8ab0">'+(A.busy?'Loading…':'No accounts')+'</td></tr>')+'</table></div>'+
+      (A.old&&A.old.length?'<div class="ac-box" style="max-width:none;margin:16px 0 0"><h3>Accounts of the old sign-in · '+A.old.length+'</h3><p>They do not work any more. Create the ones you still need: each gets a new password.</p><div class="acts" style="justify-content:flex-start">'+A.old.map(function(x){return '<button class="btn" data-accold="'+e_(x.name)+'" data-accoldrole="'+e_(x.role)+'">+ '+e_(x.name)+' <small style="display:inline;color:#8e8ab0">'+e_(x.role)+'</small></button>'}).join('')+'</div></div>':'')+
       '<p class="ac-note">Everyone sees the whole page. Only admins see Accounts. Times are in your time zone. A minute counts when the page is open and used.</p></div>';
     var n=o.querySelector('[data-accnewname]');if(n)n.focus()}
-  var errTxt=function(o){var x=o&&o.error;return x==='not admin'?'Only admins can do this.':x==='session'?'Your session ended. Sign in again.':x==='unknown action'||x==='setup'?'Paste the new code in Apps Script, deploy a new version and use the menu "8. Cuentas de la página" first.':x||'No connection. Try again.'};
-  function load(){A.busy=true;paint();window.__accCall('acc_list').then(function(o){A.busy=false;if(o&&o.ok){A.users=o.users||[];A.me=o.me||window.__USER;A.err=''}else A.err=errTxt(o);paint()}).catch(function(){A.busy=false;A.err=errTxt(null);paint()})}
+  var errTxt=function(o){var x=o&&o.error;return x==='not admin'?'Only admins can do this.':x==='session'?'Your session ended. Sign in again.':x==='nofn'?'The "cuentas" function is not in Supabase yet (Edge Functions).':x||'No connection. Try again.'};
+  function load(){A.busy=true;paint();window.__accCall('acc_list').then(function(o){A.busy=false;if(o&&o.ok){A.users=o.users||[];A.old=o.old||[];A.me=o.me||window.__USER;A.err=''}else A.err=errTxt(o);paint()}).catch(function(){A.busy=false;A.err=errTxt(null);paint()})}
   function act(action,data,ok){A.err='';A.msg='Saving…';paint();window.__accCall(action,data).then(function(o){A.msg='';if(o&&o.ok){ok(o);load()}else{A.err=errTxt(o);paint()}}).catch(function(){A.msg='';A.err=errTxt(null);paint()})}
   // first visit: three lines on what this page is and where to start (closed for good with "Got it")
   (function hello(n){return;/* rev244: replaced by the guided tour */try{var u=window.__USER;if(!u){if(n<60)setTimeout(function(){hello(n+1)},1000);return}if(localStorage.getItem('tvt:hello:'+u))return;var d=document.getElementById('detail');if(!d||!d.parentNode){if(n<60)setTimeout(function(){hello(n+1)},1000);return}
@@ -12551,7 +12577,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   var close=function(){ov().classList.remove('on');document.body.style.overflow=''};
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&document.getElementById('accOv')&&ov().classList.contains('on'))close();if(ev.key==='Enter'&&ev.target.matches&&ev.target.matches('[data-accnewname]')){var b=document.querySelector('[data-acccreate]');if(b)b.click()}});
   document.addEventListener('change',function(ev){var t=ev.target;if(!t.matches||!t.matches('[data-accrole]'))return;var name=t.dataset.accrole,role=t.value;act('acc_role',{name:name,role:role},function(){A.msg=name+' is now '+role})});
-  document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('#accOv [data-accclose],#accOv [data-accnew],#accOv [data-accnewno],#accOv [data-acccreate],#accOv [data-accpass],#accOv [data-accdel],#accOv [data-accyes],#accOv [data-accno],#accOv [data-acccopy],#accOv [data-accpwok]');
+  document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('#accOv [data-accclose],#accOv [data-accnew],#accOv [data-accnewno],#accOv [data-acccreate],#accOv [data-accpass],#accOv [data-accdel],#accOv [data-accyes],#accOv [data-accno],#accOv [data-acccopy],#accOv [data-accpwok],#accOv [data-accold]');
     if(!t){if(ev.target&&ev.target.id==='accOv')close();return}var d=t.dataset;
     if(d.accclose!=null){close();return}
     if(d.accnew!=null){A.newOpen=true;A.pw=null;A.err='';A.msg='';paint();return}
@@ -12561,9 +12587,10 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
     if(d.accpass!=null){A.ask={name:d.accpass,what:'pass'};paint();return}
     if(d.accdel!=null){A.ask={name:d.accdel,what:'del'};paint();return}
     if(d.accno!=null){A.ask=null;paint();return}
-    if(d.accyes!=null&&A.ask){var q=A.ask;A.ask=null;if(q.what==='del')act('acc_delete',{name:q.name},function(){A.msg=q.name+' deleted'});else act('acc_pass',{name:q.name},function(o){if(o.token){try{localStorage.setItem('tvt:sess',o.token)}catch(x){}}A.pw={name:o.name,pass:o.pass}});return}
+    if(d.accyes!=null&&A.ask){var q=A.ask;A.ask=null;if(q.what==='del')act('acc_delete',{name:q.name},function(){A.msg=q.name+' deleted'});else act('acc_pass',{name:q.name},function(o){if(o.self&&window.__sbLogin)window.__sbLogin(window.__USER,o.pass);A.pw={name:o.name,pass:o.pass}});return}
     if(d.acccopy!=null&&A.pw){try{navigator.clipboard.writeText(A.pw.pass);t.textContent='Copied'}catch(x){}return}
-    if(d.accpwok!=null){A.pw=null;paint();return}});
+    if(d.accpwok!=null){A.pw=null;paint();return}
+    if(d.accold!=null){act('acc_create',{name:d.accold,role:d.accoldrole||'Player'},function(o){A.pw={name:o.name,pass:o.pass,isNew:true}});return}});
 })();
 </script>
 
