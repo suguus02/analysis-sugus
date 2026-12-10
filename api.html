@@ -9101,7 +9101,7 @@ function luApplyPool(items){
   LUREG2.P=new Set(list.filter(e=>e.reg).map(e=>e.k));
   const html=list.length?luCardsHTML('P',order.map(t=>({team:t,es:byT[t],idx:e=>LUK.P.indexOf(e.k)})),sel,all,nsel,list.length,true):'';
   const out=sel?items.filter(x=>{const k=keyOf(x);return !k||sel.has(k)}):items;
-  return {items:out,html,act:!all,pool:{order,byT,sel,all,n:list.length,nsel}};
+  return {items:out,html,act:!all,keyOf,pool:{order,byT,sel,all,n:list.length,nsel}};
 }
 function deepDive(){
   if(scope==='pair')return tsPair();
@@ -9313,7 +9313,7 @@ function tsPool(pt,label,cls,D,o){const C=tsAgg(D.items0),{pc,col,bar,top,row,no
       <label class="chk"><input type="checkbox" data-rep="1"${onlyRepeat?' checked':''}> Only repeated</label></div>
       <div class="scroll pds u-pds">${brRows(D.combos,SHOWKD?kdIndex(D.items0,o.own):null)}</div></div><div class="pdcol u-tycol"><div class="scroll pds">${D.types}</div></div></div>${D.np}`;
   else if(k==='bans')body=bnToggles('Bans of the selected teams','Bans against them')+bansHTML(label,cls,D,2,bnSum(bnSubj==='own',bnKind==='trio'));
-  else if(k==='players')body=pt.map(t=>tsHead(t)+plCards(t,'pl:'+t)).join('');
+  else if(k==='players')body=pt.map(t=>tsHead(t)+plCards(t,'pl:'+t,D.LU)).join(''); // the lineup filter of the selected teams (hero) decides which sets each team counts
   else if(k==='comps')body=`<section class="u-panel"><header><span class="u-hd">Comps</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header>
     <div class="u-cf"><div class="u-cfg2">${D.selects('Their brawlers'.replace('Their','Our'),'Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div>
       <div class="u-cfb">${resSeg()}${D.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${D.nSingles})</label>`:''}<span class="u-cfs">${D.summary}</span></div></div>${compRows(D.log,null)}</section>`;
@@ -9354,10 +9354,12 @@ function tselPaint(){
     el.style.background=`linear-gradient(115deg,${stops.join(',')})`;if(el.classList.contains('tstrip')||el.classList.contains('phead'))el.style.borderColor=`hsl(${hs[0]},50%,42%)`;
   });
 }
-function plCards(team,key){key=key||'';
-  const mf=mapsFilter(),its=Engine.setList(ds,DB,team,mf),LU=luApply(team,its,key,!!key),keep=new Set(LU.items.map(x=>x.i));
+// PLU: the lineup filter of several teams at once (luApplyPool); without it the team's own lineup filter (key) is used
+function plCards(team,key,PLU){key=key||'';
+  const mf=mapsFilter(),its=Engine.setList(ds,DB,team,mf);
+  const LU=PLU&&PLU.pool?(()=>{const S=PLU.pool.sel,act=!!S&&!PLU.pool.all,out=act?its.filter(x=>{const k=PLU.keyOf(Object.assign({team},x));return !k||S.has(k)}):its;return {items:out,act}})():luApply(team,its,key,!!key),keep=new Set(LU.items.map(x=>x.i));
   const P=Engine.playersFor(Object.assign({},ds,{matches:ds.matches.filter(m=>keep.has(m.i))}),team,mf);
-  const PS=(LU.act?topPlayers(team,P):teamPlayers(team,P));if(!PS.length)return '<p class="msg u-none">No player tags for this team in the Picks sheet.</p>';
+  const PS=(LU.act?topPlayers(team,P):teamPlayers(team,P));if(!PS.length)return LU.act&&!keep.size?'<p class="msg u-none">No sets of this team in the selected lineups.</p>':'<p class="msg u-none">No player tags for this team in the Picks sheet.</p>';
   const pc=(w,n)=>n?Math.round(100*w/n):0,col=p=>p>=60?'#4ade80':p>=53?'#86efac':p>47?'#a8a4c8':p>40?'#fca5a5':'#f87171';
   const kdv=p=>{const t=plGameStats(team,p.tags,mf,keep).tot;return t&&t.g?(t.d?t.k/t.d:t.k):-1};PS.sort((a,b)=>kdv(b)-kdv(a));
   const cards=PS.map(p=>{const GS=plGameStats(team,p.tags,mf,keep),t=GS.tot,hs=t.g>0,L=p.list||[];
