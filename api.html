@@ -1606,6 +1606,7 @@ td.pkd{font-family:var(--mono,monospace);font-size:12px;color:#cfcce0}
     <button type="button" class="mnav" role="tab" data-view="pred" aria-selected="false"><span>Team Predictor</span><small>Win probability per map and for the whole series.</small></button>
 <button type="button" class="mnav" role="tab" data-view="bal" aria-selected="false"><span>Balance</span><small>How balance patches changed a team's picks.</small></button>
     <button type="button" class="mnav" role="tab" data-view="check" aria-selected="false"><span>Data check</span><small>Is the sheet data complete and up to date?</small></button>
+    <button type="button" class="mnav" role="tab" data-view="datos" aria-selected="false" hidden><span>Data</span><small>Edit teams and tracked players.</small></button>
     <button type="button" class="mnav" role="tab" data-view="worlds" aria-selected="false"><span>Worlds bracket</span><small>Prediction of the Worlds bracket.</small></button>
   </nav></div>
     <p class="status" id="status" role="status"></p>
@@ -1669,6 +1670,7 @@ td.pkd{font-family:var(--mono,monospace);font-size:12px;color:#cfcce0}
   </div>
   <div id="tourview" hidden></div>
   <div id="checkview" hidden></div>
+  <div id="datosview" hidden></div>
   <div id="wbview" hidden></div>
   <div id="brawlview" hidden></div>
   <div id="balview" hidden></div>
@@ -2319,7 +2321,7 @@ let tfs={own:{n:1,k:''},enemy:{n:1,k:''}};
    5. SHEET LOADS PP.st / MGBD.st: 0 never, 1 loading, 2 ok, 3 failed; reloaded at most once a minute; a load never replaces a dirty entry and never repaints while the user types (uxTyping()).
    6. WINDOWS     #gmOv (match / set), #mapov (map pickers), #accOv (accounts, admins): one at a time, Esc or the backdrop closes them.
    ============================================================================== */
-let view=['stats','draft','pred','suggest','check','bal','worlds'].includes(store.get('tvt:view'))?store.get('tvt:view'):'stats',tab='stats',statMaps=[],oneTeam=null,comboKind='duos',focus='A',scope='one',poolTeams=null,subject='own',flt={own:['','',''],enemy:['','','']},onlyRepeat=false,comboRes='all',showSingles=true,matchView='cards',dateTeam='A',dateSel=null,rivalSel=0,calMonth=null,calOpen=false,msPop='';
+let view=['stats','draft','pred','suggest','check','bal','worlds','datos'].includes(store.get('tvt:view'))?store.get('tvt:view'):'stats',tab='stats',statMaps=[],oneTeam=null,comboKind='duos',focus='A',scope='one',poolTeams=null,subject='own',flt={own:['','',''],enemy:['','','']},onlyRepeat=false,comboRes='all',showSingles=true,matchView='cards',dateTeam='A',dateSel=null,rivalSel=0,calMonth=null,calOpen=false,msPop='';
 const teamOf=s=>s==='A'?sel.a:sel.b;
 const ALL='__all__',SEL='__sel__';
 // rev259: the temporary trios saved from Rosters also show in the team panels
@@ -6959,8 +6961,8 @@ function mpkSide(m){let d=null;try{d=setDraft(m)}catch(e){}if(!d||!d.mp)return '
   if(m.a&&u===String(m.a).toUpperCase())return 'a';if(m.b&&u===String(m.b).toUpperCase())return 'b';return ''}
 function applyView(){
   document.querySelectorAll('.mnav').forEach(b=>b.setAttribute('aria-selected',(b.dataset.view===view||(b.dataset.view==='draft'&&view==='suggest'))?'true':'false'));
-  $('predview').hidden=view!=='pred';$('statsview').hidden=view!=='stats';$('tourview').hidden=view!=='tour';$('checkview').hidden=view!=='check';$('wbview').hidden=view!=='worlds';$('brawlview').hidden=view!=='brawl';$('balview').hidden=view!=='bal';$('draftview').hidden=view!=='draft'&&view!=='suggest';$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster';$('pickpanel').hidden=view==='tour'||view==='check'||view==='worlds'||view==='brawl'||view==='bal'||view==='draft'||view==='suggest'||view==='stats';
-  if(view==='check')renderCheck();if(view==='worlds')renderWB();if(view==='brawl'){renderBrawl();brLoad()}if(view==='bal')renderBal();if(view==='tour')renderTour();drSwitch();if(view==='draft'||view==='suggest')drRender();
+  $('predview').hidden=view!=='pred';$('statsview').hidden=view!=='stats';$('tourview').hidden=view!=='tour';$('checkview').hidden=view!=='check';$('datosview').hidden=view!=='datos';$('wbview').hidden=view!=='worlds';$('brawlview').hidden=view!=='brawl';$('balview').hidden=view!=='bal';$('draftview').hidden=view!=='draft'&&view!=='suggest';$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster';$('pickpanel').hidden=view==='tour'||view==='check'||view==='datos'||view==='worlds'||view==='brawl'||view==='bal'||view==='draft'||view==='suggest'||view==='stats';
+  if(view==='check')renderCheck();if(view==='datos')renderDatos();if(view==='worlds')renderWB();if(view==='brawl'){renderBrawl();brLoad()}if(view==='bal')renderBal();if(view==='tour')renderTour();drSwitch();if(view==='draft'||view==='suggest')drRender();
   $('mapsbox').hidden=view!=='pred';decorateTiles();
 }
 function blChanged(q,dt){if(!BAL||!BAL.ents)return false;if(_bchK!==BAL){_bchK=BAL;_bchM={};for(const e of BAL.ents){const k=mkey(e.br);(_bchM[k]||(_bchM[k]=[])).push(e.d)}}
@@ -8733,7 +8735,7 @@ function rsVTclear(only){const V0=rsVT(),V=only?V0.filter(v=>v.name===only):V0;r
   try{ppSbPaint()}catch(e){}}
 
 // rev233: add players / teams to the sheet from Rosters (SEGUIMIENTO and Picks), through the same web app as Draft prep
-async function rsPost(body){const cfg=drCfg();if(!cfg.url)throw new Error(window.SEASON_RO?'archived season: read only':'the web app of the sheet is not set');
+async function rsPost(body){if(window.dxAlta){const r0=await window.dxAlta(body);if(r0)return r0}const cfg=drCfg();if(!cfg.url)throw new Error(window.SEASON_RO?'archived season: read only':'the web app of the sheet is not set');
   let ses='';try{ses=localStorage.getItem('tvt:sess')||''}catch(e){}
   const j=await drSend(cfg,Object.assign({token:cfg.token,session:ses},body));
   if(!j||!j.ok){const er=j&&j.error;throw new Error(er==='already'?'already in '+(j.where||'the sheet'):er==='unknown action'?'the sheet code is not updated yet (paste Codigo.gs + Altas.gs and update the web app)':(er||'rejected'))}return j}   // key -> message after saving
@@ -10821,6 +10823,172 @@ function rpPrep(team){const lastD=FULL.matches.reduce((m,x)=>x.d>m?x.d:m,'');
   const key=`<p class="tp-key"><span class="tp-r hit"><i></i>green</span> practised before and used in the tournament · <span class="tp-r miss"><i></i>red</span> used in the tournament without practising it (0–1 times) · <span class="tp-nw">NEW</span> new pick: played 2+ times in those 2 weeks and not once in the 45 days before</p>`;
   const help=T.length?'':`<p class="msg">Add this team's tournaments in the <b>TORNEOS</b> tab of the sheet (team, tournament, start and end date, result) to compare what they practise the 2 weeks before each tournament with what they play in it.</p>`;
   return `${sum}${key}<div class="tp-wrap">${now}${cols}</div>${help}`}
+// ===== rev414: Data tab (only admins) — edit the teams of Picks and the tracked players (SEGUIMIENTO) on the page, in a grid like the sheet.
+// Saved in Supabase (SQL step 24: equipos_guardar / seguimiento_guardar, only for Admin accounts; every change goes to the history).
+// A list keeps being edited in the Sheet until "Edit here" is pressed for it (datos_editar_aqui): from then on the Sheet's tab no longer counts for it.
+const DX={sec:store.get('tvt:dxsec')==='seguimiento'?'seguimiento':'equipos',st:null,L:{},cur:{r:0,c:1},ed:null,undo:[],redo:[],msg:'',err:'',busy:false,ld:false,q:'',ask:false,bad:{}};
+const DX_REG=['NORTH AMERICA','SOUTH AMERICA','EMEA','APAC','CHINA'];
+const DX_SECS=[['equipos','Teams'],['seguimiento','Tracked players']];
+const dxTagN=x=>{let t=String(x||'').toUpperCase().replace(/\s/g,'');if(t&&t[0]!=='#')t='#'+t;return t};
+const dxTags=s=>String(s||'').split(/[\s,;]+/).filter(Boolean).map(dxTagN);
+const dxTagOk=t=>/^#[0-9A-Z]{3,14}$/.test(t);
+async function dxRpc(fn,body){const h=await window.__sbHead({'Content-Type':'application/json'});
+  const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok){const m=(j&&(j.message||j.error))||('error '+r.status);throw new Error(r.status===404?'run SQL step 24 in Supabase first':m)}return j}
+// ---- reading: the state of every list (who edits it, its version) and the rows of both lists, straight from the tables (no cache)
+async function dxLoad(force){if(DX.ld&&!force)return;DX.ld=true;DX.err='';
+  try{const r=await sbGet('datos_bloques?select=bloque,fuente,version,filas,avisos,error');const L=await r.json();const st={};for(const x of L)st[x.bloque]=x;
+    for(const n of ['equipos','jugadores','seguimiento']){DT[n]=null;DTat[n]=0}
+    const [E,J,S]=await Promise.all([dtGet('equipos'),dtGet('jugadores'),dtGet('seguimiento')]);if(!E||!J||!S)throw new Error('the lists could not be read');
+    const byId={};for(const j of J)(byId[j.equipo_id]||(byId[j.equipo_id]=[])).push(j);
+    const eq=E.slice().sort((a,b)=>a.orden-b.orden).map(e=>({id:e.id,nombre:e.nombre,torneo:e.torneo||'',region:e.region||'',estado:e.estado||'Team',sel:e.sel_orden==null?'':String(e.sel_orden),
+      pl:(byId[e.id]||[]).sort((a,b)=>a.posicion-b.posicion).map(j=>({n:j.nombre||'',t:(j.tags||[]).join(' ')}))}));
+    const sg=S.map(s=>({id:s.id,nombre:s.nombre||'',tags:(s.tags||[]).join(' '),region:s.region||'',subregion:s.subregion||'',nota:s.nota||''}));
+    DX.st=st;DX.L={equipos:{rows:eq,base:JSON.stringify(eq)},seguimiento:{rows:sg,base:JSON.stringify(sg)}};DX.undo=[];DX.redo=[];DX.ed=null}
+  catch(e){DX.err=/400/.test(String(e&&e.message))?'Run SQL step 24 in Supabase first.':'Could not read the lists ('+(e&&e.message||e)+').';DX.ld=false}
+  if(view==='datos')renderDatos()}
+// the seguimiento select needs the subregion and the note too (the rest of the page reads only name, tags and region)
+DT_Q.seguimiento='seguimiento?select=id,nombre,tags,region,subregion,nota&order=orden.asc';
+// ---- columns of each grid
+function dxCols(){if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
+  const R=(DX.L.equipos||{}).rows||[];const P=Math.max(3,...R.map(r=>r.pl.filter(p=>p.n||p.t).length))+1;const c=[{k:'sel',h:'In lists',num:1},{k:'nombre',h:'Team'}];
+  for(let i=0;i<P;i++)c.push({k:'pn'+i,h:'Player '+(i+1)},{k:'pt'+i,h:'Accounts',tg:1});
+  return c.concat([{k:'torneo',h:'Tournament'},{k:'region',h:'Region',reg:1},{k:'estado',h:'Status',opt:['Team','Tryout','Old']}])}
+function dxGet(r,k){if(/^p[nt]\d+$/.test(k)){const p=r.pl&&r.pl[+k.slice(2)];return p?(k[1]==='n'?p.n:p.t):''}
+  if(k==='ign'){const t=dxTags(r.tags)[0];return t&&FULL&&FULL.names&&FULL.names[t]||''}
+  if(k==='last'){let mx=0;for(const t of dxTags(r.tags)){const o=window.NAMEH&&window.NAMEH[t];if(o)for(const n in o)mx=Math.max(mx,o[n][1])}if(!mx)return '';const s=String(mx);return fmtDate(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8))}
+  return r[k]==null?'':String(r[k])}
+function dxSet(r,k,v){v=String(v==null?'':v);
+  if(/^p[nt]\d+$/.test(k)){const i=+k.slice(2);r.pl=r.pl||[];while(r.pl.length<=i)r.pl.push({n:'',t:''});if(k[1]==='n')r.pl[i].n=v.trim();else r.pl[i].t=dxTags(v).join(' ');
+    while(r.pl.length&&!r.pl[r.pl.length-1].n&&!r.pl[r.pl.length-1].t)r.pl.pop();return}
+  if(k==='tags')v=dxTags(v).join(' ');else if(k==='sel')v=v.replace(/[^\d]/g,'');else if(k==='estado'){const m=['Team','Tryout','Old'].find(x=>x.toLowerCase().startsWith(v.trim().toLowerCase().slice(0,2)||'#'));v=m||'Team'}
+  else if(k==='nombre'&&DX.sec==='equipos')v=v.trim().toUpperCase();else if(k==='region'||k==='torneo')v=v.trim().toUpperCase();else v=v.trim();
+  r[k]=v}
+const dxRows=()=>(DX.L[DX.sec]||{}).rows||[];
+const dxDirty=s=>{const B=DX.L[s];return !!B&&JSON.stringify(B.rows)!==B.base};
+const dxEditable=()=>DX.st&&DX.st[DX.sec]&&DX.st[DX.sec].fuente==='pagina';
+// ---- what is wrong in the grid before saving (cell -> reason); the same rules Supabase checks
+function dxCheck(){const B={},R=dxRows(),put=(r,k,m)=>{B[r+'|'+k]=m};
+  if(DX.sec==='equipos'){const nm={},tg={};R.forEach((r,i)=>{const n=r.nombre.toUpperCase();if(!n&&(r.pl.length||r.torneo||r.region))put(i,'nombre','The team has no name');else if(n&&nm[n]!=null)put(i,'nombre',n+' is already in row '+(nm[n]+1));else nm[n]=i;
+      r.pl.forEach((p,j)=>{const T=dxTags(p.t);if(T.some(t=>!dxTagOk(t)))put(i,'pt'+j,'Not a valid tag: '+T.filter(t=>!dxTagOk(t)).join(' '));else if(T.length>4)put(i,'pt'+j,'4 accounts at most');else if(p.n&&!T.length)put(i,'pt'+j,'This player has no account');
+        for(const t of T)(tg[t]||(tg[t]=new Set())).add(n)})});
+    DX.warn=Object.entries(tg).filter(([t,s])=>s.size>1).map(([t,s])=>t+' is in '+[...s].join(' and '))}
+  else{const seen={};R.forEach((r,i)=>{const T=dxTags(r.tags);if(T.some(t=>!dxTagOk(t)))put(i,'tags','Not a valid tag: '+T.filter(t=>!dxTagOk(t)).join(' '));else if(T.length>4)put(i,'tags','4 accounts at most');else if(r.nombre&&!T.length)put(i,'tags','No account');
+      for(const t of T){if(seen[t]!=null&&seen[t]!==i)put(i,'tags',t+' is also in row '+(seen[t]+1));else seen[t]=i}});DX.warn=[]}
+  DX.bad=B;return Object.keys(B).length}
+// ---- drawing
+function renderDatos(){const el=$('datosview');if(!el)return;
+  if(window.__ROLE!=='Admin'){el.innerHTML='<section class="panel dx"><p class="msg">Only admins can open this tab.</p></section>';return}
+  if(!DX.ld){el.innerHTML='<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">Loading…</span></div></section>';dxLoad();return}
+  if(DX.err&&!DX.st){el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2></div><p class="dx-err">${esc(DX.err)}</p><button type="button" class="dx-b" data-dxre>Try again</button></section>`;return}
+  const s=DX.st[DX.sec]||{},ed=dxEditable(),cols=dxCols(),R=dxRows(),nBad=ed?dxCheck():0,dirty=dxDirty(DX.sec);
+  const nav=DX_SECS.map(([k,n])=>`<button type="button" data-dxsec="${k}" class="${k===DX.sec?'on':''}"><span>${n}</span><em>${dxDirty(k)?'●':((DX.L[k]||{}).rows||[]).length}</em></button>`).join('');
+  const q=DX.q.trim().toUpperCase(),show=R.map((r,i)=>i).filter(i=>!q||JSON.stringify(R[i]).toUpperCase().includes(q));
+  const head='<tr><th class="dx-rn"></th>'+cols.map(c=>`<th>${esc(c.h)}</th>`).join('')+(ed?'<th class="dx-x"></th>':'')+'</tr>';
+  const cell=(r,i,c,j)=>{const v=dxGet(r,c.k),cur=DX.cur.r===i&&DX.cur.c===j,bad=DX.bad[i+'|'+c.k];
+    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
+    else if(c.tg)inner=v?dxTags(v).map(t=>`<span class="dx-tag${dxTagOk(t)?'':' bad'}">${esc(t)}</span>`).join(''):'';
+    else if(c.k==='sel')inner=v?`<span class="dx-sel"><i></i>${esc(v)}</span>`:'<span class="dx-sel off"><i></i>–</span>';
+    else if(c.k==='estado')inner=`<span class="dx-pill ${v==='Tryout'?'t':v==='Old'?'o':''}">${esc(v||'Team')}</span>`;
+    else inner=esc(v);
+    return `<td data-r="${i}" data-c="${j}" class="${cur?'cur':''}${c.ro?' ro':''}${bad?' bad':''}${c.k==='nombre'?' nm':''}"${bad?` title="${esc(bad)}"`:''}><div>${inner}</div></td>`};
+  const body=show.map(i=>{const r=R[i];return `<tr><td class="dx-rn">${i+1}</td>${cols.map((c,j)=>cell(r,i,c,j)).join('')}${ed?`<td class="dx-x"><button type="button" data-dxdel="${i}" title="Delete this row" aria-label="Delete row ${i+1}">✕</button></td>`:''}</tr>`}).join('');
+  const cnt=dirty?dxCount():0;
+  const top=ed?`<div class="dx-tb"><input class="dx-q" data-dxq placeholder="Search a ${DX.sec==='equipos'?'team, player':'name'} or a tag" value="${esc(DX.q)}" spellcheck="false"><span class="dx-sp"></span>
+      <button type="button" class="dx-b" data-dxadd>+ Row</button><button type="button" class="dx-b" data-dxundo${DX.undo.length?'':' disabled'}>Undo</button><button type="button" class="dx-b" data-dxredo${DX.redo.length?'':' disabled'}>Redo</button></div>`
+    :`<div class="dx-sheet"><p>${DX.sec==='equipos'?'The teams are':'The tracked players are'} still edited in the Sheet (${DX.sec==='equipos'?'Picks':'SEGUIMIENTO'} tab). From the moment you move them here, that tab stops counting for them.</p>
+      ${DX.ask?`<div class="dx-ask"><b>Move ${DX.sec==='equipos'?'the teams':'the tracked players'} to the page?</b><span>Changes made in the ${DX.sec==='equipos'?'Picks':'SEGUIMIENTO'} tab after this are not used.</span><button type="button" class="dx-b" data-dxaskno>Cancel</button><button type="button" class="dx-b p" data-dxmove>Move them</button></div>`:'<button type="button" class="dx-b p" data-dxask>Edit here from now on</button>'}</div>`;
+  const foot=ed?`<div class="dx-ft${dirty?' on':''}">${DX.err?`<span class="dx-err">${esc(DX.err)}</span>`:nBad?`<span class="dx-err">${nBad===1?'1 cell needs':nBad+' cells need'} fixing before saving (in red): ${esc(Object.values(DX.bad)[0]||'')}</span>`:DX.msg?`<span class="dx-ok">${esc(DX.msg)}</span>`:dirty?`<span>${cnt===1?'1 row changed':cnt+' rows changed'}</span>`:''}
+      ${DX.warn&&DX.warn.length?`<span class="dx-warn">${esc(DX.warn.slice(0,3).join(' · '))}${DX.warn.length>3?' · +'+(DX.warn.length-3):''}</span>`:''}<span class="dx-sp"></span>
+      <button type="button" class="dx-b" data-dxdiscard${dirty&&!DX.busy?'':' disabled'}>Discard changes</button><button type="button" class="dx-b p" data-dxsave${dirty&&!nBad&&!DX.busy?'':' disabled'}>${DX.busy?'Saving…':'Save changes'}</button></div>`:'';
+  el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">${ed?'Edited here':'Edited in the Sheet'} · ${esc(String(R.length))} ${DX.sec==='equipos'?'teams':'players'}</span></div>
+    <div class="dx-g"><nav class="dx-nav">${nav}</nav><div class="dx-body">${top}<div class="dx-wrap"><table class="dxg${ed?'':' ro'}"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="dx-empty">${q?'Nothing found':'No rows yet'}</td></tr>`}</tbody></table></div>${foot}</div></div>
+    <datalist id="dxreg">${DX_REG.map(r=>`<option value="${r}">`).join('')}</datalist></section>`;
+  if(DX.ed){const i=el.querySelector('[data-dxin]');if(i){i.focus();if(i.select&&DX.ed.sel)i.select();else if(i.setSelectionRange){const n=i.value.length;i.setSelectionRange(n,n)}}}
+  else{const c=el.querySelector('td.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest',inline:'nearest'})}}
+function dxCount(){const B=DX.L[DX.sec];if(!B)return 0;const base=JSON.parse(B.base),byId={};for(const r of base)byId[r.id]=JSON.stringify(r);let n=0;const ids=new Set();
+  for(const r of B.rows){if(r.id==null||byId[r.id]!==JSON.stringify(r))n++;if(r.id!=null)ids.add(r.id)}for(const r of base)if(!ids.has(r.id))n++;return n}
+// ---- editing
+function dxSnap(){DX.undo.push(JSON.stringify(dxRows()));if(DX.undo.length>200)DX.undo.shift();DX.redo=[];DX.msg='';DX.err=''}
+function dxPut(i,k,v){const R=dxRows(),c=dxCols().find(x=>x.k===k);if(!c||c.ro||!R[i])return;if(dxGet(R[i],k)===String(v==null?'':v).trim())return;dxSnap();dxSet(R[i],k,v)}
+function dxStart(v,sel){const c=dxCols()[DX.cur.c],r=dxRows()[DX.cur.r];if(!c||c.ro||!r||!dxEditable())return;DX.ed={v:v==null?dxGet(r,c.k):v,sel:!!sel};renderDatos()}
+function dxCommit(){if(!DX.ed)return;const i=document.querySelector('#datosview [data-dxin]'),v=i?i.value:DX.ed.v;DX.ed=null;const c=dxCols()[DX.cur.c];if(c)dxPut(DX.cur.r,c.k,v)}
+function dxMove(dr,dc){const n=dxRows().length,m=dxCols().length;DX.cur={r:Math.max(0,Math.min(n-1,DX.cur.r+dr)),c:Math.max(0,Math.min(m-1,DX.cur.c+dc))}}
+function dxNewRow(){return DX.sec==='equipos'?{id:null,nombre:'',torneo:'',region:'',estado:'Team',sel:'',pl:[]}:{id:null,nombre:'',tags:'',region:'',subregion:'',nota:''}}
+function dxUndo(back){const A=back?DX.undo:DX.redo,B=back?DX.redo:DX.undo;if(!A.length)return;B.push(JSON.stringify(dxRows()));DX.L[DX.sec].rows=JSON.parse(A.pop());DX.ed=null;dxMove(0,0);renderDatos()}
+// paste a block copied from the Sheet (tabs between cells, one line per row), starting at the chosen cell
+function dxPaste(txt){const L=String(txt).replace(/\r/g,'').split('\n');if(L.length&&L[L.length-1]==='')L.pop();if(!L.length)return;const cols=dxCols(),R=dxRows();dxSnap();
+  L.forEach((ln,a)=>{const i=DX.cur.r+a;while(i>=R.length)R.push(dxNewRow());ln.split('\t').forEach((v,b)=>{const c=cols[DX.cur.c+b];if(c&&!c.ro)dxSet(R[i],c.k,v)})});renderDatos()}
+async function dxSave(){if(DX.busy||dxCheck())return;const s=DX.sec,R=dxRows(),st=DX.st[s];DX.busy=true;DX.err='';DX.msg='';renderDatos();
+  try{let j;
+    if(s==='equipos'){const L=R.filter(r=>r.nombre||r.pl.length);
+      j=await dxRpc('equipos_guardar',{p_version:st.version,p_equipos:L.map(r=>({id:r.id,nombre:r.nombre,torneo:r.torneo,region:r.region,estado:r.estado||'Team',sel_orden:r.sel===''?null:+r.sel,jugadores:r.pl.filter(p=>p.n||p.t).map(p=>({nombre:p.n,tags:dxTags(p.t)}))}))})}
+    else{const L=R.filter(r=>r.nombre||r.tags);j=await dxRpc('seguimiento_guardar',{p_version:st.version,p_filas:L.map(r=>({id:r.id,nombre:r.nombre,tags:dxTags(r.tags),region:r.region,subregion:r.subregion,nota:r.nota}))})}
+    const keep=DX.sec;DX.ld=false;DX.busy=false;await dxLoad(true);DX.sec=keep;DX.msg='Saved'+(j&&j.cambios!=null?' · '+j.cambios+(j.cambios===1?' change':' changes'):'');
+    // the rest of the page picks the new lists up now (teams, players, names)
+    if(s==='seguimiento'){RSEG=null;RSEGt=0;try{rsSegLoad()}catch(e){}}
+    try{sheetCheck()}catch(e){}}
+  catch(e){DX.busy=false;DX.err='Not saved: '+(e&&e.message||e)}
+  renderDatos()}
+// ---- mouse and keyboard
+document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest||!t.closest('#datosview'))return;
+  const sc=t.closest('[data-dxsec]');if(sc){if(DX.ed)dxCommit();DX.sec=sc.dataset.dxsec;store.set('tvt:dxsec',DX.sec);DX.cur={r:0,c:1};DX.undo=[];DX.redo=[];DX.msg='';DX.err='';DX.ask=false;renderDatos();return}
+  if(t.closest('[data-dxre]')){DX.ld=false;renderDatos();return}
+  if(t.closest('[data-dxask]')){DX.ask=true;renderDatos();return}
+  if(t.closest('[data-dxaskno]')){DX.ask=false;renderDatos();return}
+  if(t.closest('[data-dxmove]')){try{await dxRpc('datos_editar_aqui',{p_bloque:DX.sec});DX.ask=false;await dxLoad(true)}catch(er){DX.err=String(er.message||er);DX.ask=false;renderDatos()}return}
+  if(t.closest('[data-dxadd]')){if(DX.ed)dxCommit();dxSnap();dxRows().push(dxNewRow());DX.q='';DX.cur={r:dxRows().length-1,c:DX.sec==='equipos'?1:0};renderDatos();return}
+  if(t.closest('[data-dxundo]')){dxUndo(true);return}if(t.closest('[data-dxredo]')){dxUndo(false);return}
+  const dl=t.closest('[data-dxdel]');if(dl){if(DX.ed)dxCommit();dxSnap();dxRows().splice(+dl.dataset.dxdel,1);dxMove(0,0);renderDatos();return}
+  if(t.closest('[data-dxdiscard]')){DX.L[DX.sec].rows=JSON.parse(DX.L[DX.sec].base);DX.undo=[];DX.redo=[];DX.ed=null;DX.msg='';DX.err='';renderDatos();return}
+  if(t.closest('[data-dxsave]')){if(DX.ed)dxCommit();dxSave();return}
+  const td=t.closest('td[data-r]');if(td&&!t.closest('[data-dxin]')){const r=+td.dataset.r,c=+td.dataset.c;if(DX.ed&&(r!==DX.cur.r||c!==DX.cur.c))dxCommit();
+    // the "In lists" box: a click turns the team on (last place) or off
+    const col=dxCols()[c];if(col&&col.k==='sel'&&dxEditable()&&t.closest('.dx-sel')){const R=dxRows();dxSnap();if(R[r].sel)R[r].sel='';else R[r].sel=String(Math.max(0,...R.map(x=>+x.sel||0))+1);DX.cur={r,c};renderDatos();return}
+    if(DX.cur.r===r&&DX.cur.c===c&&!DX.ed&&e.detail>1){dxStart(null);return}DX.cur={r,c};if(!DX.ed)renderDatos()}});
+document.addEventListener('dblclick',e=>{const td=e.target.closest&&e.target.closest('#datosview td[data-r]');if(!td||DX.ed)return;DX.cur={r:+td.dataset.r,c:+td.dataset.c};dxStart(null)});
+document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('#datosview [data-dxq]');if(!q)return;DX.q=q.value;clearTimeout(DX.qt);DX.qt=setTimeout(()=>{renderDatos();const n=document.querySelector('#datosview [data-dxq]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},180)});
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('#datosview select[data-dxin]');if(s){DX.ed.v=s.value;dxCommit();renderDatos()}});
+document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='datos'||!dxEditable())return;const a=document.activeElement;
+  if(a&&a.closest&&a.closest('#datosview [data-dxq]')){if(e.key==='Escape'||e.key==='Enter'){a.blur();e.preventDefault()}return}
+  if(a&&a!==document.body&&!(a.closest&&a.closest('#datosview'))&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
+  const k=e.key,mod=e.ctrlKey||e.metaKey;
+  if(DX.ed){if(k==='Escape'){DX.ed=null;renderDatos();e.preventDefault()}
+    else if(k==='Enter'||k==='Tab'){dxCommit();if(k==='Tab')dxMove(0,e.shiftKey?-1:1);else dxMove(e.shiftKey?-1:1,0);renderDatos();e.preventDefault()}
+    return}
+  if(mod&&(k==='z'||k==='Z')){dxUndo(!e.shiftKey);e.preventDefault();return}if(mod&&(k==='y'||k==='Y')){dxUndo(false);e.preventDefault();return}
+  if(mod&&(k==='c'||k==='C')){const c=dxCols()[DX.cur.c],r=dxRows()[DX.cur.r];if(c&&r){try{navigator.clipboard.writeText(dxGet(r,c.k))}catch(er){}}e.preventDefault();return}
+  if(mod&&(k==='s'||k==='S')){dxSave();e.preventDefault();return}
+  const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];
+  if(mv){dxMove(...mv);renderDatos();e.preventDefault();return}
+  if(k==='Tab'){dxMove(0,e.shiftKey?-1:1);renderDatos();e.preventDefault();return}
+  if(k==='Enter'||k==='F2'){dxStart(null);e.preventDefault();return}
+  if(k==='Delete'||k==='Backspace'){const c=dxCols()[DX.cur.c];if(c){dxPut(DX.cur.r,c.k,'');renderDatos()}e.preventDefault();return}
+  if(k.length===1&&!mod&&!e.altKey){const c=dxCols()[DX.cur.c];if(c&&c.opt){dxPut(DX.cur.r,c.k,k);renderDatos()}else dxStart(k);e.preventDefault()}});
+document.addEventListener('paste',e=>{if(typeof view==='undefined'||view!=='datos'||DX.ed||!dxEditable())return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))return;
+  const t=e.clipboardData&&e.clipboardData.getData('text/plain');if(t){dxPaste(t);e.preventDefault()}});
+addEventListener('beforeunload',e=>{if(dxDirty('equipos')||dxDirty('seguimiento')){e.preventDefault();e.returnValue=''}});
+// ---- Rosters' "add to SEGUIMIENTO" and "add to Picks" buttons: once the list is edited here, they save in the tables instead of the Sheet
+window.dxAlta=async function(b){try{if(!SB.on||SB.failed||window.SEASON_RO)return null;
+    const r=await sbGet('datos_bloques?select=bloque,fuente,version');const st={};for(const x of await r.json())st[x.bloque]=x;
+    const blk=b.action==='seg_add'?'seguimiento':'equipos';if(!st[blk]||st[blk].fuente!=='pagina')return null;if(DX.L[blk]&&dxDirty(blk))throw new Error('first save or discard your changes in the Data tab');DX.ld=false;await dxLoad(true);
+    if(b.action==='seg_add'){const t=dxTagN(b.tag);if(!dxTagOk(t))throw new Error('Tag not valid');
+      const inTeam=DX.L.equipos.rows.find(e=>e.pl.some(p=>dxTags(p.t).includes(t)));if(inTeam)throw new Error('already in Picks · '+inTeam.nombre);
+      const R=DX.L.seguimiento.rows;if(R.some(x=>dxTags(x.tags).includes(t)))throw new Error('already in the tracked players');
+      const reg=String(b.region||'').trim().toUpperCase(),name=String(b.name||'').trim().slice(0,60);
+      // same as the sheet: a row with that name (same region or none) and room for another account gets it; else a new row at the end
+      const same=R.find(x=>x.nombre.toLowerCase()===name.toLowerCase()&&name&&(!x.region||x.region===reg)&&dxTags(x.tags).length<4);
+      if(same)same.tags=dxTags(same.tags).concat(t).join(' ');else R.push({id:null,nombre:name,tags:t,region:reg,subregion:'',nota:''});
+      await dxRpc('seguimiento_guardar',{p_version:DX.st.seguimiento.version,p_filas:R.map(x=>({id:x.id,nombre:x.nombre,tags:dxTags(x.tags),region:x.region,subregion:x.subregion,nota:x.nota}))});
+      await dxLoad(true);RSEG=null;RSEGt=0;try{rsSegLoad()}catch(e){}return {ok:true,where:'tracked players'}}
+    const nm=String(b.name||'').trim().toUpperCase().slice(0,40);if(!nm)throw new Error('Write a team name');const E=DX.L.equipos.rows;
+    if(E.some(x=>x.nombre.toUpperCase()===nm))throw new Error('already in Picks · there is already a team called '+nm);
+    const pl=(b.players||[]).map(p=>({n:String(p&&p.name||'').trim().slice(0,40),t:dxTagN(p&&p.tag)})).filter(p=>dxTagOk(p.t));if(pl.length<2)throw new Error('At least 2 valid tags');
+    const st2=String(b.status||'').toUpperCase()==='TRYOUT'?'Tryout':'Team',sel=b.select?String(Math.max(0,...E.map(x=>+x.sel||0))+1):'';
+    E.push({id:null,nombre:nm,torneo:String(b.tournament||'').trim().toUpperCase(),region:String(b.region||'').trim().toUpperCase(),estado:st2,sel,pl});
+    const j=await dxRpc('equipos_guardar',{p_version:DX.st.equipos.version,p_equipos:E.map(r=>({id:r.id,nombre:r.nombre,torneo:r.torneo,region:r.region,estado:r.estado,sel_orden:r.sel===''?null:+r.sel,jugadores:r.pl.map(p=>({nombre:p.n,tags:dxTags(p.t)}))}))});
+    await dxLoad(true);try{sheetCheck()}catch(e){}return {ok:true,where:'Picks (page)',warn:(j&&j.avisos||[]).join(' · ')}}
+  catch(e){DX.ld=false;throw e}};
 })();
 </script>
 
@@ -10845,7 +11013,7 @@ body{padding-bottom:50px}
   const T=[['Team Stats','stats','stats','Brawlers, bans, players, comps and drafts of one team, two teams compared or several together'],['Match Selector','stats','match','Every scrim and match played, set by set, with bans, picks and player stats'],
            ['Next match','stats','scout','Everything to prepare the match of the week against one rival: map draft, bans, players and staff notes'],
            ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
-           ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (missing tags, odd rows…) to fix in the sheet']];
+           ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (missing tags, odd rows…) to fix in the sheet'],['Data','datos','','Edit teams and tracked players (only admins see this tab)','adm']];
   const bar=document.getElementById('sheetbar');if(!bar)return;
   bar.innerHTML=T.map((t,i)=>t?`<button type="button" class="sb-t" data-sb="${i}" data-tip="${t[3]||''}">${t[0]}</button>`:'<span class="sb-sep"></span>').join('');
   const tip=document.createElement('div');tip.id='sbtip';document.body.appendChild(tip);let tt=0;
@@ -10859,7 +11027,7 @@ body{padding-bottom:50px}
     if(t[2]&&t[1]==='stats'){const tb=q(`.tabbtn[data-tab="${t[2]}"]`);if(tb&&tb.getAttribute('aria-selected')!=='true')tb.click()}
     window.scrollTo({top:0,behavior:'smooth'});sync()});
   function sync(){const mv=q('.mnav[aria-selected="true"]'),v=mv?mv.dataset.view:'',tb=q('.tabbtn[aria-selected="true"]'),tab=tb?tb.dataset.tab:'';
-    const tw=!!(window.TWV&&TWV.get()==='tw');bar.querySelectorAll('[data-sb]').forEach(b=>{const t=T[+b.dataset.sb];const on=t[1]===v&&(t[1]!=='stats'||t[2]===tab)&&(t[2]!=='tier'||(t[4]==='tw')===tw);b.classList.toggle('on',on);if(t[4]==='tw')b.hidden=window.__ROLE!=='Admin';if(t[4]==='me')b.hidden=String(window.__USER||'').trim().toLowerCase()!=='sugus'});
+    const tw=!!(window.TWV&&TWV.get()==='tw');bar.querySelectorAll('[data-sb]').forEach(b=>{const t=T[+b.dataset.sb];const on=t[1]===v&&(t[1]!=='stats'||t[2]===tab)&&(t[2]!=='tier'||(t[4]==='tw')===tw);b.classList.toggle('on',on);if(t[4]==='tw'||t[4]==='adm')b.hidden=window.__ROLE!=='Admin';if(t[4]==='me')b.hidden=String(window.__USER||'').trim().toLowerCase()!=='sugus'});
     const ck=q('.mnav[data-view="check"] span .chkb'),bt=bar.querySelector('[data-sb="'+T.findIndex(t=>t&&t[1]==='check')+'"]');
     if(bt)bt.innerHTML='Data check'+(ck?' '+ck.outerHTML:'');
     const a=bar.querySelector('.on');if(a&&(a.offsetLeft<bar.scrollLeft||a.offsetLeft+a.offsetWidth>bar.scrollLeft+bar.clientWidth))bar.scrollLeft=a.offsetLeft-20}
@@ -16220,4 +16388,74 @@ html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .bnm{display:block;max-widt
   html body #fstrip:not(#_a):not(#_b):not(#_c) #fsxcells [data-fsx="team"] b img{flex:none}
 }
 html body #fsxcells:not(#_a):not(#_b):not(#_c):not(#_d) [data-fsx="team"] b .fsxn{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit;margin:0;padding:0;display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style><style id="datos">/* rev414: Data tab (admins) — grid like the sheet; Noche style, square corners, every cell centred */
+#datosview{--dxb:#24222f;--dxbg:#13121b;--dxp:#16151f;--dxa:#a855f7;--dxt:#e5e3f0;--dxm:#8f8ba8}
+html body #datosview:not(#_a):not(#_b) .dx{border-radius:0;background:var(--dxp);border:1px solid var(--dxb);padding:18px 20px}
+html body #datosview:not(#_a):not(#_b) .dx *{border-radius:0}
+html body #datosview:not(#_a):not(#_b) .dx-h{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+html body #datosview:not(#_a):not(#_b) .dx .ttl{font-family:var(--display)!important;font-size:30px!important;font-weight:700!important;letter-spacing:.02em!important;text-transform:uppercase;color:var(--dxt)!important;margin:0!important}
+html body #datosview:not(#_a):not(#_b) .dx-st{font-family:var(--mono);font-size:12px;color:var(--dxm);padding:4px 10px;border:1px solid #3a3850}
+html body #datosview:not(#_a):not(#_b) .dx-g{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+html body #datosview:not(#_a):not(#_b) .dx-nav{display:flex;flex-direction:column;border:1px solid var(--dxb);background:var(--dxbg);position:sticky;top:70px}
+html body #datosview:not(#_a):not(#_b) .dx-nav button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--dxb);border-left:3px solid transparent;font-size:13.5px;font-weight:600;color:#cfcce0}
+html body #datosview:not(#_a):not(#_b) .dx-nav button:last-child{border-bottom:0}
+html body #datosview:not(#_a):not(#_b) .dx-nav button:hover{background:#1c1b27;color:var(--dxt)}
+html body #datosview:not(#_a):not(#_b) .dx-nav button:focus-visible{outline:2px solid var(--dxa);outline-offset:-2px}
+html body #datosview:not(#_a):not(#_b) .dx-nav button.on{background:#1c1b27;border-left-color:var(--dxa);color:var(--dxt)}
+html body #datosview:not(#_a):not(#_b) .dx-nav em{font-style:normal;font-family:var(--mono);font-size:12px;min-width:28px;text-align:center;padding:2px 6px;border:1px solid #3a3850;color:#a8a4c8}
+html body #datosview:not(#_a):not(#_b) .dx-body{min-width:0;display:flex;flex-direction:column;gap:10px}
+html body #datosview:not(#_a):not(#_b) .dx-tb,html body #datosview:not(#_a):not(#_b) .dx-ft{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html body #datosview:not(#_a):not(#_b) .dx-sp{flex:1}
+html body #datosview:not(#_a):not(#_b) .dx-q{min-width:260px;background:var(--dxbg);border:1px solid #3a3850;color:var(--dxt);padding:7px 10px;font-size:13px}
+html body #datosview:not(#_a):not(#_b) .dx-q:focus{outline:none;border-color:var(--dxa)}
+html body #datosview:not(#_a):not(#_b) .dx-b{background:transparent;border:1px solid #3a3850;color:#cfcce0;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+html body #datosview:not(#_a):not(#_b) .dx-b:hover:not(:disabled){border-color:var(--dxa);color:var(--dxt)}
+html body #datosview:not(#_a):not(#_b) .dx-b:focus-visible{outline:2px solid var(--dxa);outline-offset:1px}
+html body #datosview:not(#_a):not(#_b) .dx-b:disabled{opacity:.4;cursor:default}
+html body #datosview:not(#_a):not(#_b) .dx-b.p{background:var(--dxa);border-color:var(--dxa);color:#fff}
+html body #datosview:not(#_a):not(#_b) .dx-b.p:hover:not(:disabled){background:#9333ea;color:#fff}
+html body #datosview:not(#_a):not(#_b) .dx-wrap{overflow:auto;max-height:calc(100vh - 260px);min-height:240px;border:1px solid var(--dxb);background:var(--dxbg)}
+html body #datosview:not(#_a):not(#_b) table.dxg{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%;user-select:none}
+html body #datosview:not(#_a):not(#_b) .dxg th{position:sticky;top:0;z-index:2;background:#1c1b27;color:var(--dxm);font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;text-align:center;padding:8px 10px;border-right:1px solid var(--dxb);border-bottom:1px solid #3a3850;white-space:nowrap}
+html body #datosview:not(#_a):not(#_b) .dxg td{text-align:center;vertical-align:middle;padding:0;border-right:1px solid var(--dxb);border-bottom:1px solid var(--dxb);color:var(--dxt);cursor:cell;height:34px}
+html body #datosview:not(#_a):not(#_b) .dxg td>div{min-height:33px;padding:4px 10px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;min-width:70px;max-width:260px;margin:0 auto;white-space:nowrap}
+html body #datosview:not(#_a):not(#_b) .dxg td.nm>div{min-width:150px;font-weight:600}
+html body #datosview:not(#_a):not(#_b) .dxg tbody tr:hover td{background:#191824}
+html body #datosview:not(#_a):not(#_b) .dxg td.ro{color:var(--dxm);cursor:default}
+html body #datosview:not(#_a):not(#_b) .dxg td.cur{box-shadow:inset 0 0 0 2px var(--dxa);background:#211d31}
+html body #datosview:not(#_a):not(#_b) .dxg td.bad{background:#3a1820}
+html body #datosview:not(#_a):not(#_b) .dxg td.bad.cur{box-shadow:inset 0 0 0 2px #f87171}
+html body #datosview:not(#_a):not(#_b) .dxg .dx-rn{position:sticky;left:0;z-index:1;background:#1c1b27;color:#6f6b88;font-family:var(--mono);font-size:11px;min-width:38px;cursor:default}
+html body #datosview:not(#_a):not(#_b) .dxg th.dx-rn{z-index:3}
+html body #datosview:not(#_a):not(#_b) .dxg .dx-x{cursor:default;border-right:0}
+html body #datosview:not(#_a):not(#_b) .dxg .dx-x button{all:unset;cursor:pointer;color:#6f6b88;padding:4px 10px;font-size:12px}
+html body #datosview:not(#_a):not(#_b) .dxg .dx-x button:hover{color:#f87171}
+html body #datosview:not(#_a):not(#_b) .dxg .dx-x button:focus-visible{outline:2px solid var(--dxa)}
+html body #datosview:not(#_a):not(#_b) .dx-in{width:100%;min-width:140px;box-sizing:border-box;background:#0e0d14;border:0;color:var(--dxt);font:inherit;text-align:center;padding:5px 4px;outline:none}
+html body #datosview:not(#_a):not(#_b) .dx-tag{font-family:var(--mono);font-size:11.5px;padding:2px 6px;border:1px solid #3a3850;color:#c4b5fd}
+html body #datosview:not(#_a):not(#_b) .dx-tag.bad{border-color:#f87171;color:#f87171}
+html body #datosview:not(#_a):not(#_b) .dx-sel{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--dxt);cursor:pointer}
+html body #datosview:not(#_a):not(#_b) .dx-sel i{width:12px;height:12px;border:1px solid var(--dxa);background:var(--dxa)}
+html body #datosview:not(#_a):not(#_b) .dx-sel.off{color:#6f6b88}
+html body #datosview:not(#_a):not(#_b) .dx-sel.off i{background:transparent;border-color:#4a4763}
+html body #datosview:not(#_a):not(#_b) .dx-pill{font-size:11.5px;font-weight:600;padding:2px 8px;border:1px solid #4ade8066;color:#4ade80}
+html body #datosview:not(#_a):not(#_b) .dx-pill.t{border-color:#fbbf2466;color:#fbbf24}
+html body #datosview:not(#_a):not(#_b) .dx-pill.o{border-color:#4a4763;color:#8f8ba8}
+html body #datosview:not(#_a):not(#_b) .dx-empty{color:var(--dxm);padding:24px}
+html body #datosview:not(#_a):not(#_b) .dx-ft{padding:10px 12px;border:1px solid var(--dxb);background:var(--dxbg);font-size:13px;color:var(--dxm)}
+html body #datosview:not(#_a):not(#_b) .dx-ft.on{border-color:#a855f755}
+html body #datosview:not(#_a):not(#_b) .dx-err{color:#f87171;font-size:13px}
+html body #datosview:not(#_a):not(#_b) .dx-ok{color:#4ade80}
+html body #datosview:not(#_a):not(#_b) .dx-warn{color:#fbbf24;font-size:12.5px}
+html body #datosview:not(#_a):not(#_b) .dx-sheet{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--dxb);background:var(--dxbg);color:#cfcce0;font-size:13.5px}
+html body #datosview:not(#_a):not(#_b) .dx-sheet p{margin:0}
+html body #datosview:not(#_a):not(#_b) .dx-ask{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--dxa);background:#1c1530}
+html body #datosview:not(#_a):not(#_b) .dx-ask span{color:var(--dxm);font-size:12.5px;flex:1 1 240px}
+html body #datosview:not(#_a):not(#_b) .dxg.ro td{cursor:default}
+@media (max-width:900px){html body #datosview:not(#_a):not(#_b) .dx-g{grid-template-columns:minmax(0,1fr)}html body #datosview:not(#_a):not(#_b) .dx-nav{position:static;flex-direction:row}html body #datosview:not(#_a):not(#_b) .dx-nav button{flex:1 1 0;border-bottom:0;border-right:1px solid var(--dxb)}html body #datosview:not(#_a):not(#_b) .dx-q{min-width:0;flex:1 1 100%}html body #datosview:not(#_a):not(#_b) .dx{padding:12px}}
+/* the period / games type strip means nothing here */
+body:has(#datosview:not([hidden])) #fstrip{display:none!important}
+/* Save / Discard always in sight */
+html body #datosview:not(#_a):not(#_b) .dx-ft{position:sticky;bottom:0;z-index:4}
+html body #datosview:not(#_a):not(#_b) .dx-in{height:25px;padding:0 4px;line-height:25px;margin:0}
 </style>
