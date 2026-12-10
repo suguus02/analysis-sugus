@@ -3266,16 +3266,18 @@ window.__p3show=window.__p3show||new Set();
   function labels(){try{placePP()}catch(e){}const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
     {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}const rw=mr&&mr.querySelector('.fsx-rot'),ch=mr&&mr.querySelector('.toolrow>[data-sm=""]');if(rw&&ch){rw.querySelectorAll('[data-sm=""]').forEach(x=>{if(x!==ch)x.remove()});if(ch.parentElement!==rw)rw.appendChild(ch);if(ch.textContent!=='Clear selection')ch.textContent='Clear selection';const hid=ch.getAttribute('aria-pressed')==='true';if(ch.hidden!==hid)ch.hidden=hid}}
     const vis=getComputedStyle(sc).display!=='none'&&!sc.hidden&&!!sc.innerHTML.trim()&&!(()=>{const tb=document.querySelector('.tabbtn[aria-selected="true"]'),mv=document.querySelector('.mnav[aria-selected="true"]'),at=tb?tb.dataset.tab:'',av=mv?mv.dataset.view:'stats';return av==='stats'&&['match','roster','prep','scout','plab','tier','report','caster','ideas'].includes(at)})();C.style.display=vis?'':'none';if(!vis&&open&&open!=='pp'){close()}
-    const on=[...sc.querySelectorAll('.uxchips .uxchip.on')].map(x=>txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
-    const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length+' teams';
-    const img=on.length===1?sc.querySelector('.uxchips .uxchip.on img'):null;
+    // the chosen teams come from the page state (the team list is drawn only when it is opened)
+    let on=[];try{on=(scope==='one'?[oneTeam]:scope==='pair'?[sel.a,sel.b]:(poolTeams||[])).filter(Boolean)}catch(e){}
+    if(!on.length)on=[...sc.querySelectorAll('.uxchip.on[data-uxchip="stsel"]')].map(x=>x.dataset.t||txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
+    const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length===2?'2 teams':'2+ teams';
+    const img=on.length===1&&typeof logo==='function'?(()=>{const d=document.createElement('div');d.innerHTML=logo(on[0],'l20');return d.querySelector('img')})():null;
     const rv=sc.querySelector('.riv .seg2 button[aria-pressed=true],.riv .seg2 button.on');
     const allMaps=sc.querySelector('.scm-r .toolrow .chip');const mOn=sc.querySelectorAll('.scm-r .mcol .on,.scm-r [aria-pressed=true].mt');
     const nm=[...sc.querySelectorAll('.scm-r .mpk[aria-pressed=true]')].length;
     const rows=sc.querySelectorAll('.grpbar .grprow');const act=r=>{const b=r&&r.querySelector('button[aria-pressed=true],button.on');return b?txt(b):'All'};
     const rot=document.querySelector('#uxAllMaps button[aria-pressed=true]');
     const set=(k,h)=>{const b=C.querySelector(`[data-fsx="${k}"] b`);if(b&&b.innerHTML!==h)b.innerHTML=h};
-    set('team',(img?`<img src="${img.src}" alt="">`:'')+teamL.replace(/</g,'&lt;')+' ▾');
+    set('team',(img?`<img src="${img.src}" alt="">`:'')+'<span class="fsxn">'+teamL.replace(/</g,'&lt;')+'</span>▾');
     set('riv',(rv?txt(rv):'All rivals')+' ▾');
     set('maps',(nm?nm+(nm===1?' map':' maps'):(rot?txt(rot):'All maps'))+' ▾');
     set('comp',act(rows[0])+' · '+act(rows[1])+' ▾');
@@ -5005,14 +5007,14 @@ function drPickCard(n,side){const d=DR.cur,slot='pick:'+n,v=d.picks[n-1],ok=drSl
 function drTeamBtn(full){const t=DR.cur[full];return `<div class="dr-tn ${full}"><button type="button" class="dr-tbtn ${full}${t?'':' empty'}" data-tpop="${full}">${t?logo(t,'l28')+`<span class="nm" style="color:${tcol(t)}">${esc(t)}</span>`:`<span>Choose ${full} team</span>`}</button></div>`}
 function drPoolHTML(){const d=DR.cur,tg=drTarget(),um=drUsedMap(d,tg),q=DR.gq.toLowerCase();
   const label=tg?(tg.startsWith('pick')?(drOrdUnk(d)?(pickSide(d.coin,+tg.split(':')[1])==='blue'?'a blue pick':'a red pick'):'Pick '+tg.split(':')[1]):tg.startsWith('ban')?'Ban':'Global ban'):'';
-  return `<div class="dr-pool"><div class="dr-poolh"><b>Brawlers</b><input class="dr-input" id="drGQ" placeholder="Search brawler" value="${esc(DR.gq)}" autocomplete="off"><div class="seg2" style="margin-top:0" role="group" aria-label="Sort brawlers"><button type="button" data-dsort="rarity" aria-pressed="${DR.sort==='rarity'}">By rarity</button><button type="button" data-dsort="az" aria-pressed="${DR.sort==='az'}">A–Z</button></div><span class="msg">${tg?'Filling: <b>'+label+'</b>. Click a slot to fill a different one.':'All six picks are done. Click a slot to change it.'}</span></div>${DR.sort==='rarity'?`<div class="dr-leg">${RAR_ORDER.map(r=>`<span><i style="background:${RAR_COL[r]}"></i>${RAR_NAME[r]}</span>`).join('')}</div>`:''}
+  return `<div class="dr-pool"><div class="dr-poolh"><b>Brawlers</b><input class="dr-input" id="drGQ" placeholder="Search brawler" value="${esc(DR.gq)}" autocomplete="off"><div class="seg2" style="margin-top:0" role="group" aria-label="Sort brawlers"><button type="button" data-dsort="rarity" aria-pressed="${DR.sort==='rarity'}">By rarity</button><button type="button" data-dsort="az" aria-pressed="${DR.sort==='az'}">A–Z</button></div><span class="msg">${tg?'Filling: <b>'+label+'</b>':'All six picks done'}</span></div>${DR.sort==='rarity'?`<div class="dr-leg">${RAR_ORDER.map(r=>`<span><i style="background:${RAR_COL[r]}"></i>${RAR_NAME[r]}</span>`).join('')}</div>`:''}
    <div class="dr-pgrid">${drSorted().map(n=>{const st=um[mkey(n)];const hide=q&&!n.toLowerCase().includes(q);return `<button type="button" class="dr-pb${st?' used':''}" data-rar="${rarOf(n)}" data-gb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${st?' disabled':''}${hide?' hidden':''}>${bimg(n,'bi lg')}<span>${esc(n)}</span>${st?`<em class="${st==='PICKED'?'':'bn'}">${st==='GLOBAL'?'BANNED':st}</em>`:''}</button>`}).join('')}</div></div>`}
 function drEditorHTML(){
   const d=DR.cur,pos=drPos(d.coin);
   const head=`<div class="dr-head5">${drTeamBtn('blue')}<div class="dr-gbs">${[0,1].map(i=>drGbSlot('b',i)).join('')}</div>
     <div class="dr-coins" role="group" aria-label="Coin: who picks first">${drUnk(d)?`<span class="dr-unk" title="The 1st pick side is not known">side unknown</span>`:`<button type="button" class="dr-coin" data-coin="blue" aria-pressed="${d.coin==='blue'}" title="Blue coin: blue picks first"><img src="${COIN.blue}" alt="Blue coin"></button><button type="button" class="dr-coin" data-coin="red" aria-pressed="${d.coin==='red'}" title="Red coin: red picks first"><img src="${COIN.red}" alt="Red coin"></button>`}</div>
     <div class="dr-gbs">${[0,1].map(i=>drGbSlot('r',i)).join('')}</div>${drTeamBtn('red')}</div>`;
-  const center=`<div class="dr-center"><button type="button" class="dr-mapbtn" data-mappop="1" aria-label="Change map">${d.map?mimg(d.map,'th')+`<b>${esc(d.map)}</b>${d.mode?`<span class="dr-badge">${esc(d.mode)}</span>`:''}`:'<span class="ph0">Click to choose the map</span>'}</button>
+  const center=`<div class="dr-center"><button type="button" class="dr-mapbtn" data-mappop="1" aria-label="Change map">${d.map?mimg(d.map,'th')+`<b>${esc(d.map)}</b>${d.mode?`<span class="dr-badge">${esc(d.mode)}</span>`:''}`:'<span class="ph0">Choose map</span>'}</button>
     ${DR.sug?'':`<div class="dr-grp"><div class="lbl" style="text-align:center">Winner</div><div class="seg2" role="group" aria-label="Winner"><button type="button" data-win="blue" aria-pressed="${d.winner==='blue'}">Blue</button><button type="button" data-win="red" aria-pressed="${d.winner==='red'}">Red</button><button type="button" data-win="" aria-pressed="${d.winner===''}">–</button></div></div>`}
     </div>`;
   const stage=`<div class="dr-stagewrap"><div class="dr-stage"><div class="dr-bans">${[0,1,2].map(i=>drBanSlot('b',i)).join('')}</div>
@@ -5028,7 +5030,7 @@ function drEditorHTML(){
     ${d.su&&d.kind!=='mq'?`<p class="msg" style="margin:0 0 6px">Side unknown: put each team's 3 picks on its side in any order (the numbers don't matter) and its bans. This draft counts for picks and bans, and is left out of the 1st / last pick figures.</p>${drCoinEstHTML(d)}`:''}${d.kind?`<p class="msg" style="margin:0">${d.kind==='tr'?'Tournament: the 1st pick side is recorded as usual and the global bans are optional (leave them empty if that tournament has none), and you can tick “Side unknown” if the 1st pick side is not known (then the draft is left out of the 1st/last pick figures). ':''}${d.kind==='mq'?'Monthly qualifier: write the whole draft; the 1st pick side is not recorded, so this draft is left out of the 1st/last pick figures. ':''}“Find the match date” looks for a tournament game with these picks and this map in the month of the date (teams that are not in the Picks sheet are matched by their picks only), and asks you before changing the date.</p>${DR.link?drLinkHTML():''}`:''}
     <div class="dr-btns"><button type="button" class="btn" data-dsave="1"${DR.busy?' disabled':''}>${isSaved?'Update draft':'Save draft'}</button><button type="button" class="btn quiet" data-dnext="1">Next map (keep teams and global bans)</button><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></div>
     <p class="dr-msg${DR.bad?' bad':''}" role="status" style="margin-top:8px">${esc(DR.msg)}</p>`;
-  if(DR.sug)return `<section class="panel">${drSubHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Draft Suggestion</h2><span class="msg" style="font-size:12px">Click a slot to choose its brawler</span></div>
+  if(DR.sug)return `<section class="panel">${drSubHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Draft Suggestion</h2></div>
     ${head}${stage}${drWPHTML()}<div class="dr-btns" style="margin-top:10px"><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></section>`;
   // Dec 2026 (Hugo, option B): the board in the centre with one column per team (like Live draft),
   // the API sets on the left and the brawlers on the right; details and buttons under the board
@@ -5109,7 +5111,7 @@ function drListHTML(){
   return `<section class="panel"><h2>Saved drafts</h2>
    <div class="dr-filters"><label class="dr-field"><span class="lbl">Team</span><input class="dr-input" id="drFTeam" list="drFTeamL" autocomplete="off" placeholder="All teams · type a name and press Enter" value="${esc(DR.fTeam)}" style="min-width:260px"><datalist id="drFTeamL">${teams.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>${DR.fTeam?'<button type="button" class="btn quiet" data-drfteamclear="1">All teams</button>':''}${mapBoxHTML(DR.fMap,'data-drmapopen="f" data-x',"Map")}${DR.fMap?'<button type="button" class="btn quiet" data-drmappick="" data-drk="f">All maps</button>':''}${perSeg}${ordSeg}<span class="msg">${plural(list.length,'draft')}${perOn&&all.length>base.length&&!DR.fTeam&&!DR.fMap?' of '+all.length+' (the rest are outside these dates)':''}${DR.fOrder&&DR.fTeam?' · side unknown drafts are left out':''}${DR.fTeamErr?' · '+esc(DR.fTeamErr):''}</span></div>
    ${DR.err&&!all.length?`<p class="dr-msg" style="margin-top:10px">${esc(DR.err)}</p>`:''}
-   <div class="dr-list">${list.length?drPage(list,'main',d=>drCard(d,DR.fTeam,true)):`<p class="msg">${!DR.loaded?'Loading drafts…':all.length&&perOn?'No saved drafts between these dates. Change the dates in the calendar at the top, or press “All dates”.':'No drafts yet. Fill the form above and press Save draft.'}</p>`}</div>${drOrderTable(DR.fTeam,base)}</section>`}
+   <div class="dr-list">${list.length?drPage(list,'main',d=>drCard(d,DR.fTeam,true)):`<p class="msg">${!DR.loaded?'Loading drafts…':all.length&&perOn?'No saved drafts between these dates.':'No drafts yet.'}</p>`}</div>${drOrderTable(DR.fTeam,base)}</section>`}
 // what a team (or, with no team selected, every team) bans and picks when it has the 1st pick (blue coin) and when it has the last pick (red coin)
 function drOrderTable(team,list){
   const known=list.filter(d=>!drUnk(d)),unk=list.length-known.length;
@@ -5395,12 +5397,12 @@ function fsBarHTML(){if(!FULL||!FULL.matches)return '';const days=fsDays();if(!d
   return `<div class="fs-bar"><div class="fs-hd"><b class="fs-n">1</b><span class="fs-ttl">Fill from a set of the API</span>
       <select data-fsday aria-label="Day">${days.map(d=>`<option value="${d}"${d===FS.day?' selected':''}>${esc(fmtDate(d))}</option>`).join('')}</select>
       <input type="search" data-fsq value="${esc(FS.q)}" placeholder="Team or player (TE, Kuru, HMBLE…)" aria-label="Team or player">
-      <span class="msg">Click the team that goes on the left (blue). Teams, map, picks, winner and set score come from the API.</span></div>
+      </div>
     <div class="fs-list">${rows||`<p class="msg" style="margin:6px 2px">No sets${q?' with “'+esc(FS.q)+'”':''} on ${esc(fmtDate(FS.day))}.</p>`}</div>
     <div class="fs-hd fs-b"><b class="fs-n">2</b><span class="fs-ttl">Bans</span>
-      <label class="btn"><input type="file" accept="image/*" hidden id="fsFile">📷 From the end-of-game screenshot</label><span class="msg">or paste it here (Ctrl+V), or put them by hand below.</span>
+      <label class="btn"><input type="file" accept="image/*" hidden id="fsFile">📷 From the end-of-game screenshot</label>
       ${bs?`<span class="fs-ok">${known} of 6 recognised${known<6?' · the rest say “Who is it?”':''}</span><button type="button" class="btn quiet" data-fsflip title="If the bans came out on the wrong team">⇄ Swap the bans of the two teams</button>`:''}
-      <span class="fs-lib">${nb?plural(nb,'brawler')+' learnt':'nothing learnt yet: it learns each icon when you save'}${nb?` <button type="button" class="btn quiet" data-fsforget>${FS.forget?'Click again to forget them':'Forget'}</button>`:''}</span></div></div>`}
+      <span class="fs-lib">${nb?plural(nb,'brawler')+' learnt':'nothing learnt yet'}${nb?` <button type="button" class="btn quiet" data-fsforget>${FS.forget?'Click again to forget them':'Forget'}</button>`:''}</span></div></div>`}
 function fsFill(key,s){const m=shFindSet(key);if(!m)return;const L=s==='a',d=drNew(),pos=drPos('blue');
   d.date=m.d;d.map=m.m;d.mode=modeOfMap(m.m)||'';d.su='U';d.coin='blue';d.kind=m.ty==='tournament'?'tr':'';
   const team=(lb,t)=>lb||(t||[]).map(fsNm).join(' / ');d.blue=team(fsLab(m,L?'a':'b'),L?m.ta:m.tb);d.red=team(fsLab(m,L?'b':'a'),L?m.tb:m.ta);
@@ -15968,4 +15970,50 @@ html body #fstrip:not(#_a):not(#_b):not(#_c) .uxshare{flex:1 1 100%!important;wi
 /* long brawler names: cut with … instead of touching the next one */
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .bcell{min-width:0}
 html body #detail:not(#_a):not(#_b):not(#_c) .set.cd .bnm{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style><style id="phone-fixes">
+/* phone (≤700px): nothing may be wider than the screen (bug review 2026-12-10) */
+@media (max-width:700px){
+  /* Match Selector: the day win-rate table scrolls inside its own box instead of pushing the page wide */
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mxd-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* …and on a phone it shows team, sets, W–L and win rate; Tournament and Played against stay on bigger screens */
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) table.mxd{min-width:0}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) table.mxd tr>:nth-child(n+6){display:none}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) table.mxd :is(th,td){padding-left:4px;padding-right:4px}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) table.mxd td:not(:nth-child(2)){white-space:nowrap}
+  /* Next match: Match plan cards one under the other (two did not fit) */
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmplan .nmpred{grid-template-columns:minmax(0,1fr)}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmplan .nmpred>*{min-width:0}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmplan .nmpm img{max-width:100%}
+  /* Next match: "How predictable they are" rows: map + name on top, brawlers on a second line */
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nxr-row{grid-template-columns:40px minmax(0,1fr) auto auto;row-gap:6px}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nxr-row .nxr-mi{width:40px;height:auto}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nxr-row .nxr-c{grid-column:1/-1;grid-row:2;flex-wrap:wrap;justify-content:center}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmmid{min-width:0}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmmid .wk{width:max-content!important;margin-left:auto;margin-right:auto;white-space:nowrap}
+  /* Team Predictor: chance per map in two columns that can shrink; long map names wrap */
+  html body #predview:not(#_a):not(#_b):not(#_c):not(#_d) .prb-maps,html body #predview:not(#_a):not(#_b):not(#_c):not(#_d) .prb-maps.few{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html body #predview:not(#_a):not(#_b):not(#_c):not(#_d) .prb-m{min-width:0}
+  html body #predview:not(#_a):not(#_b):not(#_c):not(#_d) .prb-m *{min-width:0}
+  html body #predview:not(#_a):not(#_b):not(#_c):not(#_d) .prb-mn b{white-space:normal;overflow-wrap:anywhere}
+  html body #predview:not(#_a):not(#_b):not(#_c):not(#_d) .prb-mi{max-width:100%}
+  /* Team Predictor: the two dates go under each other when there is no room */
+  html body #result:not(#_a):not(#_b):not(#_c):not(#_d) .cas-dt{flex-wrap:wrap;max-width:100%;margin-left:0}
+  html body #result:not(#_a):not(#_b):not(#_c):not(#_d) .cas-dt input{min-width:0;max-width:100%}
+}
+@media (max-width:700px){
+  /* Next match: "Their players" one player per row */
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmpls{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:700px){
+  /* Team Stats top bar: the Team / Rivals / Maps filters take their own full row, so Games type keeps its place next to ⟳ */
+  html body #fstrip:not(#_a):not(#_b):not(#_c):not(#_d) .uxbar>#fsxcells{grid-column:1/-1;min-width:0;flex-wrap:wrap}
+}
+/* desktop: the TEAM filter now shows the team (logo + name); keep "Share this view" on the same row.
+   The space kept free on the right only has to clear the Theme · 100% · ? buttons (~120px of the bar), not 220px */
+@media (min-width:701px){
+  html body #fstrip:not(#_a):not(#_b):not(#_c) .uxshare{margin-right:130px}
+  html body #fstrip:not(#_a):not(#_b):not(#_c) #fsxcells [data-fsx="team"] b{max-width:210px}
+  html body #fstrip:not(#_a):not(#_b):not(#_c) #fsxcells [data-fsx="team"] b img{flex:none}
+}
+html body #fsxcells:not(#_a):not(#_b):not(#_c):not(#_d) [data-fsx="team"] b .fsxn{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit;margin:0;padding:0;display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
