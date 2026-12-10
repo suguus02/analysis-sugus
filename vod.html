@@ -275,12 +275,20 @@ const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);ret
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const toast=(m,ms)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('on'),ms||2600)};
 // ---------------- session (same account as the page)
-const SESS=ls.get('tvt:sess',''),USER=(ls.get('tvt:user','')||'').trim(),ROLE=ls.get('tvt:role','');
-const tokExp=t=>{try{const p=atob(String(t).split('.')[0].replace(/-/g,'+').replace(/_/g,'/'));return +p.split('|')[2]||0}catch(e){return 0}};
-if(!SESS||!USER||tokExp(SESS)<Date.now()){
+// rev412: Supabase account session (tvt:sb: access token, refresh token, expiry), refreshed here when it is about to run out
+const USER=(ls.get('tvt:user','')||'').trim(),ROLE=ls.get('tvt:role','');
+const SBU='https://bwwboxtbmpfkwzathwrk.supabase.co',SBK='sb_publishable_BO-RohlieDUKF4y3jX-Mqw_v0hIqjq6';
+const sesGet=()=>{try{const o=JSON.parse(ls.get('tvt:sb','null'));return o&&o.a&&o.r?o:null}catch(e){return null}};
+let REF=null;
+const sesTok=async()=>{const o=sesGet();if(!o)return '';if(o.e-Date.now()>120000)return o.a;
+  if(!REF)REF=fetch(SBU+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:o.r})})
+    .then(r=>r.json()).then(j=>{REF=null;if(!j.access_token)return o.a;const n={a:j.access_token,r:j.refresh_token,e:Date.now()+((+j.expires_in||3600)-30)*1000};ls.set('tvt:sb',JSON.stringify(n));ls.set('tvt:sess',n.a);return n.a})
+    .catch(()=>{REF=null;return o.a});
+  return REF};
+if(!sesGet()||!USER){
   $('#app').innerHTML=`<div class="gate card"><div class="lbl">VOD REVIEW</div><h2 style="letter-spacing:.12em">SIGN IN FIRST</h2><p class="msg">This tool uses your ANALYSIS SUGUS account. Open the page, sign in, and come back here.</p><p><a class="btn pri" href="api.html">Open ANALYSIS SUGUS</a></p></div>`;return}
 $('#me').textContent=USER;
-const post=async o=>{const r=await fetch(API.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:API.token,session:SESS},o))});return r.json()};
+const post=async o=>{const session=await sesTok();const r=await fetch(API.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:API.token,session},o))});return r.json()};
 // ---------------- data: reviews and marks live in the DRAFT PREP tab (KEY | JSON | UPDATED | BY)
 //   vod|<review id>          -> review
 //   vodm|<review id>|<mark>  -> one mark (each mark is its own row, so two people can mark the same video at once)
