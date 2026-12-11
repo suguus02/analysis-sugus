@@ -2521,7 +2521,7 @@ let mxSelK='';
 let msOff='';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mxpick]');if(!b)return;const x=MXL[+b.dataset.mxpick];if(!x)return;
   if(b.classList.contains('msx-m')&&b.classList.contains('on')&&msTeam){mxSelK='';msOff=dateSel+'|'+msTeam;CDK=null;msPop='';calOpen=false;if(!msxSwap())renderDetail();return}
-  msOff='';mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;CDK=null;const had=!!msTeam;mxAdoptTeam(x);msPop='';calOpen=false;if(!had||!msxSwap())renderDetail()});
+  msOff='';mxSelK=(x.a||(x.at||[]).join(','))+'|'+(x.b||(x.bt||[]).join(','))+'|'+x.t0;CDK=null;const had=!!msTeam;if(window.MSC)mxAdoptTeam(x);msPop='';calOpen=false;if(!had||!msxSwap())renderDetail()});
 function msxSwap(){const d=document.getElementById('detail'),old=d&&d.querySelector('.msx');if(!old||tab!=='match')return false;if(old.classList.contains('mse'))return false;
   if(old.classList.contains('msd')){const y=scrollY,T=document.createElement('template');T.innerHTML=datesTab();const nw=T.content.querySelector('.msx');if(!nw||!nw.classList.contains('msd'))return false;
     const oL=old.querySelector('.msx-ml'),nL=nw.querySelector('.msx-ml'),oR=[...oL.querySelectorAll('.msx-m')],nR=[...nL.querySelectorAll('.msx-m')];if(oR.length!==nR.length)return false;
@@ -5849,7 +5849,7 @@ function datesTab(){
   // rev280: selector bar (day · team · score · rival) like the Results sheet; the chosen match is shown on the page (same design as the old window)
   const mk=e=>(e.a||(e.at||[]).join(','))+'|'+(e.b||(e.bt||[]).join(','))+'|'+e.t0;
   if(team||mxSelK)msNone=false;
-  let si=team?L.findIndex(e=>mk(e)===mxSelK):-1;if(si<0&&L.length&&!msNone&&team&&!!window.MSC&&msOff!==dateSel+'|'+team)si=0;const S=si>=0?L[si]:null;
+  let si=(team||!window.MSC)&&mxSelK?L.findIndex(e=>mk(e)===mxSelK):-1;if(si<0&&L.length&&!msNone&&team&&!!window.MSC&&msOff!==dateSel+'|'+team)si=0;const S=si>=0?L[si]:null;
   if(S){mxSelK=mk(S);try{mgbCtx(S.sets.map(x=>({m:x.m,L:x.L})))}catch(er){}}
   // the chosen team always on the left of the bar and of the list
   const fl=e=>{if(!e)return e;const sw=team&&!isTr&&e.a!==team&&e.b===team;return sw?{...e,a:e.b,b:e.a,ap:e.bp,bp:e.ap,at:e.bt,bt:e.at,w:e.l,l:e.w}:e};
