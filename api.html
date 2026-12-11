@@ -16642,4 +16642,13 @@ html body #datosview:not(#_a):not(#_b) .dx-pg-b{color:var(--dxm)}
 html body #datosview:not(#_a):not(#_b) .dx-pg-ask{display:inline-flex;gap:8px}
 html body #datosview:not(#_a):not(#_b) .dx-body>.dx-ok,html body #datosview:not(#_a):not(#_b) .dx-body>.dx-err{margin:0 0 10px}
 html body #datosview:not(#_a):not(#_b) .dxg.dx-pg td.dx-pg-n{font-weight:600;color:var(--dxt)}
+</style><style id="numeros">/* numbers (Hugo's pick, 2026-12-11): every figure on the page is drawn with Inter, tabular so columns line up.
+   Only digits and % , . : use it (unicode-range); letters keep their own font, titles keep Barlow Condensed.
+   Same Inter files as SgInter above, so once published they are the same cached assets (no extra download). */
+@font-face{font-display:swap;font-family:SgNum;font-style:normal;font-weight:400;src:url(assets/68f645c6b6ff.woff2) format("woff2");unicode-range:U+0030-0039,U+0025,U+002C,U+002E,U+003A;size-adjust:96%}
+@font-face{font-display:swap;font-family:SgNum;font-style:normal;font-weight:500;src:url(assets/6b66c741bf8b.woff2) format("woff2");unicode-range:U+0030-0039,U+0025,U+002C,U+002E,U+003A;size-adjust:96%}
+@font-face{font-display:swap;font-family:SgNum;font-style:normal;font-weight:600;src:url(assets/e0d61f6dc511.woff2) format("woff2");unicode-range:U+0030-0039,U+0025,U+002C,U+002E,U+003A;size-adjust:96%}
+@font-face{font-display:swap;font-family:SgNum;font-style:normal;font-weight:700;src:url(assets/5197a7aeb224.woff2) format("woff2");unicode-range:U+0030-0039,U+0025,U+002C,U+002E,U+003A;size-adjust:96%}
+html:root{--body:SgNum,'IBM Plex Sans','Segoe UI',system-ui,sans-serif!important;--mono:SgNum,'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace!important}
+body,body *{font-variant-numeric:tabular-nums}
 </style>
