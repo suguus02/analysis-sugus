@@ -4083,7 +4083,7 @@ function poolModes(a,b){if(!POOL)return null;const out=MODE_ORDER.map(md=>[md,[]
   return out.filter(o=>o[1].length)}
 function poolOld(){if(!POOL)return [];const cur=new Set((MODELIST||[]).flatMap(x=>x[1]).map(mkey));return [...new Set(POOL.filter(x=>!cur.has(mkey(x.n))).map(x=>x.n))]}
 async function poolLoad(){try{const MP=await dtGet('mapas');const P=[];   // rev413: the mapas table (map, mode, from, until); the sheet only as a fallback
-    if(MP){for(const m of MP){const n=String(m.mapa||'').trim();if(n)P.push({n,md:String(m.modo||'').trim(),f:balND(m.desde)||'',t:balND(m.hasta)||''})}}
+    if(MP){for(const m of MP){const n=String(m.mapa||'').trim();if(m.hasta&&String(m.hasta)<'2000')continue;if(n)P.push({n,md:String(m.modo||'').trim(),f:balND(m.desde)||'',t:balND(m.hasta)||''})}}
     else{const rows=await gviz('sheet=MAPAS&headers=1&tq='+encodeURIComponent('select *'));
       for(const r of rows.slice(1)){const n=String(r[0]||'').trim();if(!n)continue;P.push({n,md:String(r[1]||'').trim(),f:balND(r[2])||'',t:balND(r[3])||''})}}
     if(!P.length)return;const sig=JSON.stringify(P);if(sig===JSON.stringify(POOL))return;store.set('tvt:pool',sig);poolSet(P);
@@ -10826,9 +10826,10 @@ function rpPrep(team){const lastD=FULL.matches.reduce((m,x)=>x.d>m?x.d:m,'');
 // ===== rev414: Data tab (only admins) — edit on the page, in a grid like the sheet: teams of Picks, tracked players (SEGUIMIENTO); rev415: names, maps, travels.
 // Saved in Supabase (SQL step 24: equipos_guardar / seguimiento_guardar, only for Admin accounts; every change goes to the history).
 // A list keeps being edited in the Sheet until "Edit here" is pressed for it (datos_editar_aqui): from then on the Sheet's tab no longer counts for it.
-const DX_SECS=[['equipos','Teams'],['seguimiento','Tracked players'],['nombres','Names'],['mapas','Maps'],['viajes','Travels']];
+const DX_SECS=[['equipos','Teams'],['seguimiento','Tracked players'],['nombres','Names'],['mapas','Maps'],['viajes','Travels'],['brawlers','Brawlers'],['brawler_stats','Brawler stats'],['balance','Balance'],['torneos','Tournaments']];
 // rev415: Names (NOMBRES), Maps (MAPAS) and Travels (VIAJES) too (SQL step 25)
-const DX_TXT={equipos:['The teams','Picks','teams','a team, player or a tag'],seguimiento:['The tracked players','SEGUIMIENTO','players','a name or a tag'],nombres:['The names','NOMBRES','names','a name or a tag'],mapas:['The maps','MAPAS','maps','a map or a mode'],viajes:['The travels','VIAJES','travels','a team, a tag or a region']};
+const DX_BS=['nombre','rareza','vida','dano_min','dano_max','velocidad','alcance','vel_proyectil','velocidad_txt','alcance_txt','vel_proyectil_txt','aviso'];
+const DX_TXT={equipos:['The teams','Picks','teams','a team, player or a tag'],seguimiento:['The tracked players','SEGUIMIENTO','players','a name or a tag'],nombres:['The names','NOMBRES','names','a name or a tag'],mapas:['The maps','MAPAS','maps','a map or a mode'],viajes:['The travels','VIAJES','travels','a team, a tag or a region'],brawlers:['The brawlers','Picks (BRAWLERS list)','brawlers','a brawler'],brawler_stats:['The brawler stats','Brawlers','brawlers','a brawler'],balance:['The balance changes','BALANCE','changes','a brawler, a patch or a change'],torneos:['The tournaments','TORNEOS','tournaments','a team or a tournament']};
 const DX={sec:DX_SECS.some(x=>x[0]===store.get('tvt:dxsec'))?store.get('tvt:dxsec'):'equipos',st:null,L:{},cur:{r:0,c:1},ed:null,undo:[],redo:[],msg:'',err:'',busy:false,ld:false,q:'',ask:false,bad:{}};
 const DX_REG=['NORTH AMERICA','SOUTH AMERICA','EMEA','APAC','CHINA'];
 const dxTagN=x=>{let t=String(x||'').toUpperCase().replace(/\s/g,'');if(t&&t[0]!=='#')t='#'+t;return t};
@@ -10840,6 +10841,7 @@ function dxDate(v){v=String(v||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.
 // a travel's "who": a tag if it has # (or digits and 6+ characters, like the sheet did), else a team name
 const dxTagV=q=>{let t=String(q||'').toUpperCase().replace(/\s/g,'');if(/^[0-9A-Z]{3,14}$/.test(t)&&/\d/.test(t)&&t.length>=6)t='#'+t;return /^#[0-9A-Z]{3,14}$/.test(t)?t:''};
 const dxToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date());
+const dxNumOk=v=>/^\s*[+-]?(\d+([.,]\d*)?|[.,]\d+)/.test(String(v));
 const dxDateOk=v=>/^\d{4}-\d{2}-\d{2}$/.test(v);
 async function dxRpc(fn,body){const h=await window.__sbHead({'Content-Type':'application/json'});
   const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
@@ -10859,23 +10861,37 @@ async function dxLoad(force){if(DX.ld&&!force)return;DX.ld=true;DX.err='';
     const nm=N.map(x=>({id:x.tag,tag:x.tag,nombre:x.nombre||'',origen:x.origen||'',nota:x.nota||''}));
     // rev416: Maps = one row per map with "in the rotation" yes/no; the dates (one row per period in the table) are kept by Supabase
     const today=dxToday(),mg=[],byK={};for(const x of M){const n=String(x.mapa||'').trim(),k=n.toLowerCase();if(!n)continue;let g=byK[k];if(!g){g=byK[k]={id:k,mapa:n,modo:'',rot:'',hist:'',nota:'',P:[]};mg.push(g)}
-      g.modo=x.modo||g.modo;g.nota=x.nota||g.nota;g.P.push([x.desde||'',x.hasta||'']);if((!x.desde||x.desde<=today)&&(!x.hasta||x.hasta>=today))g.rot='1'}
-    const mp=mg.map(g=>{const f=d=>d?fmtDate(d):'';g.hist=g.P.map(([a,b])=>a&&!b?'since '+f(a):!a&&!b?'always':!a?'until '+f(b):f(a)+' – '+f(b)).join(', ');delete g.P;return g});
+      g.modo=x.modo||g.modo;g.nota=x.nota||g.nota;if(x.hasta&&x.hasta<'2000')continue;g.P.push([x.desde||'',x.hasta||'']);if((!x.desde||x.desde<=today)&&(!x.hasta||x.hasta>=today))g.rot='1'}
+    const mp=mg.map(g=>{const f=d=>d?fmtDate(d):'';g.hist=!g.P.length?'never':g.P.map(([a,b])=>a&&!b?'since '+f(a):!a&&!b?'always':!a?'until '+f(b):f(a)+' – '+f(b)).join(', ');delete g.P;return g});
     const vj=V.map(x=>({id:x.id,quien:x.quien||'',region:x.region||'',desde:x.desde||'',hasta:x.hasta||'',nota:x.nota||''}));
-    const L0={equipos:eq,seguimiento:sg,nombres:nm,mapas:mp,viajes:vj};DX.L={};for(const k in L0)DX.L[k]={rows:L0[k],base:JSON.stringify(L0[k])};DX.st=st;DX.undo=[];DX.redo=[];DX.ed=null}
+    // rev417: Brawlers (Picks list), Brawler stats (Brawlers tab), Balance, Tournaments (SQL step 28)
+    const [Bw,Bs,Bl,To]=await Promise.all([dxAll('brawlers?select=nombre,clase,rareza&order=orden.asc'),dxAll('brawler_stats?select=nombre,rareza,vida,dano_min,dano_max,velocidad,alcance,vel_proyectil,velocidad_txt,alcance_txt,vel_proyectil_txt,aviso,extra&order=orden.asc'),
+      dxAll('balance?select=id,fecha,precision,parche,brawler,tipo,area,cambio,direccion,tamano,impacto,nota_dev&order=orden.asc'),dxAll('torneos?select=id,equipo,torneo,inicio,fin,resultado,notas&order=orden.asc')]);
+    const sv=v=>v==null?'':String(v);
+    const bw=Bw.map(x=>({id:x.nombre,nombre:x.nombre,clase:x.clase||'',rareza:x.rareza||''}));
+    const bs=Bs.map(x=>{const o={id:x.nombre,extra:{}};for(const k of DX_BS)o[k]=sv(x[k]);for(const k in x.extra||{})o.extra[k]=sv(x.extra[k]);return o});
+    const bl=Bl.map(x=>{const o={id:x.id};for(const k of ['fecha','precision','parche','brawler','tipo','area','cambio','direccion','tamano','impacto','nota_dev'])o[k]=sv(x[k]);return o});
+    const to=To.map(x=>{const o={id:x.id};for(const k of ['equipo','torneo','inicio','fin','resultado','notas'])o[k]=sv(x[k]);return o});
+    const L0={equipos:eq,seguimiento:sg,nombres:nm,mapas:mp,viajes:vj,brawlers:bw,brawler_stats:bs,balance:bl,torneos:to};DX.L={};for(const k in L0)DX.L[k]={rows:L0[k],base:JSON.stringify(L0[k])};DX.st=st;DX.undo=[];DX.redo=[];DX.ed=null}
   catch(e){DX.err=/400/.test(String(e&&e.message))?'Run SQL step 24 in Supabase first.':'Could not read the lists ('+(e&&e.message||e)+').';DX.ld=false}
   if(view==='datos')renderDatos()}
 // the seguimiento select needs the subregion and the note too (the rest of the page reads only name, tags and region)
 DT_Q.seguimiento='seguimiento?select=id,nombre,tags,region,subregion,nota&order=orden.asc';
 // ---- columns of each grid
-function dxCols(){if(DX.sec==='nombres')return [{k:'tag',h:'Tag',tg:1},{k:'nombre',h:'Name'},{k:'origen',h:'Where from'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1}];
-  if(DX.sec==='mapas')return [{k:'mapa',h:'Map'},{k:'modo',h:'Mode',dl:'dxmodes'},{k:'rot',h:'Rotation'},{k:'hist',h:'Dates in the rotation',ro:1},{k:'nota',h:'Note'}];
+function dxCols(){if(DX.sec==='brawlers')return [{k:'nombre',h:'Brawler'},{k:'clase',h:'Class',dl:1},{k:'rareza',h:'Rarity',dl:1}];
+  if(DX.sec==='brawler_stats'){const X=[];for(const r of dxRows())for(const k in r.extra||{})if(!X.includes(k))X.push(k);
+    return [{k:'nombre',h:'Brawler'},{k:'rareza',h:'Rarity',dl:1},{k:'vida',h:'Health',n:1},{k:'dano_min',h:'Damage min',n:1},{k:'dano_max',h:'Damage max',n:1},{k:'velocidad',h:'Speed',n:1},{k:'alcance',h:'Range (tiles)',n:1},{k:'vel_proyectil',h:'Projectile speed',n:1},
+      {k:'velocidad_txt',h:'Speed (raw)'},{k:'alcance_txt',h:'Range (raw)'},{k:'vel_proyectil_txt',h:'Proj. speed (raw)'},{k:'aviso',h:'Check'}].concat(X.map(k=>({k:'x:'+k,h:k})))}
+  if(DX.sec==='balance')return [{k:'fecha',h:'Date',dt:1},{k:'precision',h:'Date precision',dl:1},{k:'parche',h:'Patch',dl:1},{k:'brawler',h:'Brawler',dl:'dxbrawlers'},{k:'tipo',h:'Type',dl:1},{k:'area',h:'Area',dl:1},{k:'cambio',h:'Change'},{k:'direccion',h:'Direction',n:1},{k:'tamano',h:'Size %',n:1},{k:'impacto',h:'Impact %',n:1},{k:'nota_dev',h:'Dev note'}];
+  if(DX.sec==='torneos')return [{k:'equipo',h:'Team',dl:'dxteams'},{k:'torneo',h:'Tournament',dl:1},{k:'inicio',h:'Start',dt:1},{k:'fin',h:'End',dt:1},{k:'resultado',h:'Result'},{k:'notas',h:'Notes'}];
+  if(DX.sec==='nombres')return [{k:'tag',h:'Tag',tg:1},{k:'nombre',h:'Name'},{k:'origen',h:'Where from'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1}];
+  if(DX.sec==='mapas')return [{k:'mapa',h:'Map'},{k:'modo',h:'Mode',dl:1},{k:'rot',h:'Rotation'},{k:'hist',h:'Dates in the rotation',ro:1},{k:'nota',h:'Note'}];
   if(DX.sec==='viajes')return [{k:'quien',h:'Team or tag',dl:'dxteams'},{k:'region',h:'Region',reg:1},{k:'desde',h:'From',dt:1},{k:'hasta',h:'To (empty = not back yet)',dt:1},{k:'nota',h:'Note'}];
   if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
   const R=(DX.L.equipos||{}).rows||[];const P=Math.max(3,...R.map(r=>r.pl.filter(p=>p.n||p.t).length))+1;const c=[{k:'sel',h:'In lists',num:1},{k:'nombre',h:'Team'}];
   for(let i=0;i<P;i++)c.push({k:'pn'+i,h:'Player '+(i+1)},{k:'pt'+i,h:'Accounts',tg:1});
   return c.concat([{k:'torneo',h:'Tournament'},{k:'region',h:'Region',reg:1},{k:'estado',h:'Status',opt:['Team','Tryout','Old']}])}
-function dxGet(r,k){if(/^p[nt]\d+$/.test(k)){const p=r.pl&&r.pl[+k.slice(2)];return p?(k[1]==='n'?p.n:p.t):''}
+function dxGet(r,k){if(k.startsWith('x:'))return (r.extra&&r.extra[k.slice(2)])||'';if(/^p[nt]\d+$/.test(k)){const p=r.pl&&r.pl[+k.slice(2)];return p?(k[1]==='n'?p.n:p.t):''}
   if(k==='ign'){const t=DX.sec==='nombres'?r.tag:dxTags(r.tags)[0];return t&&FULL&&FULL.names&&FULL.names[t]||''}
   if(k==='last'){let mx=0;for(const t of dxTags(r.tags)){const o=window.NAMEH&&window.NAMEH[t];if(o)for(const n in o)mx=Math.max(mx,o[n][1])}if(!mx)return '';const s=String(mx);return fmtDate(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8))}
   return r[k]==null?'':String(r[k])}
@@ -10883,12 +10899,15 @@ function dxSet(r,k,v){v=String(v==null?'':v);
   if(/^p[nt]\d+$/.test(k)){const i=+k.slice(2);r.pl=r.pl||[];while(r.pl.length<=i)r.pl.push({n:'',t:''});if(k[1]==='n')r.pl[i].n=v.trim();else r.pl[i].t=dxTags(v).join(' ');
     while(r.pl.length&&!r.pl[r.pl.length-1].n&&!r.pl[r.pl.length-1].t)r.pl.pop();return}
   if(DX.sec==='nombres'&&k==='tag'){r[k]=dxTagN(v).replace(/O/g,'0');if(r[k]==='#')r[k]='';return}
-  if((k==='desde'||k==='hasta')&&DX.sec!=='equipos'){r[k]=dxDate(v);return}
+  if(k.startsWith('x:')){r.extra=r.extra||{};const t=v.trim();if(t)r.extra[k.slice(2)]=t;else delete r.extra[k.slice(2)];return}
+  {const c=dxCols().find(x=>x.k===k);if(c&&c.dt){r[k]=dxDate(v);return}}
+  if((DX.sec==='brawlers'||DX.sec==='brawler_stats')&&k==='nombre'){r[k]=v.trim().toUpperCase();return}
+  if(DX.sec==='balance'&&k==='brawler'){r[k]=v.trim().toUpperCase();return}
   if(DX.sec==='viajes'&&k==='quien'){r[k]=v.trim();return}
   if(DX.sec==='mapas'&&k==='mapa'){r[k]=v.trim();return}
   if(k==='rot'){r[k]=/^(1|y|s|x|true|✓|on)/i.test(v.trim())?'1':'';return}
   if(k==='tags')v=dxTags(v).join(' ');else if(k==='sel')v=v.replace(/[^\d]/g,'');else if(k==='estado'){const m=['Team','Tryout','Old'].find(x=>x.toLowerCase().startsWith(v.trim().toLowerCase().slice(0,2)||'#'));v=m||'Team'}
-  else if(k==='nombre'&&DX.sec==='equipos')v=v.trim().toUpperCase();else if(k==='region'||k==='torneo')v=v.trim().toUpperCase();else v=v.trim();
+  else if(k==='nombre'&&DX.sec==='equipos')v=v.trim().toUpperCase();else if(k==='region'||(k==='torneo'&&DX.sec==='equipos'))v=v.trim().toUpperCase();else v=v.trim();
   r[k]=v}
 const dxRows=()=>(DX.L[DX.sec]||{}).rows||[];
 const dxDirty=s=>{const B=DX.L[s];return !!B&&JSON.stringify(B.rows)!==B.base};
@@ -10900,6 +10919,12 @@ function dxCheck(){const B={},R=dxRows(),put=(r,k,m)=>{B[r+'|'+k]=m};
         for(const t of T)(tg[t]||(tg[t]=new Set())).add(n)})});
     DX.warn=Object.entries(tg).filter(([t,s])=>s.size>1).map(([t,s])=>t+' is in '+[...s].join(' and '))}
   else if(DX.sec==='nombres'){const seen={};R.forEach((r,i)=>{if(!r.tag&&!r.nombre)return;if(!dxTagOk(r.tag))put(i,'tag',r.tag?'Not a valid tag: '+r.tag:'No tag');else if(seen[r.tag]!=null)put(i,'tag',r.tag+' is also in row '+(seen[r.tag]+1));else seen[r.tag]=i;if(!r.nombre)put(i,'nombre','No name')});DX.warn=[]}
+  else if(DX.sec==='brawlers'||DX.sec==='brawler_stats'){const seen={},C=dxCols().filter(c=>c.n);R.forEach((r,i)=>{if(!r.nombre)return;if(seen[r.nombre]!=null)put(i,'nombre',r.nombre+' is also in row '+(seen[r.nombre]+1));else seen[r.nombre]=i;
+      for(const c of C)if(r[c.k]&&!dxNumOk(r[c.k]))put(i,c.k,'Not a number: '+r[c.k])});DX.warn=[]}
+  else if(DX.sec==='balance'){const C=dxCols().filter(c=>c.n);R.forEach((r,i)=>{if(!r.brawler&&!r.fecha&&!r.cambio)return;if(!r.fecha)put(i,'fecha','No date');else if(!dxDateOk(r.fecha))put(i,'fecha','Not a date: '+r.fecha+' (write 10/12/2026)');if(!r.brawler)put(i,'brawler','No brawler');
+      for(const c of C)if(r[c.k]&&!dxNumOk(r[c.k]))put(i,c.k,'Not a number: '+r[c.k])});DX.warn=[]}
+  else if(DX.sec==='torneos'){R.forEach((r,i)=>{if(!r.equipo&&!r.torneo&&!r.inicio)return;if(!r.equipo)put(i,'equipo','No team');if(!r.inicio)put(i,'inicio','No start date');for(const k of ['inicio','fin'])if(r[k]&&!dxDateOk(r[k]))put(i,k,'Not a date: '+r[k]+' (write 10/12/2026)');
+      if(dxDateOk(r.inicio)&&dxDateOk(r.fin)&&r.fin<r.inicio)put(i,'fin','It ends before it starts')});DX.warn=[]}
   else if(DX.sec==='mapas'){const seen={};R.forEach((r,i)=>{const k=r.mapa.toLowerCase();if(!r.mapa&&(r.modo||r.nota))put(i,'mapa','No map name');else if(k&&seen[k]!=null)put(i,'mapa',r.mapa+' is also in row '+(seen[k]+1));else if(k)seen[k]=i});DX.warn=[]}
   else if(DX.sec==='viajes'){const T=new Set(((DX.L.equipos||{}).rows||[]).map(e=>e.nombre.toUpperCase()));DX.warn=[];
     R.forEach((r,i)=>{if(!r.quien&&!r.region&&!r.desde&&!r.hasta)return;if(!r.quien)put(i,'quien','Who travels?');if(!DX_REG.includes(r.region))put(i,'region',r.region?'Not a region: '+r.region:'No region');
@@ -10909,6 +10934,10 @@ function dxCheck(){const B={},R=dxRows(),put=(r,k,m)=>{B[r+'|'+k]=m};
       for(const t of T){if(seen[t]!=null&&seen[t]!==i)put(i,'tags',t+' is also in row '+(seen[t]+1));else seen[t]=i}});DX.warn=[]}
   DX.bad=B;return Object.keys(B).length}
 // ---- drawing
+// suggestions while typing: the values already in that column (teams and brawlers from their lists)
+function dxLists(){let h='';for(const c of dxCols()){if(!c.dl)continue;const id=c.dl===1?'dxl-'+c.k:c.dl;
+    const V=c.dl==='dxteams'?((DX.L.equipos||{}).rows||[]).map(e=>e.nombre):c.dl==='dxbrawlers'?((DX.L.brawlers||{}).rows||[]).map(b=>b.nombre):dxRows().map(r=>dxGet(r,c.k));
+    h+=`<datalist id="${id}">${[...new Set(V.filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}return h}
 function renderDatos(){const el=$('datosview');if(!el)return;
   if(window.__ROLE!=='Admin'){el.innerHTML='<section class="panel dx"><p class="msg">Only admins can open this tab.</p></section>';return}
   if(!DX.ld){el.innerHTML='<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">Loading…</span></div></section>';dxLoad();return}
@@ -10918,7 +10947,7 @@ function renderDatos(){const el=$('datosview');if(!el)return;
   const q=DX.q.trim().toUpperCase(),show=R.map((r,i)=>i).filter(i=>!q||JSON.stringify(R[i]).toUpperCase().includes(q));
   const head='<tr><th class="dx-rn"></th>'+cols.map(c=>`<th>${esc(c.h)}</th>`).join('')+(ed?'<th class="dx-x"></th>':'')+'</tr>';
   const cell=(r,i,c,j)=>{const v=dxGet(r,c.k),cur=DX.cur.r===i&&DX.cur.c===j,bad=DX.bad[i+'|'+c.k];
-    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl}"`:'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
+    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl===1?'dxl-'+c.k:c.dl}"`:'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
     else if(c.tg)inner=v?dxTags(v).map(t=>`<span class="dx-tag${dxTagOk(t)?'':' bad'}">${esc(t)}</span>`).join(''):'';
     else if(c.dt)inner=v&&dxDateOk(v)?esc(fmtDate(v)):esc(v);
     else if(c.k==='rot')inner=v?'<span class="dx-sel"><i></i>Yes</span>':'<span class="dx-sel off"><i></i>–</span>';
@@ -10937,7 +10966,7 @@ function renderDatos(){const el=$('datosview');if(!el)return;
       <button type="button" class="dx-b" data-dxdiscard${dirty&&!DX.busy?'':' disabled'}>Discard changes</button><button type="button" class="dx-b p" data-dxsave${dirty&&!nBad&&!DX.busy?'':' disabled'}>${DX.busy?'Saving…':'Save changes'}</button></div>`:'';
   el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">${ed?'Edited here':'Edited in the Sheet'} · ${esc(String(R.length))} ${DX_TXT[DX.sec][2]}</span></div>
     <div class="dx-g"><nav class="dx-nav">${nav}</nav><div class="dx-body">${top}<div class="dx-wrap"><table class="dxg${ed?'':' ro'}"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="dx-empty">${q?'Nothing found':'No rows yet'}</td></tr>`}</tbody></table></div>${foot}</div></div>
-    <datalist id="dxreg">${DX_REG.map(r=>`<option value="${r}">`).join('')}</datalist>${DX.sec==='mapas'?`<datalist id="dxmodes">${[...new Set(dxRows().map(r=>r.modo).filter(Boolean))].sort().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`:''}${DX.sec==='viajes'?`<datalist id="dxteams">${((DX.L.equipos||{}).rows||[]).map(e=>`<option value="${esc(e.nombre)}">`).join('')}</datalist>`:''}</section>`;
+    <datalist id="dxreg">${DX_REG.map(r=>`<option value="${r}">`).join('')}</datalist>${dxLists()}</section>`;
   if(DX.ed){const i=el.querySelector('[data-dxin]');if(i){i.focus();if(i.select&&DX.ed.sel)i.select();else if(i.setSelectionRange){const n=i.value.length;i.setSelectionRange(n,n)}}}
   else{const c=el.querySelector('td.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest',inline:'nearest'})}}
 function dxCount(){const B=DX.L[DX.sec];if(!B)return 0;const base=JSON.parse(B.base),byId={};for(const r of base)byId[r.id]=JSON.stringify(r);let n=0;const ids=new Set();
@@ -10949,6 +10978,10 @@ function dxStart(v,sel){const c=dxCols()[DX.cur.c],r=dxRows()[DX.cur.r];if(!c||c
 function dxCommit(){if(!DX.ed)return;const i=document.querySelector('#datosview [data-dxin]'),v=i?i.value:DX.ed.v;DX.ed=null;const c=dxCols()[DX.cur.c];if(c)dxPut(DX.cur.r,c.k,v)}
 function dxMove(dr,dc){const n=dxRows().length,m=dxCols().length;DX.cur={r:Math.max(0,Math.min(n-1,DX.cur.r+dr)),c:Math.max(0,Math.min(m-1,DX.cur.c+dc))}}
 function dxNewRow(){if(DX.sec==='nombres')return {id:null,tag:'',nombre:'',origen:'',nota:''};if(DX.sec==='mapas')return {id:null,mapa:'',modo:'',rot:'1',hist:'',nota:''};if(DX.sec==='viajes')return {id:null,quien:'',region:'',desde:'',hasta:'',nota:''};
+  if(DX.sec==='brawlers')return {id:null,nombre:'',clase:'',rareza:''};
+  if(DX.sec==='brawler_stats'){const o={id:null,extra:{}};for(const k of DX_BS)o[k]='';return o}
+  if(DX.sec==='balance')return {id:null,fecha:'',precision:'',parche:'',brawler:'',tipo:'',area:'',cambio:'',direccion:'',tamano:'',impacto:'',nota_dev:''};
+  if(DX.sec==='torneos')return {id:null,equipo:'',torneo:'',inicio:'',fin:'',resultado:'',notas:''};
   return DX.sec==='equipos'?{id:null,nombre:'',torneo:'',region:'',estado:'Team',sel:'',pl:[]}:{id:null,nombre:'',tags:'',region:'',subregion:'',nota:''}}
 function dxUndo(back){const A=back?DX.undo:DX.redo,B=back?DX.redo:DX.undo;if(!A.length)return;B.push(JSON.stringify(dxRows()));DX.L[DX.sec].rows=JSON.parse(A.pop());DX.ed=null;dxMove(0,0);renderDatos()}
 // paste a block copied from the Sheet (tabs between cells, one line per row), starting at the chosen cell
@@ -10960,6 +10993,10 @@ async function dxSave(){if(DX.busy||dxCheck())return;const s=DX.sec,R=dxRows(),s
       j=await dxRpc('equipos_guardar',{p_version:st.version,p_equipos:L.map(r=>({id:r.id,nombre:r.nombre,torneo:r.torneo,region:r.region,estado:r.estado||'Team',sel_orden:r.sel===''?null:+r.sel,jugadores:r.pl.filter(p=>p.n||p.t).map(p=>({nombre:p.n,tags:dxTags(p.t)}))}))})}
     else if(s==='nombres')j=await dxRpc('nombres_guardar',{p_version:st.version,p_filas:R.filter(r=>r.tag||r.nombre).map(r=>({tag:r.tag,nombre:r.nombre,origen:r.origen,nota:r.nota}))});
     else if(s==='mapas')j=await dxRpc('mapas_rotacion_guardar',{p_version:st.version,p_filas:R.filter(r=>r.mapa).map(r=>({mapa:r.mapa,modo:r.modo,rot:!!r.rot,nota:r.nota}))});
+    else if(s==='brawlers')j=await dxRpc('brawlers_guardar',{p_version:st.version,p_filas:R.filter(r=>r.nombre).map(r=>({nombre:r.nombre,clase:r.clase,rareza:r.rareza}))});
+    else if(s==='brawler_stats')j=await dxRpc('brawler_stats_guardar',{p_version:st.version,p_filas:R.filter(r=>r.nombre).map(r=>{const o={extra:r.extra||{}};for(const k of DX_BS)o[k]=r[k];return o})});
+    else if(s==='balance')j=await dxRpc('balance_guardar',{p_version:st.version,p_filas:R.filter(r=>r.brawler||r.fecha||r.cambio).map(r=>{const o={id:r.id};for(const k of ['fecha','precision','parche','brawler','tipo','area','cambio','direccion','tamano','impacto','nota_dev'])o[k]=r[k];return o})});
+    else if(s==='torneos')j=await dxRpc('torneos_guardar',{p_version:st.version,p_filas:R.filter(r=>r.equipo||r.torneo||r.inicio).map(r=>({id:r.id,equipo:r.equipo,torneo:r.torneo,inicio:r.inicio,fin:r.fin,resultado:r.resultado,notas:r.notas}))});
     else if(s==='viajes')j=await dxRpc('viajes_guardar',{p_version:st.version,p_filas:R.filter(r=>r.quien||r.region||r.desde||r.hasta).map(r=>({id:r.id,quien:r.quien,region:r.region,desde:r.desde,hasta:r.hasta,nota:r.nota}))});
     else{const L=R.filter(r=>r.nombre||r.tags);j=await dxRpc('seguimiento_guardar',{p_version:st.version,p_filas:L.map(r=>({id:r.id,nombre:r.nombre,tags:dxTags(r.tags),region:r.region,subregion:r.subregion,nota:r.nota}))})}
     const keep=DX.sec;DX.ld=false;DX.busy=false;await dxLoad(true);DX.sec=keep;DX.msg='Saved'+(j&&j.cambios!=null?' · '+j.cambios+(j.cambios===1?' change':' changes'):'');
@@ -10967,6 +11004,10 @@ async function dxSave(){if(DX.busy||dxCheck())return;const s=DX.sec,R=dxRows(),s
     if(s==='seguimiento'){RSEG=null;RSEGt=0;try{rsSegLoad()}catch(e){}}
     if(s==='nombres'){DT.nombres=null;DTat.nombres=0;NOMB=null;NOMBt=0;try{nombLoad()}catch(e){}}
     if(s==='mapas'){DT.mapas=null;DTat.mapas=0;POOL=null;try{poolLoad()}catch(e){}}
+    if(s==='brawlers'){DT.brawlers=null;DTat.brawlers=0}
+    if(s==='brawler_stats'){DT.brawler_stats=null;DTat.brawler_stats=0;BRload=0;try{brLoad()}catch(e){}}
+    if(s==='balance'){DT.balance=null;DTat.balance=0;BALst=0;try{balLoad()}catch(e){}}
+    if(s==='torneos'){DT.torneos=null;DTat.torneos=0;try{RP.st=0;rpLoad(true)}catch(e){}}
     if(j&&j.avisos&&j.avisos.length)DX.warn=j.avisos.slice();
     try{sheetCheck()}catch(e){}}
   catch(e){DX.busy=false;DX.err='Not saved: '+(e&&e.message||e)}
@@ -16500,4 +16541,7 @@ body:has(#datosview:not([hidden])) #fstrip{display:none!important}
 /* Save / Discard always in sight */
 html body #datosview:not(#_a):not(#_b) .dx-ft{position:sticky;bottom:0;z-index:4}
 html body #datosview:not(#_a):not(#_b) .dx-in{height:25px;padding:0 4px;line-height:25px;margin:0}
+/* long texts (balance changes, notes) wrap inside their cell instead of running over the next one */
+html body #datosview:not(#_a):not(#_b) .dxg td>div{white-space:normal;overflow-wrap:anywhere;max-width:320px;line-height:1.3}
+html body #datosview:not(#_a):not(#_b) .dxg tbody tr td.bad{background:#3a1820}
 </style>
