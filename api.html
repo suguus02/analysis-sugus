@@ -4223,7 +4223,52 @@ function dtGet(n){if(DToff||window.SEASON_RO||typeof SB==='undefined'||!SB.on||S
       for(let o=0;o<100000;o+=1000){const r=await sbGet(DT_Q[n]+'&offset='+o+'&limit=1000');const L=await r.json();if(!Array.isArray(L))throw new Error('Supabase '+n);out.push(...L);if(L.length<1000)break}
       return out}
     catch(e){if(/^Supabase 404$/.test(String(e&&e.message)))DToff=true;DT[n]=null;return null}})()}return DT[n]}
+// rev419 (phase 5 of "work only from the page"): what the page itself saves — drafts (DRAFTS, with the Data check choices), Draft prep / Next match notes /
+// VOD reviews (DRAFT PREP), global bans (GLOBAL BANS) and team report notes (REPORTS) — is kept in Supabase (SQL step 29) once an admin presses "Move here"
+// for it in the Data tab. Until then the Sheet as before. Reads are answered here with the same rows the Sheet tab had (so every reader stays the same),
+// and saves go to Supabase functions with the same answers the sheet's web app gave (drSend).
+var PGB=null,PGBat=0,PGBoff=false;const PG_GRID={};
+const PG_TAB={'DRAFTS':'drafts','DRAFT PREP':'prep','GLOBAL BANS':'gbans','REPORTS':'informes'};
+function pgOn(){return !PGBoff&&!window.SEASON_RO&&typeof SB!=='undefined'&&SB.on&&!SB.failed}
+// where each thing is saved now ({drafts:{fuente,version},…}); {} = step 29 not run (all in the Sheet); null = Supabase did not answer
+function pgBloques(force){if(!pgOn())return Promise.resolve({});
+  if(!PGB||force||Date.now()-PGBat>20000){PGBat=Date.now();PGB=(async()=>{try{const r=await sbGet('pagina_bloques?select=bloque,fuente,version');const L=await r.json();if(!Array.isArray(L))throw new Error('Supabase');const o={};for(const x of L)o[x.bloque]=x;return o}
+    catch(e){if(/^Supabase 40[04]$/.test(String(e&&e.message))){PGBoff=true;return {}}PGB=null;return null}})()}return PGB}
+async function pgEn(b,force){const o=await pgBloques(force);if(!o)throw new Error('Supabase did not answer');return !!(o[b]&&o[b].fuente==='pagina')}
+async function pgRpc(fn,body){const h=await window.__sbHead({'Content-Type':'application/json'});
+  const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok){const m=String((j&&(j.message||j.error))||('error '+r.status));throw new Error(/^session/.test(m)?'session':m)}return j}
+async function pgAll(q){const out=[];for(let o=0;o<100000;o+=1000){const r=await sbGet(q+'&offset='+o+'&limit=1000');const L=await r.json();if(!Array.isArray(L))throw new Error('Supabase '+r.status);out.push(...L);if(L.length<1000)break}return out}
+const pgIso=v=>{if(!v)return '';const d=new Date(v);return isNaN(d)?String(v):d.toISOString()};
+// the rows of the Sheet tab, rebuilt from the tables (downloaded again only when something changed: version)
+async function pgGrid(b){const o=await pgBloques();const v=o&&o[b]?o[b].version:-1,c=PG_GRID[b];if(c&&c.v===v)return c.g;let g;const S=x=>x==null?'':String(x);
+  if(b==='drafts'){const [D,E]=await Promise.all([pgAll('drafts?select=*&order=id.asc'),pgAll('elecciones?select=clave,equipo,actualizado&order=clave.asc')]);
+    const P=(a,n)=>{const x=(a||[]).slice(0,n).map(S);while(x.length<n)x.push('');return x};
+    g=[['Id','Date','Mode','Map','Coin','Blue','Red','BlueBan1','BlueBan2','BlueBan3','RedBan1','RedBan2','RedBan3','Pick1','Pick2','Pick3','Pick4','Pick5','Pick6','BlueGlobal1','BlueGlobal2','RedGlobal1','RedGlobal2','Winner','Notes','Saved']]
+      .concat(D.map(d=>[S(d.id),S(d.fecha),S(d.modo),S(d.mapa),S(d.moneda),S(d.azul),S(d.rojo),...P(d.bans_azul,3),...P(d.bans_rojo,3),...P(d.picks,6),...P(d.globales_azul,2),...P(d.globales_rojo,2),S(d.ganador),S(d.notas),pgIso(d.guardado)]))
+      .concat(E.map(e=>{const r=Array(26).fill('');r[0]=OVR_ID+e.clave;r[2]='(team choice)';r[5]=S(e.equipo);r[25]=pgIso(e.actualizado);return r}))}
+  else if(b==='prep')g=[['KEY','JSON','UPDATED','BY']].concat((await pgAll('prep?select=clave,datos,actualizado,por&order=clave.asc')).map(x=>[S(x.clave),JSON.stringify(x.datos),pgIso(x.actualizado),S(x.por)]));
+  else if(b==='gbans')g=[['KEY','DATE','TEAM 1','BANS 1','TEAM 2','BANS 2','UPDATED','BY','DATA']].concat((await pgAll('global_bans?select=*&order=clave.asc')).map(x=>[S(x.clave),S(x.fecha),S(x.equipo1),S(x.bans1),S(x.equipo2),S(x.bans2),pgIso(x.actualizado),S(x.por),x.datos==null?'':JSON.stringify(x.datos)]));
+  else g=[['TEAM','SECTION','TEXT','UPDATED']].concat((await pgAll('informes?select=equipo,seccion,texto,actualizado&order=equipo.asc,seccion.asc')).map(x=>[S(x.equipo),S(x.seccion),S(x.texto),pgIso(x.actualizado)]));
+  PG_GRID[b]={v,g};return g}
+async function gvizPg(params){const P=new URLSearchParams(params);if(P.get('_id')||!pgOn())return null;const b=PG_TAB[String(P.get('sheet')||'').toUpperCase()];if(!b)return null;
+  if(!(await pgEn(b)))return null;
+  try{const r=hjRead(await pgGrid(b),P);if(r)return r}catch(e){}
+  throw {code:'gviz_net',message:'Supabase did not answer'}}
+// saves: the same bodies the page sent to the sheet's web app -> Supabase (null = this one still goes to the Sheet)
+async function pgSend(body){const a=body&&body.action,b=a==='save'||a==='delete'?'drafts':a==='prep'?'prep':a==='gban'?'gbans':a==='note'?'informes':'';
+  if(!b||!pgOn()||!(await pgEn(b)))return null;let j;
+  if(a==='save'){const r=(body.row||[]).map(x=>x==null?'':String(x));
+    if(r[0].startsWith(OVR_ID))j=await pgRpc('eleccion_guardar',{p_clave:r[0].slice(OVR_ID.length),p_equipo:r[5]});
+    else{j=await pgRpc('draft_guardar',{p_draft:{id:r[0],date:r[1],mode:r[2],map:r[3],coin:r[4],blue:r[5],red:r[6],bans:{b:r.slice(7,10),r:r.slice(10,13)},picks:r.slice(13,19),gb:{b:r.slice(19,21),r:r.slice(21,23)},winner:r[23],notes:r[24],saved:r[25]}})}}
+  else if(a==='delete'){const id=String(body.id||'');j=id.startsWith(OVR_ID)?await pgRpc('eleccion_guardar',{p_clave:id.slice(OVR_ID.length),p_equipo:''}):await pgRpc('draft_borrar',{p_id:id})}
+  else if(a==='prep'){let o=null;try{o=JSON.parse(body.json||'null')}catch(e){}j=await pgRpc('prep_guardar',{p_clave:body.key,p_datos:o,p_base:body.base||''})}
+  else if(a==='gban'){let o=null;try{o=JSON.parse(body.json||'null')}catch(e){}j=await pgRpc('gban_guardar',{p_clave:body.key,p_fecha:body.date,p_t1:body.t1,p_b1:body.b1,p_t2:body.t2,p_b2:body.b2,p_datos:o})}
+  else j=await pgRpc('informe_guardar',{p_equipo:body.team,p_seccion:body.section,p_texto:body.text});
+  if(PG_GRID[b])PG_GRID[b].v=-2;   // read again next time
+  return j||{ok:true}}
 async function gviz(params){
+  const pg=await gvizPg(params);if(pg)return pg;
   const hj=await gvizHj(params);if(hj)return hj;
   const ap=await gvizApp(params);if(ap)return ap;
   const _o=new URLSearchParams(params).get('_id');const url='https://docs.google.com/spreadsheets/d/'+(_o||SHEET.id)+'/gviz/tq?tqx=out:csv&'+params;
@@ -4680,7 +4725,7 @@ function bansHTML(team,cls,D,ui,pre){const own=bnSubj==='own',trio=bnKind==='tri
     <p class="msg" style="margin:0 0 10px;text-align:center">From ${plural(ns,'set')} with bans from the API${ndr?' and '+plural(ndr,'saved draft'):''}${mf?' on '+plural(mf.length,'map'):''}. The pick order is known when it was set by opening the set (or in a saved draft).</p>
     <div class="pdgrid p3">${col('Total',T,tot)}${col(`${coinI(true)} With 1st pick`,F,nf)}${col(`${coinI(false)} With last pick`,Lc,nl)}</div></div>`}
 // send to the drafts sheet: waits up to 35 s and tries again (up to 4 times) when the sheet is busy or the request times out
-async function drSend(cfg,body){let last='';for(let k=0;k<4;k++){if(k){DR.msg=`The sheet is busy, trying again (${k+1}/4)…`;try{drRender()}catch(e){}await new Promise(r=>setTimeout(r,2500*k))}
+async function drSend(cfg,body){const pg=await pgSend(body);if(pg)return pg;let last='';for(let k=0;k<4;k++){if(k){DR.msg=`The sheet is busy, trying again (${k+1}/4)…`;try{drRender()}catch(e){}await new Promise(r=>setTimeout(r,2500*k))}
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),35000);
   try{const res=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac.signal});clearTimeout(tm);const j=await res.json();
     if(j.ok)return j;last=j.error||'rejected';if(!/busy|lock|bloqueo|tiempo|timeout|time/i.test(last))return j}
@@ -5067,7 +5112,7 @@ async function drSave(){
     const j=await drSend(cfg,{token:cfg.token,action:'save',row:drToRow(d)});if(!j.ok)throw new Error(j.error||'rejected');
     const c=drClone(d),i=DR.list.findIndex(x=>x.id===c.id);if(i>=0)DR.list[i]=c;else DR.list.push(c);
     DR.local=DR.local.filter(x=>x.id!==c.id);store.set('tvt:drlocal',JSON.stringify(DR.local));store.set('tvt:drafts',JSON.stringify(DR.list));
-    shAfterSave(d);DR.msg='Saved to the sheet.'}
+    shAfterSave(d);DR.msg='Saved.'}
   catch(e){DR.msg='Could not save: '+(e&&e.message||e)+'. Nothing was lost, press Save again.';DR.bad=true}
   DR.busy=false;drRender()}
 async function drDelete(id){
@@ -5239,7 +5284,7 @@ function drOrderTable(team,list){
     <div class="sc-mg" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))">${col('first')}${col('last')}</div>
     <p class="msg" style="font-size:11.5px;margin:6px 0 0">Banned / Picked = number of drafts and % of the drafts of that pick order (${team?esc(team)+' only':'both teams of every draft, each counted on its own pick order'}). Pick 1 = opening pick (1st pick); Pick 6 = closing pick (last pick)${unk?`. ${plural(unk,'draft')} with side unknown ${unk===1?'is':'are'} left out`:''}. Top 15.</p>${gbH}</div>`}
 function drSettingsHTML(){const c=drCfg();
-  return `<section class="panel"><details><summary>Where drafts are saved</summary><div class="how"><p>${c.url?'Drafts are saved to the DRAFTS tab of the Google Sheet, so everybody with this page sees them.':'No sheet connected yet: drafts are kept only in this browser.'}</p>
+  return `<section class="panel"><details><summary>Where drafts are saved</summary><div class="how"><p>${c.url?'Drafts are saved for the whole team, so everybody with this page sees them.':'No sheet connected yet: drafts are kept only in this browser.'}</p>
    <label class="dr-field"><span class="lbl">Web app address</span><input class="dr-input" id="drUrl" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
    <label class="dr-field"><span class="lbl">Password (the word you put in the script)</span><input class="dr-input" id="drTok" value="${esc(c.token)}" autocomplete="off"></label>
    <div><button type="button" class="btn quiet" data-dcfg="1">Save connection</button></div><p class="note">This only changes this browser. To make it permanent for everybody, ask for the address to be built into the page.</p></div></details></section>`}
@@ -5619,7 +5664,7 @@ async function ppPush(k,force){const d=PP.data[k];if(!d)return;const cfg=drCfg()
     if(!j.ok&&j.error==='conflict'){PP.conf={k,by:j.by,upd:j.updated,json:j.json};PP.msg='';renderDetail();return}
     if(!j.ok)throw new Error(j.error==='unknown action'?'paste the new sheet code and update the web app':(j.error||'rejected'));
     d.upd=j.updated;d.by=ppUser();delete d.dirty;delete d.fresh;try{const L=JSON.parse(store.get('tvt:pplocal')||'{}');delete L[k];store.set('tvt:pplocal',JSON.stringify(L))}catch(e){}
-    PP.msg='';ppPaintStatus()}catch(e){PP.msg='Not saved in the sheet: '+(e.message||e)+' (kept in this browser)';ppPaintStatus()}}
+    PP.msg='';ppPaintStatus()}catch(e){PP.msg='Not saved: '+(e.message||e)+' (kept in this browser)';ppPaintStatus()}}
 function ppAgo(iso){if(!iso)return '';const s=(Date.now()-new Date(iso).getTime())/1000;return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':new Date(iso).toLocaleDateString()}
 function ppStatusHTML(){if(window.P3ON&&typeof P3K==='function'){const d=PP.data[P3K()],o=d&&d.obj;if(PP.msg)return `<span class="pp-msg">${esc(PP.msg)}</span>`;return o&&o.upd?`<span class="dp-av">${esc((o.by||'?').slice(0,1).toUpperCase())}</span>last edited by <b>${esc(o.by||'?')}</b> · ${ppAgo(o.upd)}${d.dirty?' · <i>saving…</i>':''}`:'<span>Nothing saved yet on this page</span>'}const d=PP.data[ppKey()];const o=d&&d.obj;
   if(PP.msg)return `<span class="pp-msg">${esc(PP.msg)}</span>`;
@@ -7176,7 +7221,7 @@ async function mgbPush(k,ids,names){const r=MGBD.rows[k];if(!r)return;const cfg=
     if(!j.ok)throw new Error(j.error==='unknown action'?'paste the new sheet code and update the web app':(j.error||'rejected'));
     r.upd=j.updated||r.upd;delete r.dirty;try{const L=JSON.parse(store.get('tvt:mgblocal')||'{}');delete L[k];store.set('tvt:mgblocal',JSON.stringify(L))}catch(e){}
     MGBD.msg='Saved';mgbPaint();setTimeout(()=>{if(MGBD.msg==='Saved'){MGBD.msg='';mgbPaint()}},2500)}
-  catch(e){MGBD.msg='Not saved in the sheet: '+(e.message||e)+' (kept in this browser)';mgbPaint()}}
+  catch(e){MGBD.msg='Not saved: '+(e.message||e)+' (kept in this browser)';mgbPaint()}}
 function mgbPaint(){const box=document.getElementById('mgbBox');if(!box||!MGB)return;const G=mgbGet(),k=mgbFind(),r=k&&MGBD.rows[k];
   const slot=(i,j)=>{const b=G[i][j],on=MGB.pop===i&&MGB.slot===j;return `<button type="button" class="mgb-sl${b?' fill':''}${on?' act':''}" data-mgbadd="${i}:${j}" title="${b?esc(b):'Global ban '+(j+1)}">${b?bimg(b,'mgb-i'):'<span class="mgb-ph0">+</span>'}</button>`};
   const side=i=>`<div class="mgb-s${i?' r':''}"><span class="mgb-n">${logo(MGB.names[i]||'','mgb-lg',lgRegOf(MGB.names[i]||'')||(typeof MXS!=='undefined'&&MXS.reg!=='*'?MXS.reg:''))}<span>${esc(MGB.names[i])}</span></span><div class="mgb-l">${slot(i,0)}${slot(i,1)}</div></div>`;
@@ -7554,7 +7599,7 @@ async function ovrPump(){if(SOVR.busy)return;SOVR.busy=true;const cfg=drCfg();
       SOVR.q.shift();SOVR.recent[x.k]={t:x.t,at:Date.now()};if(x.fromLocal){const L=ovrLocal();delete L[x.k];store.set(OVRK,JSON.stringify(L));if(x.t){SOVR.map[x.k]=x.t;store.set('tvt:sovr',JSON.stringify(SOVR.map))}}
       SOVR.msg=''}
     catch(e){const L=ovrLocal();for(const y of SOVR.q){if(y.t)L[y.k]=y.t}store.set(OVRK,JSON.stringify(L));SOVR.q=[];
-      SOVR.msg='Could not save the choice in the sheet ('+(e&&e.message||e)+'). It is kept in this browser and will be sent again next time.';break}}
+      SOVR.msg='Could not save the choice ('+(e&&e.message||e)+'). It is kept in this browser and will be sent again next time.';break}}
   SOVR.busy=false;if(view==='check')try{renderCheck()}catch(e){}}
 function applyOvr(F){if(!F||!F.matches)return F;const O=ovrLoad();
   for(const m of F.matches)for(const sd of ['a','b']){const x=m['x'+sd];if(!x||!x.length)continue;const c=ovrGet(O,ovrKey(m,sd),x);m[sd]=ovrVal(F,c&&x.includes(c)?c:x[0])}
@@ -7613,7 +7658,7 @@ function checkHTML(){
 }
 function ambHTML(R){const F=FULL,O=ovrLoad();if(!R.amb||!R.amb.length)return '<p class="msg">No lineup fits two teams.</p>';
   const pend=R.amb.filter(e=>!ovrGet(O,e.k,e.c)),tms=[...new Set(R.amb.flatMap(e=>e.c))];
-  const bulk=`<div class="chk-chips" style="margin:0 0 8px;align-items:center"><span class="msg" style="margin-right:6px">${pend.length?`<b>${pend.length}</b> still to choose (listed first, marked <i>to choose</i>).`:'All chosen.'} Count every lineup, also new ones, for:</span>${tms.map(t=>`<button type="button" class="chk-chip ovr" data-ovrall="${esc(t)}"${Object.keys(O).some(k=>k.startsWith('rule|')&&O[k]===t)?' style="outline:2px solid var(--accent,#3b82f6)"':''}>${esc(t)}${stOf(t)===1?' <small>tryout</small>':stOf(t)===2?' <small>old</small>':''}</button>`).join('')}</div><p class="msg" style="font-size:12px;margin:0 0 8px">${SOVR.msg?`<b style="color:#ff8a80">${esc(SOVR.msg)}</b>`:`Your choices are saved in the sheet (DRAFTS tab, rows ELECCION|…), so everyone who opens the page sees them${SOVR.busy||SOVR.q.length?' · saving…':''}.`}</p>`;
+  const bulk=`<div class="chk-chips" style="margin:0 0 8px;align-items:center"><span class="msg" style="margin-right:6px">${pend.length?`<b>${pend.length}</b> still to choose (listed first, marked <i>to choose</i>).`:'All chosen.'} Count every lineup, also new ones, for:</span>${tms.map(t=>`<button type="button" class="chk-chip ovr" data-ovrall="${esc(t)}"${Object.keys(O).some(k=>k.startsWith('rule|')&&O[k]===t)?' style="outline:2px solid var(--accent,#3b82f6)"':''}>${esc(t)}${stOf(t)===1?' <small>tryout</small>':stOf(t)===2?' <small>old</small>':''}</button>`).join('')}</div><p class="msg" style="font-size:12px;margin:0 0 8px">${SOVR.msg?`<b style="color:#ff8a80">${esc(SOVR.msg)}</b>`:`Your choices are saved for everyone who opens the page${SOVR.busy||SOVR.q.length?' · saving…':''}.`}</p>`;
   const pendTag=e=>ovrGet(O,e.k,e.c)?'':' <small class="msg"><i>to choose</i></small>';
   const nm=g=>esc((F.names&&F.names[g])||g);
   return bulk+`<div class="tablewrap"><table class="rank tiny"><thead><tr><th>Players</th><th>Last played</th><th class="num">Sets</th><th>Counted for (click to change)</th></tr></thead><tbody>${R.amb.slice().sort((x,y)=>(ovrGet(O,x.k,x.c)?1:0)-(ovrGet(O,y.k,y.c)?1:0)).slice(0,400).map(e=>{const g0=ovrGet(O,e.k,e.c),cur=g0&&e.c.includes(g0)?g0:e.c[0];
@@ -10723,7 +10768,7 @@ function rpNote(team,sec){const k=team+'|'+sec,l=RP_LOCAL[k],s=RP.sheet[k];if(l&
 async function rpSave(team,sec,text){const k=team+'|'+sec;RP_LOCAL[k]={text,t:Date.now(),synced:false};rpLocalSave();RP.msg[sec]='Saving…';rpPaintMsg(sec);
   const cfg=drCfg();if(!cfg.url){RP.msg[sec]='Saved in this browser only (the sheet is not connected).';rpPaintMsg(sec);return}
   try{const j=await drSend(cfg,{token:cfg.token,action:'note',team,section:sec,text});if(!j.ok)throw new Error(j.error==='unknown action'?'the sheet code is not updated yet (paste the new code and update the web app)':(j.error||'rejected'));
-    RP_LOCAL[k].synced=true;rpLocalSave();RP.sheet[k]={text,at:new Date().toISOString()};RP.msg[sec]='Saved to the sheet ✓'}
+    RP_LOCAL[k].synced=true;rpLocalSave();RP.sheet[k]={text,at:new Date().toISOString()};RP.msg[sec]='Saved ✓'}
   catch(e){RP.msg[sec]='Saved in this browser only: '+(e&&e.message||e)}
   rpPaintMsg(sec)}
 function rpPaintMsg(sec){const el=document.querySelector(`[data-rpmsg="${sec}"]`);if(el)el.textContent=RP.msg[sec]||''}
@@ -10830,7 +10875,7 @@ const DX_SECS=[['equipos','Teams'],['seguimiento','Tracked players'],['nombres',
 // rev415: Names (NOMBRES), Maps (MAPAS) and Travels (VIAJES) too (SQL step 25)
 const DX_BS=['nombre','rareza','vida','dano_min','dano_max','velocidad','alcance','vel_proyectil','velocidad_txt','alcance_txt','vel_proyectil_txt','aviso'];
 const DX_TXT={equipos:['The teams','Picks','teams','a team, player or a tag'],seguimiento:['The tracked players','SEGUIMIENTO','players','a name or a tag'],nombres:['The names','NOMBRES','names','a name or a tag'],mapas:['The maps','MAPAS','maps','a map or a mode'],viajes:['The travels','VIAJES','travels','a team, a tag or a region'],brawlers:['The brawlers','Picks (BRAWLERS list)','brawlers','a brawler'],brawler_stats:['The brawler stats','Brawlers','brawlers','a brawler'],balance:['The balance changes','BALANCE','changes','a brawler, a patch or a change'],torneos:['The tournaments','TORNEOS','tournaments','a team or a tournament']};
-const DX={sec:DX_SECS.some(x=>x[0]===store.get('tvt:dxsec'))?store.get('tvt:dxsec'):'equipos',st:null,L:{},cur:{r:0,c:1},ed:null,undo:[],redo:[],msg:'',err:'',busy:false,ld:false,q:'',ask:false,bad:{}};
+const DX={sec:DX_SECS.some(x=>x[0]===store.get('tvt:dxsec'))||store.get('tvt:dxsec')==='pagina'?store.get('tvt:dxsec'):'equipos',st:null,L:{},cur:{r:0,c:1},ed:null,undo:[],redo:[],msg:'',err:'',busy:false,ld:false,q:'',ask:false,bad:{}};
 const DX_REG=['NORTH AMERICA','SOUTH AMERICA','EMEA','APAC','CHINA'];
 const dxTagN=x=>{let t=String(x||'').toUpperCase().replace(/\s/g,'');if(t&&t[0]!=='#')t='#'+t;return t};
 const dxTags=s=>String(s||'').split(/[\s,;]+/).filter(Boolean).map(dxTagN);
@@ -10942,8 +10987,9 @@ function renderDatos(){const el=$('datosview');if(!el)return;
   if(window.__ROLE!=='Admin'){el.innerHTML='<section class="panel dx"><p class="msg">Only admins can open this tab.</p></section>';return}
   if(!DX.ld){el.innerHTML='<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">Loading…</span></div></section>';dxLoad();return}
   if(DX.err&&!DX.st){el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2></div><p class="dx-err">${esc(DX.err)}</p><button type="button" class="dx-b" data-dxre>Try again</button></section>`;return}
+  if(DX.sec==='pagina'){dxPgRender(el);return}
   const s=DX.st[DX.sec]||{},ed=dxEditable(),cols=dxCols(),R=dxRows(),nBad=ed?dxCheck():0,dirty=dxDirty(DX.sec);
-  const nav=DX_SECS.map(([k,n])=>`<button type="button" data-dxsec="${k}" class="${k===DX.sec?'on':''}"><span>${n}</span><em>${dxDirty(k)?'●':((DX.L[k]||{}).rows||[]).length}</em></button>`).join('');
+  const nav=DX_SECS.map(([k,n])=>`<button type="button" data-dxsec="${k}" class="${k===DX.sec?'on':''}"><span>${n}</span><em>${dxDirty(k)?'●':((DX.L[k]||{}).rows||[]).length}</em></button>`).join('')+dxPgNav();
   const q=DX.q.trim().toUpperCase(),show=R.map((r,i)=>i).filter(i=>!q||JSON.stringify(R[i]).toUpperCase().includes(q));
   const head='<tr><th class="dx-rn"></th>'+cols.map(c=>`<th>${esc(c.h)}</th>`).join('')+(ed?'<th class="dx-x"></th>':'')+'</tr>';
   const cell=(r,i,c,j)=>{const v=dxGet(r,c.k),cur=DX.cur.r===i&&DX.cur.c===j,bad=DX.bad[i+'|'+c.k];
@@ -11012,10 +11058,51 @@ async function dxSave(){if(DX.busy||dxCheck())return;const s=DX.sec,R=dxRows(),s
     try{sheetCheck()}catch(e){}}
   catch(e){DX.busy=false;DX.err='Not saved: '+(e&&e.message||e)}
   renderDatos()}
+// ---- rev419: "Saved by the page" — drafts, Draft prep, global bans and team report notes (SQL step 29). Each one is saved in the Sheet until "Move here":
+// then the page copies that Sheet tab to Supabase (read live from the Sheet, not from its copy) and from that moment reads and saves it there.
+const DX_PG=[['drafts','Drafts','DRAFTS','Saved drafts, pick order of the sets and the Data check choices'],['prep','Draft prep','DRAFT PREP','Draft prep plans, Next match notes and VOD reviews'],
+  ['gbans','Global bans','GLOBAL BANS','Global bans entered in the match window'],['informes','Team reports','REPORTS','Notes written in the team reports']];
+const DXP={st:null,ld:false,ask:'',busy:'',err:'',msg:''};
+function dxPgNav(){if(!DXP.ld)dxPgLoad();const n=DXP.st?DX_PG.filter(x=>(DXP.st[x[0]]||{}).fuente==='pagina').length:null;
+  return `<button type="button" data-dxsec="pagina" class="dx-pgn${DX.sec==='pagina'?' on':''}"><span>Saved by the page</span><em>${n==null?'–':n+'/4'}</em></button>`}
+async function dxPgLoad(){DXP.ld=true;try{const r=await sbGet('pagina_bloques?select=bloque,fuente,version,movido,movido_por,filas');const L=await r.json();if(!Array.isArray(L))throw new Error('Supabase');
+    const o={};for(const x of L)o[x.bloque]=x;DXP.st=o;DXP.err=''}
+  catch(e){DXP.st=null;DXP.err=/40[04]/.test(String(e&&e.message))?'Run SQL step 29 in Supabase first.':'Could not read where they are saved ('+(e&&e.message||e)+').'}
+  if(view==='datos')renderDatos()}
+function dxPgRender(el){if(!DXP.ld)dxPgLoad();
+  const nav=DX_SECS.map(([k,n])=>`<button type="button" data-dxsec="${k}"><span>${n}</span><em>${dxDirty(k)?'●':((DX.L[k]||{}).rows||[]).length}</em></button>`).join('')+dxPgNav();
+  const row=([k,n,tab,what])=>{const x=(DXP.st||{})[k]||{},here=x.fuente==='pagina',busy=DXP.busy===k;
+    const act=!DXP.st?'':here?'<span class="dx-pg-ok">Moved</span>':busy?'<span class="dx-pg-b">Moving…</span>':DXP.ask===k
+      ?`<span class="dx-pg-ask"><button type="button" class="dx-b" data-dxpgno>Cancel</button><button type="button" class="dx-b p" data-dxpggo="${k}">Move now</button></span>`
+      :`<button type="button" class="dx-b p" data-dxpgask="${k}"${DXP.busy?' disabled':''}>Move here</button>`;
+    return `<tr${DXP.ask===k?' class="ask"':''}><td class="dx-pg-n">${esc(n)}</td><td class="dx-pg-w">${esc(what)}</td><td>${here?'Here':'Sheet · '+esc(tab)+' tab'}</td>
+      <td>${here&&x.movido?esc(fmtDate(String(x.movido).slice(0,10))):'–'}</td><td>${here&&x.filas!=null?esc(String(x.filas)):'–'}</td><td>${act}</td></tr>`};
+  const ask=DXP.ask?DX_PG.find(x=>x[0]===DXP.ask):null;
+  el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">Saved by the page</span></div>
+    <div class="dx-g"><nav class="dx-nav">${nav}</nav><div class="dx-body">
+      ${ask?`<div class="dx-ask"><b>Move ${esc(ask[1].toLowerCase())} here?</b><span>Everything in the ${esc(ask[2])} tab is copied now. From then on it is saved here and that tab stops counting.</span></div>`:''}
+      ${DXP.err?`<p class="dx-err">${esc(DXP.err)}</p>`:DXP.msg?`<p class="dx-ok">${esc(DXP.msg)}</p>`:''}
+      <div class="dx-wrap"><table class="dxg ro dx-pg"><thead><tr><th>What</th><th>Includes</th><th>Saved in</th><th>Moved on</th><th>Rows moved</th><th></th></tr></thead>
+      <tbody>${DXP.st||!DXP.ld?DX_PG.map(row).join(''):`<tr><td colspan="6" class="dx-empty">${DXP.err?'–':'Loading…'}</td></tr>`}</tbody></table></div></div></div></section>`}
+// move one: read the Sheet tab live (its web app), send every row to Supabase, then every reader of it loads again from Supabase
+async function dxPgMove(k){const it=DX_PG.find(x=>x[0]===k);if(!it||DXP.busy)return;DXP.busy=k;DXP.ask='';DXP.err='';DXP.msg='';renderDatos();
+  try{let rows;try{rows=await gvizApp('sheet='+encodeURIComponent(it[2])+'&headers=1&tq='+encodeURIComponent('select *'))}
+      catch(e){if(/^no tab/.test(String(e&&e.message)))rows=[];else throw new Error(e&&e.code==='gviz_session'?'your session ended: reload the page':'the Sheet could not be read ('+(e&&e.message||e)+')')}
+    if(rows==null)throw new Error('the Sheet could not be read');
+    const H={drafts:'Id',prep:'KEY',gbans:'KEY',informes:'TEAM'}[k];if(rows.length&&String(rows[0][0]).trim()!==H)throw new Error('the '+it[2]+' tab does not start with the '+H+' column');
+    const j=await pgRpc('pagina_mover',{p_bloque:k,p_filas:rows.slice(1)});
+    DXP.msg=j&&j.already?it[1]+' were already here.':it[1]+' moved: '+(j&&j.filas!=null?j.filas:0)+' rows.';
+    await pgBloques(true);PG_GRID[k]=null;
+    if(k==='drafts')drLoad();else if(k==='prep'){PP.st=0;ppLoad(true)}else if(k==='gbans'){MGBD.st=0;mgbLoad(true)}else{RP.st=0;rpLoad(true)}}
+  catch(e){DXP.err='Not moved: '+(e&&e.message||e)}
+  DXP.busy='';await dxPgLoad()}
 // ---- mouse and keyboard
 document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest||!t.closest('#datosview'))return;
-  const sc=t.closest('[data-dxsec]');if(sc){if(DX.ed)dxCommit();DX.sec=sc.dataset.dxsec;store.set('tvt:dxsec',DX.sec);DX.cur={r:0,c:1};DX.undo=[];DX.redo=[];DX.msg='';DX.err='';DX.ask=false;renderDatos();return}
+  const sc=t.closest('[data-dxsec]');if(sc){if(DX.ed)dxCommit();DX.sec=sc.dataset.dxsec;if(DX.sec==='pagina'){DXP.ld=false;DXP.ask='';DXP.msg='';DXP.err=''}store.set('tvt:dxsec',DX.sec);DX.cur={r:0,c:1};DX.undo=[];DX.redo=[];DX.msg='';DX.err='';DX.ask=false;renderDatos();return}
   if(t.closest('[data-dxre]')){DX.ld=false;renderDatos();return}
+  const pa=t.closest('[data-dxpgask]');if(pa){DXP.ask=pa.dataset.dxpgask;DXP.msg='';DXP.err='';renderDatos();return}
+  if(t.closest('[data-dxpgno]')){DXP.ask='';renderDatos();return}
+  const pg=t.closest('[data-dxpggo]');if(pg){dxPgMove(pg.dataset.dxpggo);return}
   if(t.closest('[data-dxask]')){DX.ask=true;renderDatos();return}
   if(t.closest('[data-dxaskno]')){DX.ask=false;renderDatos();return}
   if(t.closest('[data-dxmove]')){try{await dxRpc('datos_editar_aqui',{p_bloque:DX.sec});DX.ask=false;await dxLoad(true)}catch(er){DX.err=String(er.message||er);DX.ask=false;renderDatos()}return}
@@ -16544,4 +16631,14 @@ html body #datosview:not(#_a):not(#_b) .dx-in{height:25px;padding:0 4px;line-hei
 /* long texts (balance changes, notes) wrap inside their cell instead of running over the next one */
 html body #datosview:not(#_a):not(#_b) .dxg td>div{white-space:normal;overflow-wrap:anywhere;max-width:320px;line-height:1.3}
 html body #datosview:not(#_a):not(#_b) .dxg tbody tr td.bad{background:#3a1820}
+/* rev419: "Saved by the page" (drafts, Draft prep, global bans, team reports: Sheet or here) */
+html body #datosview:not(#_a):not(#_b) .dx-nav .dx-pgn{border-top:3px solid var(--dxb)}
+html body #datosview:not(#_a):not(#_b) .dxg.dx-pg td{text-align:center;vertical-align:middle;padding:10px 14px;height:auto}
+html body #datosview:not(#_a):not(#_b) .dxg.dx-pg td.dx-pg-w{color:var(--dxm);font-size:12.5px;white-space:normal;max-width:300px}
+html body #datosview:not(#_a):not(#_b) .dxg.dx-pg tr.ask td{background:#1c1530}
+html body #datosview:not(#_a):not(#_b) .dx-pg-ok{color:#4ade80;font-weight:600}
+html body #datosview:not(#_a):not(#_b) .dx-pg-b{color:var(--dxm)}
+html body #datosview:not(#_a):not(#_b) .dx-pg-ask{display:inline-flex;gap:8px}
+html body #datosview:not(#_a):not(#_b) .dx-body>.dx-ok,html body #datosview:not(#_a):not(#_b) .dx-body>.dx-err{margin:0 0 10px}
+html body #datosview:not(#_a):not(#_b) .dxg.dx-pg td.dx-pg-n{font-weight:600;color:var(--dxt)}
 </style>
