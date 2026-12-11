@@ -10839,6 +10839,7 @@ function dxDate(v){v=String(v||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.
   const D=new Date(Date.UTC(y,mo-1,d));if(D.getUTCMonth()!==mo-1||D.getUTCDate()!==d)return v;return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
 // a travel's "who": a tag if it has # (or digits and 6+ characters, like the sheet did), else a team name
 const dxTagV=q=>{let t=String(q||'').toUpperCase().replace(/\s/g,'');if(/^[0-9A-Z]{3,14}$/.test(t)&&/\d/.test(t)&&t.length>=6)t='#'+t;return /^#[0-9A-Z]{3,14}$/.test(t)?t:''};
+const dxToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date());
 const dxDateOk=v=>/^\d{4}-\d{2}-\d{2}$/.test(v);
 async function dxRpc(fn,body){const h=await window.__sbHead({'Content-Type':'application/json'});
   const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
@@ -10856,7 +10857,10 @@ async function dxLoad(force){if(DX.ld&&!force)return;DX.ld=true;DX.err='';
     const sg=S.map(s=>({id:s.id,nombre:s.nombre||'',tags:(s.tags||[]).join(' '),region:s.region||'',subregion:s.subregion||'',nota:s.nota||''}));
     const [N,M,V]=await Promise.all([dxAll('nombres?select=tag,nombre,origen,nota&order=orden.asc,tag.asc'),dxAll('mapas?select=id,mapa,modo,desde,hasta,nota&order=orden.asc'),dxAll('viajes?select=id,quien,region,desde,hasta,nota&order=orden.asc')]);
     const nm=N.map(x=>({id:x.tag,tag:x.tag,nombre:x.nombre||'',origen:x.origen||'',nota:x.nota||''}));
-    const mp=M.map(x=>({id:x.id,mapa:x.mapa||'',modo:x.modo||'',desde:x.desde||'',hasta:x.hasta||'',nota:x.nota||''}));
+    // rev416: Maps = one row per map with "in the rotation" yes/no; the dates (one row per period in the table) are kept by Supabase
+    const today=dxToday(),mg=[],byK={};for(const x of M){const n=String(x.mapa||'').trim(),k=n.toLowerCase();if(!n)continue;let g=byK[k];if(!g){g=byK[k]={id:k,mapa:n,modo:'',rot:'',hist:'',nota:'',P:[]};mg.push(g)}
+      g.modo=x.modo||g.modo;g.nota=x.nota||g.nota;g.P.push([x.desde||'',x.hasta||'']);if((!x.desde||x.desde<=today)&&(!x.hasta||x.hasta>=today))g.rot='1'}
+    const mp=mg.map(g=>{const f=d=>d?fmtDate(d):'';g.hist=g.P.map(([a,b])=>a&&!b?'since '+f(a):!a&&!b?'always':!a?'until '+f(b):f(a)+' – '+f(b)).join(', ');delete g.P;return g});
     const vj=V.map(x=>({id:x.id,quien:x.quien||'',region:x.region||'',desde:x.desde||'',hasta:x.hasta||'',nota:x.nota||''}));
     const L0={equipos:eq,seguimiento:sg,nombres:nm,mapas:mp,viajes:vj};DX.L={};for(const k in L0)DX.L[k]={rows:L0[k],base:JSON.stringify(L0[k])};DX.st=st;DX.undo=[];DX.redo=[];DX.ed=null}
   catch(e){DX.err=/400/.test(String(e&&e.message))?'Run SQL step 24 in Supabase first.':'Could not read the lists ('+(e&&e.message||e)+').';DX.ld=false}
@@ -10865,7 +10869,7 @@ async function dxLoad(force){if(DX.ld&&!force)return;DX.ld=true;DX.err='';
 DT_Q.seguimiento='seguimiento?select=id,nombre,tags,region,subregion,nota&order=orden.asc';
 // ---- columns of each grid
 function dxCols(){if(DX.sec==='nombres')return [{k:'tag',h:'Tag',tg:1},{k:'nombre',h:'Name'},{k:'origen',h:'Where from'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1}];
-  if(DX.sec==='mapas')return [{k:'mapa',h:'Map'},{k:'modo',h:'Mode',dl:'dxmodes'},{k:'desde',h:'From',dt:1},{k:'hasta',h:'To',dt:1},{k:'nota',h:'Note'}];
+  if(DX.sec==='mapas')return [{k:'mapa',h:'Map'},{k:'modo',h:'Mode',dl:'dxmodes'},{k:'rot',h:'Rotation'},{k:'hist',h:'Dates in the rotation',ro:1},{k:'nota',h:'Note'}];
   if(DX.sec==='viajes')return [{k:'quien',h:'Team or tag',dl:'dxteams'},{k:'region',h:'Region',reg:1},{k:'desde',h:'From',dt:1},{k:'hasta',h:'To (empty = not back yet)',dt:1},{k:'nota',h:'Note'}];
   if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
   const R=(DX.L.equipos||{}).rows||[];const P=Math.max(3,...R.map(r=>r.pl.filter(p=>p.n||p.t).length))+1;const c=[{k:'sel',h:'In lists',num:1},{k:'nombre',h:'Team'}];
@@ -10882,6 +10886,7 @@ function dxSet(r,k,v){v=String(v==null?'':v);
   if((k==='desde'||k==='hasta')&&DX.sec!=='equipos'){r[k]=dxDate(v);return}
   if(DX.sec==='viajes'&&k==='quien'){r[k]=v.trim();return}
   if(DX.sec==='mapas'&&k==='mapa'){r[k]=v.trim();return}
+  if(k==='rot'){r[k]=/^(1|y|s|x|true|✓|on)/i.test(v.trim())?'1':'';return}
   if(k==='tags')v=dxTags(v).join(' ');else if(k==='sel')v=v.replace(/[^\d]/g,'');else if(k==='estado'){const m=['Team','Tryout','Old'].find(x=>x.toLowerCase().startsWith(v.trim().toLowerCase().slice(0,2)||'#'));v=m||'Team'}
   else if(k==='nombre'&&DX.sec==='equipos')v=v.trim().toUpperCase();else if(k==='region'||k==='torneo')v=v.trim().toUpperCase();else v=v.trim();
   r[k]=v}
@@ -10895,7 +10900,7 @@ function dxCheck(){const B={},R=dxRows(),put=(r,k,m)=>{B[r+'|'+k]=m};
         for(const t of T)(tg[t]||(tg[t]=new Set())).add(n)})});
     DX.warn=Object.entries(tg).filter(([t,s])=>s.size>1).map(([t,s])=>t+' is in '+[...s].join(' and '))}
   else if(DX.sec==='nombres'){const seen={};R.forEach((r,i)=>{if(!r.tag&&!r.nombre)return;if(!dxTagOk(r.tag))put(i,'tag',r.tag?'Not a valid tag: '+r.tag:'No tag');else if(seen[r.tag]!=null)put(i,'tag',r.tag+' is also in row '+(seen[r.tag]+1));else seen[r.tag]=i;if(!r.nombre)put(i,'nombre','No name')});DX.warn=[]}
-  else if(DX.sec==='mapas'){R.forEach((r,i)=>{if(!r.mapa&&(r.modo||r.desde||r.hasta))put(i,'mapa','No map name');for(const k of ['desde','hasta'])if(r[k]&&!dxDateOk(r[k]))put(i,k,'Not a date: '+r[k]+' (write 10/12/2026)');if(dxDateOk(r.desde)&&dxDateOk(r.hasta)&&r.hasta<r.desde)put(i,'hasta','It ends before it starts')});DX.warn=[]}
+  else if(DX.sec==='mapas'){const seen={};R.forEach((r,i)=>{const k=r.mapa.toLowerCase();if(!r.mapa&&(r.modo||r.nota))put(i,'mapa','No map name');else if(k&&seen[k]!=null)put(i,'mapa',r.mapa+' is also in row '+(seen[k]+1));else if(k)seen[k]=i});DX.warn=[]}
   else if(DX.sec==='viajes'){const T=new Set(((DX.L.equipos||{}).rows||[]).map(e=>e.nombre.toUpperCase()));DX.warn=[];
     R.forEach((r,i)=>{if(!r.quien&&!r.region&&!r.desde&&!r.hasta)return;if(!r.quien)put(i,'quien','Who travels?');if(!DX_REG.includes(r.region))put(i,'region',r.region?'Not a region: '+r.region:'No region');
       if(!r.desde)put(i,'desde','No start date');for(const k of ['desde','hasta'])if(r[k]&&!dxDateOk(r[k]))put(i,k,'Not a date: '+r[k]+' (write 10/12/2026)');if(dxDateOk(r.desde)&&dxDateOk(r.hasta)&&r.hasta<r.desde)put(i,'hasta','It ends before it starts');
@@ -10916,6 +10921,7 @@ function renderDatos(){const el=$('datosview');if(!el)return;
     let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl}"`:'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
     else if(c.tg)inner=v?dxTags(v).map(t=>`<span class="dx-tag${dxTagOk(t)?'':' bad'}">${esc(t)}</span>`).join(''):'';
     else if(c.dt)inner=v&&dxDateOk(v)?esc(fmtDate(v)):esc(v);
+    else if(c.k==='rot')inner=v?'<span class="dx-sel"><i></i>Yes</span>':'<span class="dx-sel off"><i></i>–</span>';
     else if(c.k==='sel')inner=v?`<span class="dx-sel"><i></i>${esc(v)}</span>`:'<span class="dx-sel off"><i></i>–</span>';
     else if(c.k==='estado')inner=`<span class="dx-pill ${v==='Tryout'?'t':v==='Old'?'o':''}">${esc(v||'Team')}</span>`;
     else inner=esc(v);
@@ -10939,10 +10945,10 @@ function dxCount(){const B=DX.L[DX.sec];if(!B)return 0;const base=JSON.parse(B.b
 // ---- editing
 function dxSnap(){DX.undo.push(JSON.stringify(dxRows()));if(DX.undo.length>200)DX.undo.shift();DX.redo=[];DX.msg='';DX.err=''}
 function dxPut(i,k,v){const R=dxRows(),c=dxCols().find(x=>x.k===k);if(!c||c.ro||!R[i])return;if(dxGet(R[i],k)===String(v==null?'':v).trim())return;dxSnap();dxSet(R[i],k,v)}
-function dxStart(v,sel){const c=dxCols()[DX.cur.c],r=dxRows()[DX.cur.r];if(!c||c.ro||!r||!dxEditable())return;DX.ed={v:v==null?dxGet(r,c.k):v,sel:!!sel};renderDatos()}
+function dxStart(v,sel){const c=dxCols()[DX.cur.c],r=dxRows()[DX.cur.r];if(!c||c.ro||!r||!dxEditable())return;if(c.k==='rot'){dxSnap();r.rot=r.rot?'':'1';renderDatos();return}DX.ed={v:v==null?dxGet(r,c.k):v,sel:!!sel};renderDatos()}
 function dxCommit(){if(!DX.ed)return;const i=document.querySelector('#datosview [data-dxin]'),v=i?i.value:DX.ed.v;DX.ed=null;const c=dxCols()[DX.cur.c];if(c)dxPut(DX.cur.r,c.k,v)}
 function dxMove(dr,dc){const n=dxRows().length,m=dxCols().length;DX.cur={r:Math.max(0,Math.min(n-1,DX.cur.r+dr)),c:Math.max(0,Math.min(m-1,DX.cur.c+dc))}}
-function dxNewRow(){if(DX.sec==='nombres')return {id:null,tag:'',nombre:'',origen:'',nota:''};if(DX.sec==='mapas')return {id:null,mapa:'',modo:'',desde:'',hasta:'',nota:''};if(DX.sec==='viajes')return {id:null,quien:'',region:'',desde:'',hasta:'',nota:''};
+function dxNewRow(){if(DX.sec==='nombres')return {id:null,tag:'',nombre:'',origen:'',nota:''};if(DX.sec==='mapas')return {id:null,mapa:'',modo:'',rot:'1',hist:'',nota:''};if(DX.sec==='viajes')return {id:null,quien:'',region:'',desde:'',hasta:'',nota:''};
   return DX.sec==='equipos'?{id:null,nombre:'',torneo:'',region:'',estado:'Team',sel:'',pl:[]}:{id:null,nombre:'',tags:'',region:'',subregion:'',nota:''}}
 function dxUndo(back){const A=back?DX.undo:DX.redo,B=back?DX.redo:DX.undo;if(!A.length)return;B.push(JSON.stringify(dxRows()));DX.L[DX.sec].rows=JSON.parse(A.pop());DX.ed=null;dxMove(0,0);renderDatos()}
 // paste a block copied from the Sheet (tabs between cells, one line per row), starting at the chosen cell
@@ -10953,7 +10959,7 @@ async function dxSave(){if(DX.busy||dxCheck())return;const s=DX.sec,R=dxRows(),s
     if(s==='equipos'){const L=R.filter(r=>r.nombre||r.pl.length);
       j=await dxRpc('equipos_guardar',{p_version:st.version,p_equipos:L.map(r=>({id:r.id,nombre:r.nombre,torneo:r.torneo,region:r.region,estado:r.estado||'Team',sel_orden:r.sel===''?null:+r.sel,jugadores:r.pl.filter(p=>p.n||p.t).map(p=>({nombre:p.n,tags:dxTags(p.t)}))}))})}
     else if(s==='nombres')j=await dxRpc('nombres_guardar',{p_version:st.version,p_filas:R.filter(r=>r.tag||r.nombre).map(r=>({tag:r.tag,nombre:r.nombre,origen:r.origen,nota:r.nota}))});
-    else if(s==='mapas')j=await dxRpc('mapas_guardar',{p_version:st.version,p_filas:R.filter(r=>r.mapa||r.modo||r.desde||r.hasta).map(r=>({id:r.id,mapa:r.mapa,modo:r.modo,desde:r.desde,hasta:r.hasta,nota:r.nota}))});
+    else if(s==='mapas')j=await dxRpc('mapas_rotacion_guardar',{p_version:st.version,p_filas:R.filter(r=>r.mapa).map(r=>({mapa:r.mapa,modo:r.modo,rot:!!r.rot,nota:r.nota}))});
     else if(s==='viajes')j=await dxRpc('viajes_guardar',{p_version:st.version,p_filas:R.filter(r=>r.quien||r.region||r.desde||r.hasta).map(r=>({id:r.id,quien:r.quien,region:r.region,desde:r.desde,hasta:r.hasta,nota:r.nota}))});
     else{const L=R.filter(r=>r.nombre||r.tags);j=await dxRpc('seguimiento_guardar',{p_version:st.version,p_filas:L.map(r=>({id:r.id,nombre:r.nombre,tags:dxTags(r.tags),region:r.region,subregion:r.subregion,nota:r.nota}))})}
     const keep=DX.sec;DX.ld=false;DX.busy=false;await dxLoad(true);DX.sec=keep;DX.msg='Saved'+(j&&j.cambios!=null?' · '+j.cambios+(j.cambios===1?' change':' changes'):'');
@@ -10979,7 +10985,8 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest||
   if(t.closest('[data-dxsave]')){if(DX.ed)dxCommit();dxSave();return}
   const td=t.closest('td[data-r]');if(td&&!t.closest('[data-dxin]')){const r=+td.dataset.r,c=+td.dataset.c;if(DX.ed&&(r!==DX.cur.r||c!==DX.cur.c))dxCommit();
     // the "In lists" box: a click turns the team on (last place) or off
-    const col=dxCols()[c];if(col&&col.k==='sel'&&dxEditable()&&t.closest('.dx-sel')){const R=dxRows();dxSnap();if(R[r].sel)R[r].sel='';else R[r].sel=String(Math.max(0,...R.map(x=>+x.sel||0))+1);DX.cur={r,c};renderDatos();return}
+    const col=dxCols()[c];if(col&&col.k==='rot'&&dxEditable()&&t.closest('.dx-sel')){const R=dxRows();dxSnap();R[r].rot=R[r].rot?'':'1';DX.cur={r,c};renderDatos();return}
+    if(col&&col.k==='sel'&&dxEditable()&&t.closest('.dx-sel')){const R=dxRows();dxSnap();if(R[r].sel)R[r].sel='';else R[r].sel=String(Math.max(0,...R.map(x=>+x.sel||0))+1);DX.cur={r,c};renderDatos();return}
     if(DX.cur.r===r&&DX.cur.c===c&&!DX.ed&&e.detail>1){dxStart(null);return}DX.cur={r,c};if(!DX.ed)renderDatos()}});
 document.addEventListener('dblclick',e=>{const td=e.target.closest&&e.target.closest('#datosview td[data-r]');if(!td||DX.ed)return;DX.cur={r:+td.dataset.r,c:+td.dataset.c};dxStart(null)});
 document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('#datosview [data-dxq]');if(!q)return;DX.q=q.value;clearTimeout(DX.qt);DX.qt=setTimeout(()=>{renderDatos();const n=document.querySelector('#datosview [data-dxq]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},180)});
