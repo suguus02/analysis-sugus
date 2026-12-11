@@ -3474,7 +3474,8 @@ if(SB.on){const _tr=GV.tabRows,_ct=GV.count,_cf=GV.config;
   const _bd=bounds;bounds=function(full){const b=_bd(full);if(SB.on&&!SB.failed&&SB.min&&SB.min<b.mn)b.mn=SB.min;return b};
   const _rf=refilter;refilter=function(){if(SB.on&&!SB.failed&&flt2&&flt2.from&&flt2.from<SB.from&&!sheetBusy){SB.from=flt2.from;try{saveF()}catch(e){}
       setStatus('Downloading the games from '+fmtDate(SB.from)+'…',false,5);syncSheet(true);return}return _rf.apply(this,arguments)};
-  GV.config=async function(){const pm=await _cf.call(GV);if(SB.on&&!SB.failed){try{const old=await sbTry(()=>sbCount('utc=lt.'+new Date(Date.now()-4*864e5).toISOString()));this._ver=(this._ver||'')+'|sb'+SB.from;return Math.max(2,old+1)}catch(e){sbFail(e)}}return pm}}
+  // rev420 (phase 6): with Supabase the CONFIG tab of the sheet is no longer read (its "data version" belonged to the old sheet collection, stopped on 4 Dec)
+  GV.config=async function(){if(SB.on&&!SB.failed){try{const old=await sbTry(()=>sbCount('utc=lt.'+new Date(Date.now()-4*864e5).toISOString()));this._ver='sb'+SB.from;return Math.max(2,old+1)}catch(e){sbFail(e)}}return _cf.call(GV)}}
 const SIG=o=>JSON.stringify(Object.keys(o).map(k=>[k,o[k]]));
 const PSIG=pk=>pk?JSON.stringify([SIG(pk.off),pk.selected,pk.meta,Object.keys(pk.known).sort().map(k=>[k,pk.known[k]]),pk.rank||{}]):'';
 // sheet rows up to this one are permanent (never edited): they are read once and cached. Everything below (the IMPORTRANGE part) is read again on every refresh, so edits to those rows are picked up.
