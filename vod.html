@@ -297,21 +297,37 @@ try{const c=JSON.parse(ls.get('tvt:vod','{}'));DB.rv=c.rv||{};DB.mk=c.mk||{}}cat
 const cache=()=>ls.set('tvt:vod',JSON.stringify({rv:DB.rv,mk:DB.mk}));
 let Q={};try{Q=JSON.parse(ls.get('tvt:vodq','{}'))}catch(e){Q={}}
 const saveQ=()=>ls.set('tvt:vodq',JSON.stringify(Q));
+// rev419: once "Draft prep" is moved to Supabase (Data tab → Saved by the page, SQL step 29), reviews and marks are read and saved there
+const sbH=async()=>({apikey:SBK,Authorization:'Bearer '+(await sesTok()),'Content-Type':'application/json'});
+let PG=null;
+async function pgPrep(){const r=await fetch(SBU+'/rest/v1/pagina_bloques?select=fuente&bloque=eq.prep',{headers:await sbH(),cache:'no-store'});
+  if(r.status===404||r.status===400)return false;if(!r.ok)throw new Error(r.status===401?'session':'read');const L=await r.json();return !!(L[0]&&L[0].fuente==='pagina')}
+async function pgRows(){const out=[['KEY','JSON','UPDATED','BY']];
+  for(let o=0;o<100000;o+=1000){const r=await fetch(SBU+'/rest/v1/prep?select=clave,datos,actualizado,por&clave=like.vod*&order=clave.asc&offset='+o+'&limit=1000',{headers:await sbH(),cache:'no-store'});
+    if(!r.ok)throw new Error(r.status===401?'session':'read');const L=await r.json();for(const x of L)out.push([x.clave,JSON.stringify(x.datos),x.actualizado?new Date(x.actualizado).toISOString():'',x.por||'']);if(L.length<1000)break}
+  return out}
+async function save(k,o){if(PG==null)PG=await pgPrep();
+  if(!PG)return post({action:'prep',key:k,json:JSON.stringify(o),base:'',by:USER});
+  const r=await fetch(SBU+'/rest/v1/rpc/prep_guardar',{method:'POST',headers:await sbH(),body:JSON.stringify({p_clave:k,p_datos:o,p_base:''})});
+  if(r.status===401)return {ok:false,error:'session'};const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+  if(!r.ok&&/^sheet/.test(String(j&&j.message||''))){PG=false;return post({action:'prep',key:k,json:JSON.stringify(o),base:'',by:USER})}
+  return r.ok?j:{ok:false,error:String(j&&j.message||'rejected')}}
 async function load(){
-  try{const j=await post({action:'read',id:'',sheet:'DRAFT PREP',range:'',headers:'1',tq:'select *'});
-    if(!j||!j.ok)throw new Error(j&&j.error||'read');
+  try{PG=await pgPrep();let rows;
+    if(PG)rows=await pgRows();
+    else{const j=await post({action:'read',id:'',sheet:'DRAFT PREP',range:'',headers:'1',tq:'select *'});if(!j||!j.ok)throw new Error(j&&j.error||'read');rows=j.rows||[]}
     const rv={},mk={};
-    for(const r of (j.rows||[]).slice(1)){const k=String(r[0]||'');if(!/^vodm?\|/.test(k))continue;let o=null;try{o=JSON.parse(r[1]||'null')}catch(e){}if(!o)continue;
+    for(const r of rows.slice(1)){const k=String(r[0]||'');if(!/^vodm?\|/.test(k))continue;let o=null;try{o=JSON.parse(r[1]||'null')}catch(e){}if(!o)continue;
       o.upd=r[2]||o.upd||'';o.by=o.by||r[3]||'';
       if(k.startsWith('vod|')){if(!o.del)rv[o.id]=o}else{const p=k.split('|');(mk[p[1]]=mk[p[1]]||{})[p[2]]=o}}
     // keep the changes that have not reached the sheet yet
     for(const k in Q){const o=Q[k];if(k.startsWith('vod|')){if(o.del)delete rv[o.id];else rv[o.id]=o}else{const p=k.split('|');(mk[p[1]]=mk[p[1]]||{})[p[2]]=o}}
     DB.rv=rv;DB.mk=mk;DB.loaded=true;DB.err='';cache()}
-  catch(e){DB.loaded=true;DB.err=e&&e.message==='session'?'Your session ended: sign in again on the page.':'Could not reach the sheet (showing what this browser has saved).'}
+  catch(e){DB.loaded=true;DB.err=e&&e.message==='session'?'Your session ended: sign in again on the page.':'Could not load the reviews (showing what this browser has saved).'}
   flush()}
 let _fl=0;
 async function flush(){if(_fl)return;_fl=1;
-  try{for(const k of Object.keys(Q)){const o=Q[k];try{const j=await post({action:'prep',key:k,json:JSON.stringify(o),base:'',by:USER});if(j&&j.ok){if(Q[k]===o)delete Q[k];saveQ()}else if(j&&j.error==='session'){toast('Your session ended: sign in again on the page.',5000);break}}catch(e){break}}}
+  try{for(const k of Object.keys(Q)){const o=Q[k];try{const j=await save(k,o);if(j&&j.ok){if(Q[k]===o)delete Q[k];saveQ()}else if(j&&j.error==='session'){toast('Your session ended: sign in again on the page.',5000);break}}catch(e){break}}}
   finally{_fl=0;setSaved()}}
 let _flT=0;
 function put(k,o){o.by=USER;o.upd=new Date().toISOString();Q[k]=o;saveQ();cache();setSaved('saving');clearTimeout(_flT);_flT=setTimeout(flush,900)}
