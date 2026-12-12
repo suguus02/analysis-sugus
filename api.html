@@ -6063,7 +6063,10 @@ function gmCols(W){return '<colgroup>'+W.map(w=>`<col style="width:${w}px">`).jo
 function gmChunk(L,o,cg){const e=Math.min(L.length,o+GM_CH);return `<div class="gs-ch" style="contain-intrinsic-size:auto ${Math.round((e-o)*(GMED&&GMED.rh||19))}px"><table class="gs-t gs-b" data-nr="0">${cg}<tbody>${L.slice(o,e).map(gmLine).join('')}</tbody></table></div>`}
 function gmPh(L,o){const n=Math.min(L.length,o+GM_CH)-o,h=Math.round(n*(GMED&&GMED.rh||19));return `<div class="gs-ch gs-ph" data-o="${o}" style="height:${h}px;contain-intrinsic-size:auto ${h}px"></div>`}
 function gmFill(els){const Z=GMED&&GMED.lz;if(!Z||Z.my!==GMQ)return;let n=0;for(const el of els){if(!el.isConnected||!el.classList.contains('gs-ph'))continue;const o=+el.dataset.o;if(GMLZ)GMLZ.unobserve(el);el.outerHTML=gmChunk(Z.L,o,Z.cg);n++}if(n&&GMSEL)gmSelPaint()}
-function gmLzWatch(){if(GMLZ){GMLZ.disconnect();GMLZ=null}const w=document.querySelector('#gmBody .gs-wrap');if(!w)return;const tr=w.querySelector('.gs-b tr');if(tr){const h=tr.getBoundingClientRect().height;if(h&&Math.abs(h-(GMED.rh||19))>.5){GMED.rh=h;for(const el of w.querySelectorAll('.gs-ph')){const n=Math.min(GMED.lz.L.length,+el.dataset.o+GM_CH)-(+el.dataset.o),x=Math.round(n*h)+'px';el.style.height=x;el.style.containIntrinsicSize='auto '+x}}}
+// the table box ends at the bottom of the window, so both its scrollbars (down and sideways) are always on screen
+function gmFit(){const w=document.querySelector('#gmBody .gs-wrap');if(!w)return;const top=w.getBoundingClientRect().top+scrollY;w.style.setProperty('max-height',Math.max(260,Math.floor(innerHeight-top-14))+'px','important')}
+addEventListener('resize',()=>{cancelAnimationFrame(gmFit._f);gmFit._f=requestAnimationFrame(gmFit)});
+function gmLzWatch(){if(GMLZ){GMLZ.disconnect();GMLZ=null}const w=document.querySelector('#gmBody .gs-wrap');if(!w)return;gmFit();const tr=w.querySelector('.gs-b tr');if(tr){const h=tr.getBoundingClientRect().height;if(h&&Math.abs(h-(GMED.rh||19))>.5){GMED.rh=h;for(const el of w.querySelectorAll('.gs-ph')){const n=Math.min(GMED.lz.L.length,+el.dataset.o+GM_CH)-(+el.dataset.o),x=Math.round(n*h)+'px';el.style.height=x;el.style.containIntrinsicSize='auto '+x}}}
   if(typeof IntersectionObserver==='undefined'){gmFill([...w.querySelectorAll('.gs-ph')]);return}
   GMLZ=new IntersectionObserver(es=>{const v=es.filter(e=>e.isIntersecting).map(e=>e.target);if(v.length)gmFill(v)},{root:w,rootMargin:'900px 0px'});for(const el of w.querySelectorAll('.gs-ph'))GMLZ.observe(el)}
 // draws the block that holds row r (before going to it with the keys or the editor)
@@ -8579,6 +8582,14 @@ function renderTour(){
       <div class="qual"><span class="lbl">Qualified</span>${[q1,q2].map((i,k)=>i==null?`<span class="qchip pend">${k?'Winner of PD':'Winner of PW'}</span>`:`<span class="qchip"><span class="teamrow">${logo(tour.slots[i],'l28')}<b>${esc(tour.slots[i])}</b></span></span>`).join('')}</div></div>
   </section>`;
 }
+// Boxes with their own scrollbar keep their place when the same view is drawn again (new games arriving in the
+// background, a filter change): before, every redraw sent them back to the top. Changing tab, section or team starts at the top.
+const DSCR={seen:new Set()};
+document.addEventListener('scroll',e=>{const t=e.target;if(t instanceof Element&&t.id!=='detail'&&t.closest('#detail'))DSCR.seen.add(t)},{capture:true,passive:true});
+function dscrKey(){return [view,tab,typeof TSS==='string'?TSS:'',scope,oneTeam||'',(poolTeams||[]).join(',')].join('|')}
+function dscrSig(el){return el.tagName+'.'+String(el.className).trim().split(/\s+/).sort().join('.')}
+function dscrSave(d){const out=[];for(const el of DSCR.seen){if(!el.isConnected||!d.contains(el)||!(el.scrollTop||el.scrollLeft))continue;const sig=dscrSig(el),same=[...d.getElementsByTagName(el.tagName)].filter(x=>dscrSig(x)===sig);out.push({sig,tag:el.tagName,n:same.indexOf(el),t:el.scrollTop,l:el.scrollLeft})}DSCR.seen.clear();return out}
+function dscrPut(d,L){const go=()=>{for(const o of L){const el=[...d.getElementsByTagName(o.tag)].filter(x=>dscrSig(x)===o.sig)[o.n];if(el){el.scrollTop=o.t;el.scrollLeft=o.l;DSCR.seen.add(el)}}};go();requestAnimationFrame(go)}
 function renderDetail(){
   if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
@@ -8586,8 +8597,10 @@ function renderDetail(){
   $('statsscope').innerHTML=(tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
   const nd=tab!=='roster'&&tab!=='plab'&&tab!=='games'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
   const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','games','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
+  const dEl=$('detail'),dK=dscrKey(),dPos=DSCR.key===dK?dscrSave(dEl):(DSCR.seen.clear(),[]);DSCR.key=dK;
   $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?noTeamHTML():nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():tab==='games'?gmsHTML():datesTab();
   applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();try{uxFold()}catch(e){}selPersist();
+  if(dPos.length)dscrPut(dEl,dPos);
 }
 function renderBrawl(){
   const el=$('brawlview');if(!el)return;
@@ -12155,11 +12168,15 @@ body{padding-top:96px!important}@media (min-width:1200px){.sbar{top:64px!importa
 </style><style>@media (max-width:700px){.u-cf .fgroup>*{max-width:100%;min-width:0}.u-cf .fgroup>div{display:flex;flex-wrap:wrap;gap:6px;width:100%}.u-cf .fgroup details,.u-cf .fgroup select{flex:1 1 100%}}</style>
 <script>
 // ===== hand cursor: click and drag anywhere empty to move around the page (hold Alt to select text instead)
+// Not in Games (#gmBody): there a press-and-drag selects cells; the wheel and the scrollbars move the table.
 (function(){if(!matchMedia('(pointer:fine)').matches)return;
-  const NO='a,button,input,select,textarea,label,summary,details[open] .bpop,option,[contenteditable],[data-slk],[data-cdi],[data-sm],[data-smode],[role=tab],[draggable=true],.gt-clk,.mx-tr,canvas,svg,.uxcal,.dr-picker,.tld-chart';
+  const NO='a,button,input,select,textarea,label,summary,details[open] .bpop,option,[contenteditable],[data-slk],[data-cdi],[data-sm],[data-smode],[role=tab],[draggable=true],.gt-clk,.mx-tr,canvas,svg,.uxcal,.dr-picker,.tld-chart,#gmBody';
+  // a press on a box's own scrollbar moves that scrollbar only (the page does not move with it)
+  const onBar=e=>{const t=e.target;if(!(t instanceof Element)||t===document.documentElement)return false;const r=t.getBoundingClientRect(),cs=getComputedStyle(t),bl=parseFloat(cs.borderLeftWidth)||0,bt=parseFloat(cs.borderTopWidth)||0;
+    return (t.offsetWidth-t.clientWidth-bl*2>0&&e.clientX-r.left-bl>=t.clientWidth)||(t.offsetHeight-t.clientHeight-bt*2>0&&e.clientY-r.top-bt>=t.clientHeight)};
   let d=null,moved=false;
   const scr=el=>{const L=[];for(let e=el;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){const s=getComputedStyle(e);if((/(auto|scroll)/.test(s.overflowY)&&e.scrollHeight>e.clientHeight+2)||(/(auto|scroll)/.test(s.overflowX)&&e.scrollWidth>e.clientWidth+2))L.push(e)}return L};
-  document.addEventListener('mousedown',e=>{if(e.button!==0||e.altKey||e.target.closest(NO))return;const sel=getSelection();if(sel&&sel.toString())sel.removeAllRanges();
+  document.addEventListener('mousedown',e=>{if(e.button!==0||e.altKey||!(e.target instanceof Element)||e.target.closest(NO)||onBar(e))return;const sel=getSelection();if(sel&&sel.toString())sel.removeAllRanges();
     d={x:e.clientX,y:e.clientY,L:scr(e.target)};moved=false},true);
   document.addEventListener('mousemove',e=>{if(!d)return;let dx=e.clientX-d.x,dy=e.clientY-d.y;if(!moved&&Math.abs(dx)+Math.abs(dy)<5)return;
     if(!moved){moved=true;document.documentElement.classList.add('grabbing')}e.preventDefault();d.x=e.clientX;d.y=e.clientY;
@@ -12167,7 +12184,7 @@ body{padding-top:96px!important}@media (min-width:1200px){.sbar{top:64px!importa
     if(dx||dy)window.scrollBy(-dx,-dy)},true);
   const end=()=>{if(!d)return;d=null;document.documentElement.classList.remove('grabbing');if(moved){const k=e=>{e.stopPropagation();e.preventDefault()};document.addEventListener('click',k,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',k,true),50)}};
   document.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
-  const st=document.createElement('style');st.textContent=`html{cursor:grab}html.grabbing,html.grabbing *{cursor:grabbing!important;user-select:none!important}
+  const st=document.createElement('style');st.textContent=`html{cursor:grab}#gmBody{cursor:default}html.grabbing,html.grabbing *{cursor:grabbing!important;user-select:none!important}
   a,button,input,select,textarea,label,summary,[data-slk],[data-cdi],[data-sm],[role=tab],.gt-clk,.mx-tr,.u-crow{cursor:pointer}input[type=text],textarea,[contenteditable]{cursor:text}`;document.head.appendChild(st)})();
 </script>
 <style>table.rank td.heat{padding-right:16px!important;vertical-align:middle!important;line-height:1!important;white-space:nowrap}
