@@ -6854,7 +6854,7 @@ function bnCalc(team,D,own,trio){const mf=mapsFilter(),mset=mf?new Set(mf):null;
     const first=drUnk(d)?null:d.coin===(me==='b'?'blue':'red');ndr++;if(first===true)nf++;else if(first===false)nl++;put(L,first)}
   return {T,F,Lc,ns,ndr,nf,nl,tot:ns+ndr,mf}}
 // comps: one row per set (result, map, bans + picks of each side, coins, rival); click = open the set
-function compRows(items,team0){if(!items||!items.length)return '<p class="msg u-none">No sets match the filters</p>';
+function compRows(items,team0,load){if(!items||!items.length)return '<p class="msg u-none">No sets match the filters</p>';
   const bz=L=>{const a=(L||[]).filter(Boolean);return a.length?a.map(b=>`<span class="bz-b u-sb" title="Ban: ${esc(b)}">${bimg(b,'mx-bni')}</span>`).join(''):'<span class="bz-b u-sb u-sb0"></span>'.repeat(3)}; // rev349: no bans -> 3 empty slots, so the picks line up with the other sets
   const nm=(n,g)=>esc(sheetName(g,n)||n||g||'');
   const br=(L,N,T)=>[0,1,2].map(k=>{const p=N&&(N[k]||T&&T[k])?nm(N[k],T&&T[k]):'';return L[k]?`<span class="u-cb" title="${esc(L[k])}${p?' · '+p:''}">${bimg(L[k],'u-ic')}<small>${p||'&nbsp;'}</small></span>`:'<span class="u-cb"><span class="u-cb0"></span><small>&nbsp;</small></span>'}).join('');
@@ -6865,7 +6865,7 @@ function compRows(items,team0){if(!items||!items.length)return '<p class="msg u-
     return `<div class="u-crow${x.s?' solo':''}" data-slk="${x.i}" data-slt="${esc(team)}" title="Click to open the set">
       <div class="u-cres ${r[0]}">${r[1]}<small>${esc(x.sc||'')}</small></div>${mimg(x.map,'u-cmi')||'<span class="u-cmi u-cmi0"></span>'}<div class="u-cmeta">${team0?'':`<span class="u-cteam">${logo(team,'l20')}${esc(team)}</span>`}<b>${esc(x.map)}</b><small>${fmtDate(x.d)}${x.ty==='tournament'?' · <i class="u-tt">Tournament</i>':''}</small>${c}</div>
       <div class="u-cside l"><span class="u-cbn">${bz(side(x,true))}</span><span class="u-cbr">${br(x.mine,x.myNames,x.myTags)}</span></div><div class="u-cvs">vs</div><div class="u-cside r"><span class="u-cbr">${br(x.theirs,x.opNames,x.opTags)}</span><span class="u-cbn">${bz(side(x,false))}</span></div>
-      <div class="u-copp">${op?logo(op,'u-lg'):''}</div></div>`}).join('')}</div>`}
+      <div class="u-copp">${op?logo(op,'u-lg'):''}${load&&!x.s&&(x.mine||[]).filter(Boolean).length===3?`<button type="button" class="kx-load sm" data-kxload="${esc(x.mine.join('|'))}" data-kxmap="${esc(x.map||'')}" data-kxteam="${esc(team)}" title="Practise this comp vs the bot">⚡ Load</button>`:''}</div></div>`}).join('')}</div>`}
 function piHTML(team){
   if(!team||typeof FULL==='undefined'||!FULL||!FULL.matches)return '';
   if(typeof BAL==='undefined'||!BAL||!BAL.days){if(!_piAsk&&typeof balLoad==='function'){_piAsk=true;setTimeout(()=>{try{balLoad()}catch(e){}},50)}return ''}
@@ -7547,6 +7547,7 @@ function simHTML(){const teams=dsTeams(),maps=dsMaps();
     <label>Bot<span class="seg2">${[['easy','Easy'],['normal','Normal'],['hard','Hard']].map(([k,l])=>`<button type="button" data-dsdiff="${k}" aria-pressed="${DS.diff===k}">${l}</button>`).join('')}</span></label>
     <button type="button" class="btn ds-go" data-dsstart${DS.map?'':' disabled'}>${DS.d?'↺ New draft':'Start draft'}</button>`;
   if(!DS.d)return `<section class="panel">${drSubHTML()}<h2 class="ttl" style="margin:6px 0">Practice vs bot</h2><div class="ds-setup">${setupIn}</div><p class="msg">Choose your team and the rival the bot plays like (or leave both on the meta), the map and who picks first.</p></section>`;
+  if(!window.KXOLD)return kxSimHTML(setupIn); // rev429: new Practice vs bot layout
   const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(),pa=Math.round(100*P.p),meFirst=d.coin==='blue';
   const myTurnP=()=>DS.phase==='bans'||(DS.phase==='picks'&&nx&&nx.who==='me'&&!DS.busy);
   const tin=(ph)=>`<input class="dr-input tyIn" data-tyk="ds" list="tyDL" placeholder="${ph}" autocomplete="off">`;
@@ -9359,7 +9360,7 @@ function tsOne(team,cls,D,o){
   const tile=(l,v,sub,c)=>`<div class="u-tile"><small>${l}</small><b${c?` style="color:${c}"`:''}>${v}</b><i>${sub}</i></div>`;
   const tiles=tsTiles({N,W,L,gw,gl,mp,fav});
   const reg=REGION[team]||'';
-  const hero=`<section class="u-hero">${logo(team,'u-hlogo')}<div class="u-ht"><h1>${esc(team)}</h1><p>${reg?esc(reg)+' · ':''}${plural(N,'set')} in the period${D.luAct?' · lineup filter on':''}</p>${thForm(team)}</div><button type="button" class="u-share" data-tshare="${esc(team)}">⤓ Share as image</button>${tiles}${luHero(team,D)}</section>`;
+  const hero=kxHero(team,D,TSS==='overview'); // rev429: summary only on Overview (Hide / Show summary)
   const sub=`<div class="u-sub" role="tablist">${TSS_L.map(([k,l])=>`<button type="button" role="tab" data-tss="${k}" class="${TSS===k?'on':''}" aria-selected="${TSS===k}">${l}</button>`).join('')}</div>`;
   const KDo=SHOWKD?kdIndex(D.items0,true):null;
   const row=(i,ic,name,r,n,unit,b,w,kd)=>`<div class="u-row u-r6"><span class="u-rk">${i}</span>${ic}<div class="u-nm"><b>${name}</b>${kd===false||kd===undefined?'':kdLine(kd)}</div><span class="u-n">${n}<small>${unit}</small></span><span class="u-n u-nw">${w}<small>wins</small></span>${b}</div>`;
@@ -9378,7 +9379,7 @@ function tsOne(team,cls,D,o){
       return `<div class="u-mcol"><div class="u-mch">${mi?`<img src="${mi}" alt="">`:'<span></span>'}<b>${esc(md)}</b><span style="color:${col(pc(tw,tn))}">${pc(tw,tn)}%</span><small>${plural(tn,'set')}</small></div>${L.sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n).map(e=>`<div class="u-mc" title="${esc(e.k)} · ${e.w}W ${e.n-e.w}L">${mimg(e.k,'u-mci')}<div><b>${esc(e.k)}</b><small>${plural(e.n,'set')} · ${e.w}W ${e.n-e.w}L</small></div><span style="color:${col(pc(e.w,e.n))}">${pc(e.w,e.n)}%</span></div>`).join('')}</div>`};
     const maps=modes.map(md=>mcol(md,Object.values(MP).filter(e=>modeOfMap(e.k)===md))).join('')+(other.length?mcol('Other',other):'');
     const BC=bnCalc(team,D,true,false),bn=Object.entries(BC.T).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>({k,n}));nb=BC.tot;
-    body=nxTop([team],()=>D.items0)+dwChart(D.items0,team)+tsWeekMaps(D.items0,team)+(()=>{try{return piHTML(team)}catch(e){return ''}})()+`<div class="u-grid3">
+    body=nxTop([team],()=>D.items0)+kxOverview(team,D)+tsWeekMaps(D.items0,team)+(()=>{try{return piHTML(team)}catch(e){return ''}})()+`<div class="u-grid3">
       <section class="u-panel"><header>Most picked brawlers <button type="button" class="u-lnk" data-tss="brawlers">See all ${Object.keys(B).length} →</button></header>${br}</section>
       <section class="u-panel"><header>Best duos <button type="button" class="u-lnk" data-tss="brawlers">See all →</button></header>${du}</section></div>${tsPkStrip([tsAgg(D.items0)],[team])}
       <div class="nx-mores"><button type="button" class="nx-more${OVMORE?' on':''}" data-ovmore>${OVMORE?'▾ Hide':'▸ Show'} opponents, all maps and bans</button></div>${OVMORE?`<div class="u-grid2 ov-more"><section class="u-panel"><header>Opponents <small>${plural(Object.keys(OP).length,'rival')}</small></header>${op}</section>
@@ -9394,10 +9395,10 @@ function tsOne(team,cls,D,o){
       <div class="scroll pds u-pds">${brRows(D.combos,SHOWKD?kdIndex(D.items0,o.own):null)}</div></div><div class="pdcol u-tycol"><div class="scroll pds">${D.types}</div></div>${rivCol(team,cls,D)}</div>${D.np}</div>`;
   else if(TSS==='bans')body=bansHTML(team,cls,D,1);
   else if(TSS==='players')body=plCards(team);
-  else if(TSS==='comps')body=`<section class="u-panel"><header><span class="u-hd">Comps</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header>
+  else if(TSS==='comps')body=kxComps(team,D.items0)+`<section class="u-panel"><header><span class="u-hd">Comps</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header>
     <div class="u-cf"><div class="u-cfg2">${D.selects('Our brawlers','Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div>
       <div class="u-cfb">${resSeg()}${D.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${D.nSingles})</label>`:''}<span class="u-cfs">${D.summary}</span></div></div>
-    ${compRows(D.log,team)}</section>`;
+    ${compRows(D.log,team,true)}</section>`;
   else if(TSS==='results')body=`<div class="u-blk uxres">${gtWithLineups(team)}</div>`; // rev293: Results lives inside Team Stats (rev310: lineup filter applies)
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
   return `${o.one?'':'<div class="segs" style="justify-content:center">'+o.teamSeg+'</div>'}<div class="u-ts">${rivBanner()}${hero}${sub}${body}
@@ -9558,12 +9559,7 @@ function plCards(team,key,PLU){key=key||'';
   const PS=(LU.act?topPlayers(team,P):teamPlayers(team,P));if(!PS.length)return LU.act&&!keep.size?'<p class="msg u-none">No sets of this team in the selected lineups.</p>':'<p class="msg u-none">No player tags for this team in the Picks sheet.</p>';
   const pc=(w,n)=>n?Math.round(100*w/n):0,col=p=>p>=60?'#4ade80':p>=53?'#86efac':p>47?'#a8a4c8':p>40?'#fca5a5':'#f87171';
   const kdv=p=>{const t=plGameStats(team,p.tags,mf,keep).tot;return t&&t.g?(t.d?t.k/t.d:t.k):-1};PS.sort((a,b)=>kdv(b)-kdv(a));
-  const cards=PS.map(p=>{const GS=plGameStats(team,p.tags,mf,keep),t=GS.tot,hs=t.g>0,L=p.list||[];
-    const PFX=pfPlayer(p.tags,r=>keep.has(r.i)&&(!mf||!mf.length||mf.includes(r.m)));const st=hs?`<div class="u-pst"><div title="Performance 0–10 · 5 = average of the same brawler on the same map"><small>Rating</small>${pfB(PFX)}</div><div><small>K/D</small><b>${kdS(t)}</b></div><div><small>Dmg / game</small><b>${fmtK(t.dm/t.g)}</b></div><div><small>Star player</small><b>${Math.round(100*t.st/t.g)}%</b></div><div><small>Games</small><b>${t.g}</b></div></div>`:`<div class="u-pst u-pst0">Game stats (K/D, damage…) appear for the new sets read from the API</div>`;
-    const rows=L.map((x,i)=>{const e=GS.B[x.b];return `<div class="u-row"><span class="u-rk">${i+1}</span>${bimg(x.b,'u-ic')}<div class="u-nm"><b>${esc(x.b)}</b>${e&&e.g?`<small class="u-rec">${(()=>{const y=pfPlayer(p.tags,r=>r.b===x.b&&keep.has(r.i)&&(!mf||!mf.length||mf.includes(r.m)));return pfOk(y)?`<span style="color:${pfCol(y.s)};font-weight:700">${y.s.toFixed(1)}</span> rating · `:''})()}K/D ${kdS(e)} · ${fmtK(e.dm/e.g)} dmg</small>`:''}</div><span class="u-n">${x.n}<small>sets</small></span><span class="u-n">${x.w}<small>wins</small></span><div class="u-wr"><b style="color:${col(pc(x.w,x.n))}">${pc(x.w,x.n)}%</b><span><i style="width:${pc(x.w,x.n)}%;background:${col(pc(x.w,x.n))}"></i></span></div></div>`}).join('');
-    const RT=regTags(team),sub=!!RT&&!(p.tags||[]).some(g=>RT.has(g));
-    return `<section class="u-panel u-pc"><div class="u-ph">${logo(team,'u-phl')}<div><h3>${esc(p.name)}${sub?' <em>sub</em>':''}</h3><small>${p.n?`${plural(p.n,'set')} · <span style="color:${col(pc(p.w,p.n))}">${pc(p.w,p.n)}% win rate</span> · ${plural(L.length,'brawler')}`:'no sets'}</small></div></div>${st}<div class="u-scroll u-pbr">${rows||'<p class="msg u-none">No sets</p>'}</div></section>`}).join('');
-  return `${LU.act?'<p class="u-note" style="margin:0 0 10px">Lineup filter on: the 3 players who played the most sets in the selected lineups.</p>':''}<div class="u-pgrid" style="grid-template-columns:repeat(${Math.min(4,PS.length)},minmax(0,1fr))">${cards}</div>`}
+  return kxPlayers(team,PS,keep,mf,LU.act?'<p class="u-note" style="margin:0 0 10px">Lineup filter on: the 3 players who played the most sets in the selected lineups.</p>':'')}
 function evoHTML(teams){const P=evHistory();if(!P||P.length<2||!teams||!teams.length)return '';
   const US='';
   const lastV=t=>{for(let i=P.length-1;i>=0;i--)if(P[i].v[t]!=null)return P[i].v[t];return null};
@@ -11193,6 +11189,217 @@ window.dxAlta=async function(b){try{if(!SB.on||SB.failed||window.SEASON_RO)retur
     const j=await dxRpc('equipos_guardar',{p_version:DX.st.equipos.version,p_equipos:E.map(r=>({id:r.id,nombre:r.nombre,torneo:r.torneo,region:r.region,estado:r.estado,sel_orden:r.sel===''?null:+r.sel,jugadores:r.pl.map(p=>({nombre:p.n,tags:dxTags(p.t)}))}))});
     await dxLoad(true);try{sheetCheck()}catch(e){}return {ok:true,where:'Picks (page)',warn:(j&&j.avisos||[]).join(' · ')}}
   catch(e){DX.ld=false;throw e}};
+// rev429: ideas from the outside mockups (Hugo 2026-12-13): team summary only on Overview (Hide / Show summary),
+// Overview line chart + "Draft win-conditions & counters" (only real data) + maps of the period, Players radar + role
+// + brawlers per player, Comps played 2+ times + Load in Draft, Practice vs bot with big sharp pictures and the map.
+var KXSUM=(()=>{try{return localStorage.getItem('tvt:tssum')||'ov'}catch(e){return 'ov'}})(); // ov = summary on Overview only · all = every section · off = hidden
+const kxPc=(w,n)=>n?Math.round(100*w/n):0,kxCol=p=>p>=60?'#4ade80':p>=53?'#86efac':p>47?'#a8a4c8':p>40?'#fca5a5':'#f87171';
+const kxOrd=n=>n+(n%100>=11&&n%100<=13?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th');
+const kxTy=t=>t==='ASSASIN'||t==='ASSASSIN'?'Assassin':t?t.charAt(0)+t.slice(1).toLowerCase():'Other';
+// big brawler picture: the 202 px file of the site (the page itself only carries 64 px ones); falls back to the small one
+const kxBig=(n,cls)=>{const s=IMGS['br'+mkey(n)];if(!s)return '';return `<img class="${cls||''}" src="${encodeURI(String(n).toUpperCase()+'.png')}" data-kxsm="${s}" alt="${esc(n)}" title="${esc(n)}" loading="lazy" onerror="if(this.dataset.kxsm&&this.src.indexOf(this.dataset.kxsm)<0)this.src=this.dataset.kxsm">`};
+const kxRing=(p,c)=>{const sz=60,r=sz/2-6,C=2*Math.PI*r;return `<svg class="kx-ring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#ffffff14" stroke-width="7"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="${(C*p/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg>`};
+function kxForm(team){let fh='';try{fh=nmForm(team)}catch(e){}const t=document.createElement('div');t.innerHTML=fh;
+  const F=[...t.querySelectorAll('.nmf')].map(e=>({r:e.classList.contains('w')?'w':'l',t:e.title||''}));let sk=0;const last=F.length?F[F.length-1].r:'';for(let i=F.length-1;i>=0&&F[i].r===last;i--)sk++;
+  return {sq:F.map(f=>`<span class="kx-sq ${f.r}" title="${esc(f.t)}">${f.r.toUpperCase()}</span>`).join(''),sk,last}}
+// team summary: big on Overview (or everywhere if asked), one thin bar elsewhere / when hidden
+function kxHero(team,D,isOv){const C=tsAgg(D.items0),RK=tsRank(team),reg=REGION[team]||'',F=kxForm(team);
+  const sp=kxPc(C.W,C.N),gp=kxPc(C.gw,C.gw+C.gl),fav=C.fav,bm=C.mp[0];
+  const full=KXSUM==='all'||(KXSUM==='ov'&&isOv),tools=`${luHero(team,D)}<button type="button" class="u-share" data-tshare="${esc(team)}">⤓ Share as image</button>`;
+  if(!full)return `<section class="kx-box kx-bar">${logo(team,'kx-bl')}<b class="kx-bnm">${esc(team)}</b><span class="kx-bm">${reg?esc(reg)+' · ':''}${plural(C.N,'set')}${D.luAct?' · lineup filter on':''}</span>${F.sq?`<span class="kx-form">${F.sq}</span>`:''}<span class="kx-bm">${C.N?sp+'% sets · ':''}${C.gw+C.gl?gp+'% games':''}</span><span class="kx-tools">${tools}<button type="button" class="kx-tg" data-kxsum="${isOv?'ov':'all'}">▾ Show summary</button></span></section>`;
+  const rk=(n)=>RK?`<span class="kx-rk" style="color:${n<=RK.n/3?'#4ade80':n>2*RK.n/3?'#f87171':'#a8a4c8'}">${kxOrd(n)} of ${RK.n}</span>`:'';
+  return `<div class="kx-togw"><button type="button" class="kx-tg" data-kxsum="${isOv?'off':'ov'}">▴ Hide summary</button></div><section class="kx-top">
+   <div class="kx-box kx-team">${logo(team,'kx-tl')}<div class="kx-tt"><h1>${esc(team)}</h1><p>${reg?esc(reg)+' · ':''}${plural(C.N,'set')} in the period${D.luAct?' · lineup filter on':''}</p>
+     ${F.sq?`<div class="kx-fr"><span class="kx-lab">Form</span>${F.sq}</div><div class="kx-stk" style="color:${F.last==='w'?'#4ade80':'#f87171'}">${F.sk} ${F.last==='w'?'win':'loss'} streak <small>(matches)</small></div>`:''}
+     <div class="kx-tools">${tools}</div></div></div>
+   <div class="kx-box kx-kpi"><span class="kx-lab">Sets win rate</span><div class="kx-kr"><b class="kx-big" style="color:${C.N?kxCol(sp):''}">${C.N?sp+'%':'–'}</b>${C.N?kxRing(sp,kxCol(sp)):''}</div><span class="kx-ks">${C.W}W · ${C.L}L</span>${RK?rk(RK.set):''}</div>
+   <div class="kx-box kx-kpi"><span class="kx-lab">Games win rate</span><div class="kx-kr"><b class="kx-big" style="color:${C.gw+C.gl?kxCol(gp):''}">${C.gw+C.gl?gp+'%':'–'}</b>${C.gw+C.gl?kxRing(gp,kxCol(gp)):''}</div><span class="kx-ks">${C.gw}W · ${C.gl}L</span>${RK?rk(RK.game):''}</div>
+   <div class="kx-box kx-kpi"><span class="kx-lab">Most picked brawler</span>${fav?`<div class="kx-kr">${kxBig(fav.k,'kx-kim')}<div><div class="kx-knm">${esc(fav.k)}</div><span class="kx-ks">${plural(fav.n,'set')} · <b style="color:${kxCol(kxPc(fav.w,fav.n))}">${kxPc(fav.w,fav.n)}% WR</b></span><span class="kx-ks kx-mut">in ${kxPc(fav.n,C.N)}% of their sets</span></div></div>`:'<b class="kx-big">–</b>'}</div>
+   <div class="kx-box kx-kpi"><span class="kx-lab">Best map</span>${bm?`<div class="kx-kr">${mimg(bm.k,'kx-kmap')}<div><div class="kx-knm">${esc(bm.k)}</div><span class="kx-ks"><b style="color:${kxCol(kxPc(bm.w,bm.n))}">${kxPc(bm.w,bm.n)}% WR</b> · ${bm.w}W ${bm.n-bm.w}L</span><span class="kx-ks kx-mut">${esc(modeOfMap(bm.k)||'')} · 3+ sets</span></div></div>`:'<b class="kx-big">–</b><span class="kx-ks kx-mut">3+ sets needed</span>'}</div>
+  </section>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kxsum]');if(!b)return;KXSUM=b.dataset.kxsum;try{localStorage.setItem('tvt:tssum',KXSUM)}catch(er){}renderDetail()});
+
+// Overview: sets + games win rate by day / week (click a point = open that day in Match Selector, like the bars)
+function kxLine(items,team){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),wk=DWM==='week',DD={};
+  for(const x of its){const k=wk?dwMon(x.d):x.d;const e=DD[k]||(DD[k]={d:k,f:x.d,n:0,w:0,gw:0,gl:0});e.n++;if(x.win===1)e.w++;if(x.d<e.f)e.f=x.d;const g=String(x.sc||'').split('-').map(Number);if(g.length===2&&!isNaN(g[0])&&!isNaN(g[1])){e.gw+=g[0];e.gl+=g[1]}}
+  const L=Object.values(DD).sort((a,b)=>a.d<b.d?-1:1);if(!L.length)return '';
+  const W=1040,H=300,pl=44,pr=30,pt=26,pb=44,cw=(W-pl-pr)/Math.max(1,L.length-1),X=i=>L.length===1?(pl+W-pr)/2:pl+cw*i,Y=p=>pt+(1-p)*(H-pt-pb);
+  let g='';for(const v of [0,.2,.4,.6,.8,1])g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff10"/><text x="${pl-8}" y="${Y(v)+4}" fill="#77738a" font-size="11" text-anchor="end">${Math.round(v*100)}%</text>`;
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(.5)}" y2="${Y(.5)}" stroke="#ffffff40" stroke-dasharray="5 5"/><text x="${W-pr}" y="${Y(.5)-5}" fill="#77738a" font-size="11" text-anchor="end">50%</text>`;
+  const PT=dwPatches();for(const d of PT){if(!(d>=L[0].d&&d<=(wk?addDays(L[L.length-1].d,6):L[L.length-1].d)))continue;let i=L.findIndex(e=>e.d>=(wk?dwMon(d):d));if(i<0)i=L.length-1;const x=X(i);g+=`<line x1="${x}" x2="${x}" y1="${pt-14}" y2="${H-pb}" stroke="#c9a6ff" stroke-width="1.3" stroke-dasharray="4 4" opacity=".7"/><text x="${x+4}" y="${pt-4}" fill="#c9a6ff" font-size="10.5" font-weight="700">patch ${fmtDate(d).replace(/ \d{4}$/,'')}</text>`}
+  const sP=L.map((e,i)=>[X(i),Y(e.w/e.n)]),gP=L.map((e,i)=>[X(i),Y(e.gw/Math.max(1,e.gw+e.gl))]);
+  const path=P=>P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' '),area=P=>path(P)+` L${P[P.length-1][0].toFixed(1)} ${Y(0)} L${P[0][0].toFixed(1)} ${Y(0)} Z`;
+  g+=`<defs><linearGradient id="kxgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--kxA)" stop-opacity=".28"/><stop offset="1" stop-color="var(--kxA)" stop-opacity="0"/></linearGradient><linearGradient id="kxgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ade80" stop-opacity=".16"/><stop offset="1" stop-color="#4ade80" stop-opacity="0"/></linearGradient></defs>`;
+  g+=`<path d="${area(gP)}" fill="url(#kxgG)"/><path d="${area(sP)}" fill="url(#kxgA)"/><path d="${path(gP)}" fill="none" stroke="#4ade80" stroke-width="2.2"/><path class="kx-sl" d="${path(sP)}" fill="none" stroke-width="2.6"/>`;
+  L.forEach((e,i)=>{const p=Math.round(100*e.w/e.n),gp=e.gw+e.gl?Math.round(100*e.gw/(e.gw+e.gl)):0,lo=e.n<3,x0=L.length===1?pl:X(i)-cw/2;
+    g+=`<g class="dw-b" data-dwd="${wk?e.f:e.d}" data-dwt="${esc(team||'')}"><rect x="${x0}" y="${pt-10}" width="${L.length===1?W-pl-pr:cw}" height="${H-pt+10}" fill="transparent"/><circle class="kx-sd" cx="${sP[i][0]}" cy="${sP[i][1]}" r="${lo?3:4.5}"${lo?' opacity=".45"':''}/><circle cx="${gP[i][0]}" cy="${gP[i][1]}" r="3.2" fill="#4ade80"/>
+      <text x="${sP[i][0]}" y="${sP[i][1]-10}" fill="${kxCol(p)}" font-size="11" font-weight="800" text-anchor="middle"${lo?' opacity=".5"':''}>${p}%</text>
+      <text x="${X(i)}" y="${H-pb+18}" fill="#cfcbe0" font-size="11" font-weight="600" text-anchor="middle">${wk?'Wk ':''}${fmtDate(e.d).replace(/ \d{4}$/,'')}</text><text x="${X(i)}" y="${H-pb+32}" fill="#77738a" font-size="10" text-anchor="middle">${e.n} sets</text>
+      <title>${wk?'Week of ':''}${fmtDate(e.d)} · sets ${e.w}W ${e.n-e.w}L (${p}%) · games ${e.gw}W ${e.gl}L (${gp}%) · click to open ${wk?'its first day':'this day'} in Match Selector</title></g>`});
+  const ok=L.filter(e=>e.n>=3),best=ok.slice().sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n)[0],worst=ok.slice().sort((a,b)=>a.w/a.n-b.w/b.n||b.n-a.n)[0],u=wk?'week':'day';
+  const fd=e=>e?`${fmtDate(e.d).replace(/ \d{4}$/,'')} (${kxPc(e.w,e.n)}%, ${plural(e.n,'set')})`:'–';
+  return `<section class="kx-box kx-chart"><header class="kx-h">Win rate by ${u}<span class="kx-leg"><span><i class="kx-la"></i>Sets win rate</span><span><i style="background:#4ade80"></i>Games win rate</span><span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></span></header>
+    <svg class="kx-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg>
+    <div class="kx-foot"><div>Best ${u}: <b>${fd(best)}</b></div><div>Worst ${u}: <b>${fd(worst)}</b></div><div>Sets per ${u} played: <b>${(its.length/L.length).toFixed(1)}</b></div></div></section>`}
+// Draft win-conditions & counters: only numbers we really have, each with where it comes from
+function kxRadar(team,D,its,C){const MD={};for(const x of its){const m=modeOfMap(x.map);if(!m)continue;const e=MD[m]||(MD[m]={n:0,w:0});e.n++;if(x.win===1)e.w++}
+  const modes=Object.entries(MD).filter(([,e])=>e.n>=3).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n);
+  const lab=p=>p>=55?['Strong','#4ade80']:p>=45?['Average','#a8a4c8']:['Weak','#f87171'];
+  const mbox=modes.map(([m,e])=>{const p=kxPc(e.w,e.n),[l,c]=lab(p),mi=IMGS['mode'+mkey(m)];return `<div class="kx-rm"><div class="kx-rmt">${mi?`<img src="${mi}" alt="">`:''}${esc(m)}</div><b style="color:${c}">${p}%</b><small>${l} · ${e.w}W ${e.n-e.w}L</small></div>`}).join('');
+  let BC={T:{},tot:0};try{BC=bnCalc(team,D,false,false)}catch(e){}const bn=Object.entries(BC.T).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const VS={};for(const x of its)for(const b of (x.theirs||[]).filter(Boolean)){const e=VS[b]||(VS[b]={k:b,n:0,w:0});e.n++;if(x.win===1)e.w++}
+  const hard=Object.values(VS).filter(e=>e.n>=5).sort((a,b)=>a.w/a.n-b.w/b.n||b.n-a.n).slice(0,3);
+  const weak=Object.values(C.MP).filter(e=>e.n>=4).sort((a,b)=>a.w/a.n-b.w/b.n||b.n-a.n)[0];let wl=0;if(weak)try{wl=p3Level(p3Get(P3K(weak.k,'')))}catch(e){}
+  const lvT=['not prepared','half done','prepared'],ban=hard.find(h=>!bn.some(([k])=>k===h.k))||hard[0];
+  const tile=(img,name,sub)=>`<div class="kx-rb">${img}<div><b>${esc(name)}</b>${sub}</div></div>`;
+  const rec=[weak?`<b>${esc(weak.k)}</b> is the weakest map: ${kxPc(weak.w,weak.n)}% in ${weak.n} sets · Draft prep: <b>${lvT[wl]}</b> <button type="button" class="kx-lnk" data-wsprep="${esc(weak.k)}">Open in Draft prep →</button>`:'',
+    ban?`Ban to consider: <b>${esc(ban.k)}</b> (they win ${kxPc(ban.w,ban.n)}% of ${ban.n} sets against it)`:'',
+    modes.length>1?`Strongest mode: <b>${esc(modes[0][0])}</b> (${kxPc(modes[0][1].w,modes[0][1].n)}%) · weakest: <b>${esc(modes[modes.length-1][0])}</b> (${kxPc(modes[modes.length-1][1].w,modes[modes.length-1][1].n)}%)`:''].filter(Boolean);
+  return `<section class="kx-box kx-radar"><header class="kx-h">Draft win-conditions &amp; counters</header>
+    <span class="kx-lab">Set win rate by mode</span>${mbox?`<div class="kx-rms">${mbox}</div>`:'<p class="kx-src">No mode with 3+ sets.</p>'}
+    <p class="kx-src">From <b>${plural(its.length,'set')}</b> of the period · Strong = 55%+, Weak = under 45% · modes with 3+ sets</p>
+    <span class="kx-lab">What rivals ban against them</span>${bn.length?`<div class="kx-rr">${bn.map(([k,n])=>tile(bimg(k,'kx-ri'),k,`${n}× · ${kxPc(n,BC.tot)}% of drafts`)).join('')}</div>`:'<p class="kx-src">No bans known for these sets.</p>'}
+    <p class="kx-src">Bans of the rivals in <b>${BC.tot}</b> sets / saved drafts with known bans</p>
+    <span class="kx-lab">Hardest brawlers to face</span>${hard.length?`<div class="kx-rr">${hard.map(e=>tile(bimg(e.k,'kx-ri'),e.k,`<span style="color:${kxCol(kxPc(e.w,e.n))};font-weight:700">${kxPc(e.w,e.n)}% WR</span> · ${plural(e.n,'set')}`)).join('')}</div>`:'<p class="kx-src">No rival brawler with 5+ sets yet.</p>'}
+    <p class="kx-src">Their set win rate when the rival picked it · 5+ sets</p>
+    ${rec.length?`<div class="kx-rec"><span class="kx-lab">Quick recommendations</span>${rec.map(r=>`<div>• ${r}</div>`).join('')}</div>`:''}</section>`}
+function kxMaps(its,C){const lvT=['NOT PREPARED','HALF DONE','PREPARED'];
+  const L=Object.values(C.MP).filter(e=>e.n>=3).sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,6);if(!L.length)return '';
+  return `<section class="kx-box"><header class="kx-h">Maps of the period<small>most played first · set win rate · Draft prep status · their top pick there</small></header><div class="kx-maps">${L.map(e=>{let l=0;try{l=p3Level(p3Get(P3K(e.k,'')))}catch(er){}
+    const O={};its.filter(x=>x.map===e.k).forEach(x=>(x.mine||[]).filter(Boolean).forEach(b=>{O[b]=(O[b]||0)+1}));const tp=Object.entries(O).sort((a,b)=>b[1]-a[1])[0],p=kxPc(e.w,e.n);
+    return `<div class="kx-map">${mimg(e.k,'kx-mi')}<div><b class="kx-mn">${esc(e.k)}</b><small>${esc(modeOfMap(e.k)||'')}</small><span class="kx-mv" style="color:${kxCol(p)}">${p}%</span><small class="kx-in">${e.w}W ${e.n-e.w}L</small>
+      <div><button type="button" class="kx-tag s${l}" data-wsprep="${esc(e.k)}" title="Open in Draft prep">${lvT[l]}</button></div>${tp?`<div class="kx-tp">${bimg(tp[0],'')}Top pick: <b>${esc(tp[0])}</b> ×${tp[1]}</div>`:''}</div></div>`}).join('')}</div></section>`}
+function kxOverview(team,D,KDo){const its=(D.items0||[]).filter(x=>!x.s&&x.win!==.5),C=tsAgg(D.items0);
+  return `<div class="kx-mid">${kxLine(D.items0,team)}${kxRadar(team,D,its,C)}</div>${kxMaps(its,C)}`}
+
+// Players: radar against every player of the listed teams in the period (20+ games with stats), role from brawler types
+let KXPB={k:null,v:null};
+function kxPlBase(mf){const k=(ds&&ds.matches?ds.matches.length+'|'+(ds.matches[0]&&ds.matches[0].i):'')+'|'+(mf||[]).join(',');if(KXPB.k===k)return KXPB.v;const out=[];
+  for(const t of (M&&M.D&&M.D.off)||[]){let L=[];try{L=teamPlayers(t,Engine.playersFor(ds,t,mf))}catch(e){}for(const p of L){const g=plGameStats(t,p.tags,mf,null).tot;if(g.g<20)continue;const pf=pfPlayer(p.tags,r=>!mf||!mf.length||mf.includes(r.m));
+    out.push({wr:p.n?p.w/p.n:0,kd:g.d?g.k/g.d:g.k,dm:g.dm/g.g,st:g.st/g.g,rt:pfOk(pf)?pf.s:5,pool:(p.list||[]).filter(x=>x.n>=2).length})}}
+  KXPB={k,v:out};return out}
+const KXAX=[['wr','Win rate'],['kd','K/D'],['dm','Damage'],['st','Star player'],['rt','Rating'],['pool','Brawler pool']];
+const KXTC={'DAMAGE DEALER':'#f87171','TANK':'#a3e635','MARKSMAN':'#38bdf8','THROWER':'#fb923c','CONTROLLER':'#e879f9','ASSASIN':'#f472b6','ASSASSIN':'#f472b6','SUPPORT':'#4ade80','OTHER':'#77738a'};
+function kxRadarSvg(vals){const S=220,cx=S/2,cy=S/2+4,r=72,n=KXAX.length,pt=(i,f)=>[cx+Math.sin(2*Math.PI*i/n)*r*f,cy-Math.cos(2*Math.PI*i/n)*r*f];
+  let g='';for(const f of [.25,.5,.75,1])g+=`<polygon points="${KXAX.map((_,i)=>pt(i,f).map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${f===.5?'#ffffff40':'#ffffff14'}"${f===.5?' stroke-dasharray="4 4"':''}/>`;
+  KXAX.forEach((a,i)=>{const [x,y]=pt(i,1),[lx,ly]=pt(i,1.28),v=Math.round(vals[i]*100);g+=`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#ffffff14"/><text x="${lx.toFixed(1)}" y="${(ly+3).toFixed(1)}" fill="#bdb9cf" font-size="10.5" font-weight="600" text-anchor="middle">${a[1]}</text><text x="${lx.toFixed(1)}" y="${(ly+15).toFixed(1)}" fill="${kxCol(v)}" font-size="10" font-weight="800" text-anchor="middle">${v}</text>`});
+  const P=KXAX.map((_,i)=>pt(i,Math.max(.04,vals[i])));g+=`<polygon class="kx-rp" points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" stroke-width="2"/>`+P.map(p=>`<circle class="kx-sd" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3"/>`).join('');
+  return `<svg viewBox="0 0 ${S} ${S+10}" width="210" role="img" aria-label="Performance radar">${g}</svg>`}
+function kxPlayers(team,PS,keep,mf,note){const base=kxPlBase(mf),pct=(k,v)=>{const L=base.map(b=>b[k]);if(!L.length)return .5;return (L.filter(x=>x<v).length+.5*L.filter(x=>x===v).length)/L.length};
+  const mfOk=r=>keep.has(r.i)&&(!mf||!mf.length||mf.includes(r.m));let TK=0,TD=0,TDM=0,TG=0;const uniq=new Set(),RT=regTags(team);
+  const cards=PS.map(p=>{const GS=plGameStats(team,p.tags,mf,keep),t=GS.tot,L=p.list||[],pf=pfPlayer(p.tags,mfOk);TK+=t.k;TD+=t.d;TDM+=t.dm;TG+=t.g;L.forEach(x=>uniq.add(x.b));
+    const v={wr:p.n?p.w/p.n:0,kd:t.d?t.k/t.d:t.k,dm:t.g?t.dm/t.g:0,st:t.g?t.st/t.g:0,rt:pfOk(pf)?pf.s:5,pool:L.filter(x=>x.n>=2).length};
+    const TY={};let tn=0;L.forEach(x=>{const ty=typeOf(x.b);TY[ty]=(TY[ty]||0)+x.n;tn+=x.n});const TL=Object.entries(TY).sort((a,b)=>b[1]-a[1]);
+    const role=TL[0]?(TL[1]&&TL[1][1]/tn>=.25?kxTy(TL[0][0])+' / '+kxTy(TL[1][0]):kxTy(TL[0][0])):'–';
+    const rows=pfRows(p.tags,mfOk);
+    const comfort=L.slice(0,3).map(x=>{const e=GS.B[x.b],BM={};rows.filter(r=>r.b===x.b).forEach(r=>{const o=BM[r.m]||(BM[r.m]={m:r.m,n:0,w:0,s:new Set()});if(o.s.has(r.i))return;o.s.add(r.i);o.n++;if(r.wr>.5)o.w++});
+      const bm=Object.values(BM).filter(o=>o.n>=2).sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n)[0];
+      return `<div class="kx-cf">${bimg(x.b,'')}<div><b>${esc(x.b)}</b><small>${plural(x.n,'set')} · <span style="color:${kxCol(kxPc(x.w,x.n))};font-weight:700">${kxPc(x.w,x.n)}% WR</span>${e&&e.g?` · ${kdS(e)} K/D · ${fmtK(e.dm/e.g)} dmg`:''}</small>${bm?`<small>Best map: <b>${esc(bm.m)}</b> (${bm.w}W ${bm.n-bm.w}L)</small>`:''}</div></div>`}).join('');
+    const sub=!!RT&&!(p.tags||[]).some(g=>RT.has(g));
+    return `<section class="kx-box kx-pc"><div class="kx-ph">${logo(team,'kx-phl')}<div class="kx-phd"><h3>${esc(p.name)}${sub?' <em>sub</em>':''}</h3><span class="kx-role">ROLE · ${esc(role.toUpperCase())}</span>
+      <div class="kx-tb">${TL.map(([ty,n])=>`<i style="flex:${n};background:${KXTC[ty]||'#77738a'}" title="${esc(kxTy(ty))} ${kxPc(n,tn)}%"></i>`).join('')}</div><div class="kx-tlg">${TL.slice(0,4).map(([ty,n])=>`<span><i style="background:${KXTC[ty]||'#77738a'}"></i>${esc(kxTy(ty))} ${kxPc(n,tn)}%</span>`).join('')}</div></div></div>
+      <div class="kx-pst"><div><span class="kx-lab">Sets</span><b>${p.n}</b></div><div><span class="kx-lab">Set win rate</span><b style="color:${kxCol(kxPc(p.w,p.n))}">${kxPc(p.w,p.n)}%</b><small>${p.w}W · ${p.n-p.w}L</small></div><div><span class="kx-lab">K/D</span><b>${t.g?kdS(t):'–'}</b>${t.g?`<small>${t.k} K / ${t.d} D</small>`:''}</div>
+      <div><span class="kx-lab">Damage / game</span><b>${t.g?fmtK(t.dm/t.g):'–'}</b></div><div><span class="kx-lab">Star player</span><b>${t.g?Math.round(100*t.st/t.g)+'%':'–'}</b></div><div><span class="kx-lab">Rating</span><b>${pfOk(pf)?`<span style="color:${pfCol(pf.s)}">${pf.s.toFixed(1)}</span>`:'–'}</b></div></div>
+      <div class="kx-p2"><div><span class="kx-lab">Comfort picks · top 3</span>${comfort||'<p class="kx-src">No sets</p>'}</div><div class="kx-prd"><span class="kx-lab">Performance radar</span>${t.g?kxRadarSvg(KXAX.map(([k])=>pct(k,v[k]))):'<p class="kx-src">Needs game stats from the API</p>'}</div></div></section>`}).join('');
+  const bpp=PS.map(p=>{const GS=plGameStats(team,p.tags,mf,keep),L=p.list||[];
+    const tr=L.map((x,i)=>{const e=GS.B[x.b],y=pfPlayer(p.tags,r=>r.b===x.b&&mfOk(r)),pp=kxPc(x.w,x.n);return `<tr><td class="kx-mut">${i+1}</td><td class="kx-bt">${bimg(x.b,'')}<b>${esc(x.b)}</b></td><td>${x.n}</td><td>${x.w}</td><td><b style="color:${kxCol(pp)}">${pp}%</b></td><td>${e&&e.g?kdS(e):'–'}</td><td>${e&&e.g?fmtK(e.dm/e.g):'–'}</td><td>${pfOk(y)?`<b style="color:${pfCol(y.s)}">${y.s.toFixed(1)}</b>`:'–'}</td></tr>`}).join('');
+    return `<section class="kx-box"><header class="kx-h kx-h2">${esc(p.name)}<small>${plural(L.length,'brawler')}</small></header><div class="kx-bps"><table class="kx-bpt"><thead><tr><th>#</th><th>Brawler</th><th>Sets</th><th>Wins</th><th>Win rate</th><th>K/D</th><th>Dmg / game</th><th>Rating</th></tr></thead><tbody>${tr||'<tr><td colspan="8">No sets</td></tr>'}</tbody></table></div></section>`}).join('');
+  const n=Math.min(3,PS.length)||1;
+  const kpi=`<div class="kx-k4"><div class="kx-box"><span class="kx-lab">Team K/D</span><b class="kx-big">${TG?(TD?TK/TD:TK).toFixed(2):'–'}</b><span class="kx-src">${TG?`${TK} kills / ${TD} deaths · games with stats`:'game stats come from the API sets'}</span></div>
+    <div class="kx-box"><span class="kx-lab">Damage per game · team</span><b class="kx-big">${TG?fmtK(3*TDM/TG):'–'}</b><span class="kx-src">the 3 players together, per game</span></div>
+    <div class="kx-box"><span class="kx-lab">Brawlers played</span><b class="kx-big">${uniq.size}</b><span class="kx-src">different brawlers by these ${PS.length} players</span></div>
+    <div class="kx-box"><span class="kx-lab">Radar</span><span class="kx-rx">Each axis = position among <b>${base.length} players</b> of the listed teams in the period (20+ games). 50 = middle, dashed ring.</span></div></div>`;
+  return `${note||''}${kpi}<div class="kx-pg" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${cards}</div>
+    <header class="kx-h kx-sec">Brawlers per player</header><div class="kx-pg" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${bpp}</div>`}
+
+// Comps: the same 3 brawlers rarely repeat, so the ranking only has the comps played 2+ times
+var KXCS=(()=>{try{return localStorage.getItem('tvt:kxcs')||'sets'}catch(e){return 'sets'}})(),KXCO='',KXCN=false,KXCM='';
+function kxComps(team,items){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),G={};
+  for(const x of its){const L=(x.mine||[]).filter(Boolean);if(L.length<3)continue;const idx=[0,1,2].sort((a,b)=>x.mine[a]<x.mine[b]?-1:x.mine[a]>x.mine[b]?1:0),k=idx.map(i=>x.mine[i]).join(' + ');
+    const e=G[k]||(G[k]={k,br:idx.map(i=>x.mine[i]),n:0,w:0,maps:{},pl:[{},{},{}],items:[]});e.n++;if(x.win===1)e.w++;e.maps[x.map]=(e.maps[x.map]||0)+1;idx.forEach((i,j)=>{const nm=(x.myNames||[])[i]||'';if(nm)e.pl[j][nm]=(e.pl[j][nm]||0)+1});e.items.push(x)}
+  const all=Object.values(G);if(!all.length)return '';const md=KXCM;
+  let L=all.filter(e=>e.n>=2&&(!md||e.items.some(x=>modeOfMap(x.map)===md)));L.sort(KXCS==='wr'?(a,b)=>b.w/b.n-a.w/a.n||b.n-a.n:(a,b)=>b.n-a.n||b.w/b.n-a.w/a.n);
+  const rep=all.filter(e=>e.n>=2),most=all.slice().sort((a,b)=>b.n-a.n||b.w-a.w)[0],best=all.filter(e=>e.n>=3).sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n)[0];
+  const tr=e=>`<div class="kx-trio">${e.br.map(b=>bimg(b,'')).join('')}</div>`,top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0];
+  const modes=[...new Set(its.map(x=>modeOfMap(x.map)).filter(Boolean))];
+  const shown=KXCN?L:L.slice(0,5);
+  const rows=shown.map((e,i)=>{const pm=top(e.maps),p=kxPc(e.w,e.n),nm=Object.keys(e.maps).length,op=KXCO===e.k;
+    return `<div class="kx-crow"><span class="kx-crk${i===0?' r1':''}">#${i+1}</span><div class="kx-cbr">${e.br.map((b,j)=>{const pn=top(e.pl[j]);return `<div>${bimg(b,'')}<b>${esc(b)}</b><small>${esc(pn?pn[0]:'')}</small></div>`}).join('')}</div>
+      <div class="kx-cmap">${mimg(pm[0],'')}<div><span class="kx-lab">Most played map</span><b>${esc(pm[0])}</b><small>${esc(modeOfMap(pm[0])||'')} · ${pm[1]} of ${plural(e.n,'set')}${nm>1?` · ${nm} maps`:''}</small></div></div>
+      <div class="kx-cst"><span class="kx-lab">Stats</span><div><b style="color:${kxCol(p)}">${p}%</b> win rate (${e.w}W · ${e.n-e.w}L)</div><small>${plural(e.n,'set')} played</small></div>
+      <div class="kx-cst"><span class="kx-lab">Types</span><small>${e.br.map(b=>esc(kxTy(typeOf(b)))).join(' · ')}</small></div>
+      <div class="kx-cact"><button type="button" class="kx-load" data-kxload="${esc(e.br.join('|'))}" data-kxmap="${esc(pm[0])}" data-kxteam="${esc(team)}">⚡ Load in Draft</button><button type="button" class="kx-tg" data-kxco="${esc(e.k)}">${op?'Hide sets ▴':'View sets ▾'}</button></div></div>
+      ${op?`<div class="kx-copen"><span class="kx-lab">The ${plural(e.n,'set')} with this comp</span>${compRows(e.items,team,true)}</div>`:''}`}).join('');
+  return `<div class="kx-k4"><div class="kx-box"><span class="kx-lab">Different comps</span><b class="kx-big">${all.length}</b><span class="kx-src">in ${plural(its.length,'set')} · the same 3 brawlers rarely repeat</span></div>
+    <div class="kx-box"><span class="kx-lab">Comps played 2+ times</span><b class="kx-big">${rep.length}</b><span class="kx-src">${plural(rep.reduce((a,e)=>a+e.n,0),'set')} with a repeated comp</span></div>
+    <div class="kx-box"><span class="kx-lab">Most played comp</span>${tr(most)}<span class="kx-src"><b>${plural(most.n,'set')}</b> · ${kxPc(most.w,most.n)}% WR</span></div>
+    <div class="kx-box"><span class="kx-lab">Best repeated comp · 3+ sets</span>${best?tr(best):''}<span class="kx-src">${best?`<b>${kxPc(best.w,best.n)}%</b> · ${best.w}W ${best.n-best.w}L`:'none with 3+ sets'}</span></div></div>
+   <section class="kx-box kx-cps"><header class="kx-h">Comps played 2+ times<small>${plural(L.length,'comp')}</small></header>
+    <div class="kx-cbar"><span class="kx-chips"><button type="button" class="kx-chip${md?'':' on'}" data-kxcm="">All modes</button>${modes.map(m=>`<button type="button" class="kx-chip${md===m?' on':''}" data-kxcm="${esc(m)}">${IMGS['mode'+mkey(m)]?`<img src="${IMGS['mode'+mkey(m)]}" alt="">`:''}${esc(m)}</button>`).join('')}</span>
+      <span class="kx-chips kx-sort"><span class="kx-lab">Sort</span><button type="button" class="kx-chip${KXCS==='sets'?' on':''}" data-kxcs="sets">Sets played</button><button type="button" class="kx-chip${KXCS==='wr'?' on':''}" data-kxcs="wr">Win rate</button></span></div>
+    ${rows||'<p class="msg u-none">No comp played 2+ times with these filters.</p>'}
+    ${L.length>5?`<div class="kx-more"><button type="button" class="kx-tg" data-kxcn>${KXCN?'▴ Show the top 5':'▾ Show all '+L.length}</button></div>`:''}</section>`}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;let b;
+  if(b=t.closest('[data-kxcs]')){KXCS=b.dataset.kxcs;try{localStorage.setItem('tvt:kxcs',KXCS)}catch(er){}renderDetail();return}
+  if(b=t.closest('[data-kxcm]')){KXCM=b.dataset.kxcm;renderDetail();return}
+  if(b=t.closest('[data-kxco]')){KXCO=KXCO===b.dataset.kxco?'':b.dataset.kxco;renderDetail();return}
+  if(t.closest('[data-kxcn]')){KXCN=!KXCN;renderDetail();return}});
+// Load in Draft: Practice vs bot with this team, the comp's map and the 3 brawlers marked as the plan (the bot does not know it)
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kxload]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const team=b.dataset.kxteam||'',map=b.dataset.kxmap||'';DS.plan=b.dataset.kxload.split('|').filter(Boolean);DS.planT=team;DS.planM=map;
+  DS.me=team;if(DS.opp===team)DS.opp='';if(map)DS.map=map;dsSave();DS.d=null;DS.phase='setup';DR.sim=true;DR.live=false;
+  if(view!=='draft'){view='draft';store.set('tvt:view',view);applyView()}dsStart();if(!DS.d)drRender();try{window.scrollTo(0,0)}catch(er){}},true);
+
+// Practice vs bot (started draft): big pictures, the map, win probability bar, suggestions with the chance if picked, brawler grid with types
+DS.ty='';DS.plan=null;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kxty]');if(!b||!DR.sim)return;DS.ty=DS.ty===b.dataset.kxty?'':b.dataset.kxty;drRender()});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-kxplanx]')){DS.plan=null;drRender()}});
+function kxMapStats(map){const B={},T={};for(const m of noSh(ds).matches){if(m.s||m.m!==map||m.y===.5)continue;
+    for(const [tm,bs,w] of [[m.a,m.ba,m.y===1],[m.b,m.bb,m.y===0]]){if(tm){const t=T[tm]||(T[tm]={n:0,w:0});t.n++;if(w)t.w++}for(const b of (bs||[]))if(b){const k=mkey(b),e=B[k]||(B[k]={n:0,w:0});e.n++;if(w)e.w++}}}
+  return {B,T}}
+function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(),pa=Math.round(100*P.p),meFirst=d.coin==='blue',MS=kxMapStats(DS.map);
+  const myTurn=DS.phase==='bans'||(DS.phase==='picks'&&nx&&nx.who==='me'&&!DS.busy),used=drUsedMap(d);
+  const md=modeOfMap(DS.map),mi=IMGS['mode'+mkey(md)],tn=t=>t?esc(t):'Meta';
+  // suggestions (same lists as before) + the win chance if that brawler is picked
+  let sug=[];if(DS.sug&&myTurn){if(DS.phase==='bans'){const F=dsBanFreq(DS.me,meFirst),B=dsScores('ban',DS.me,DS.opp,[],[]),sMax=Math.max(...B.map(x=>x.score),.01);
+      sug=B.map(x=>{const f=F.cnt[mkey(x.name)]||0;return {name:x.name,score:.5*x.score/sMax+.5*f/F.mx,info:[['Banned '+(meFirst?'with':'without')+' 1st pick',Math.round(100*f/F.mx)+'%']].concat((x.info||[]).slice(0,1))}}).sort((a,b)=>b.score-a.score).filter(x=>!DS.myBans.includes(x.name)).slice(0,3)}
+    else{sug=dsScores('pick',DS.me,DS.opp,dsSide('me'),dsSide('bot')).filter(x=>!used[mkey(x.name)]).slice(0,3);const k=nx.n-1;for(const x of sug){d.picks[k]=x.name;x.p=Math.round(100*dsProb().p);d.picks[k]=''}}}
+  const rec=new Set(sug.slice(0,2).map(x=>x.name)),plan=new Set((DS.plan||[]).map(mkey));
+  const mapLine=(team,b)=>{const q=dsCnt(b,team,DS.map);if(team&&q.n)return `<em style="color:${kxCol(kxPc(q.w,q.n))}">${kxPc(q.w,q.n)}%</em> on this map (${plural(q.n,'set')})`;const z=MS.B[mkey(b)];return z&&z.n?`meta here: <em style="color:${kxCol(kxPc(z.w,z.n))}">${kxPc(z.w,z.n)}%</em> (${plural(z.n,'set')})`:'no sets on this map'};
+  const who=(team,b)=>{if(!team)return '';const I=dsImitData();if(!I)return '';let best='',bv=0;for(const g of dsLineup(team)){const v=((I.PP[g]||{})[mkey(b)])||0;if(v>bv){bv=v;best=g}}return best?(sheetName(best,'')||''):''};
+  const card=(n,me)=>{const b=d.picks[n-1],team=me?DS.me:DS.opp,cur=nx&&nx.n===n&&DS.phase==='picks';
+    if(b){const pl=who(team,b);return `<div class="kx-pk${plan.has(mkey(b))&&me?' plan':''}"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkim">${kxBig(b,'')}</div><b>${esc(b)}</b><small>${mapLine(team,b)}${pl?`<br>Usually: <b>${esc(pl)}</b>`:''}</small></div>`}
+    if(cur&&me&&!DS.busy)return `<div class="kx-pk act"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkm"><strong>YOUR PICK</strong>${sug.length?`<span>Recommended</span><div class="kx-mini">${sug.slice(0,2).map(x=>`<button type="button" data-dsb="${esc(x.name)}" title="Pick ${esc(x.name)}">${kxBig(x.name,'')}<small>${esc(x.name)}</small></button>`).join('')}</div>`:'<span>Choose below</span>'}</div></div>`;
+    return `<div class="kx-pk pend"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkm">${cur?'<span class="kx-think">PICKING…</span>':''}</div></div>`};
+  const bans=me=>{const L=me?[0,1,2].map(i=>DS.myBans[i]||''):(DS.phase==='bans'?['','','']:d.bans.r);
+    return L.map((b,i)=>b?`<div class="kx-bn"${me&&DS.phase==='bans'?` data-dsb="${esc(b)}" role="button" title="Click to remove"`:''}>${kxBig(b,'')}<small>${esc(b)}</small></div>`:`<div class="kx-bn e">${me&&DS.phase==='bans'&&i===DS.myBans.length?'<span>BAN '+(i+1)+'</span>':'<span>?</span>'}</div>`).join('')};
+  const side=me=>{const ns=(me?pos[0]:pos[1]).slice().sort((a,b)=>a-b);return `<div class="kx-side ${me?'b':'r'}"><div class="kx-bans">${bans(me)}</div><div class="kx-pks">${ns.map(n=>card(n,me)).join('')}</div></div>`};
+  const steps=[['BANS',null],['PICK 1',[1]],['PICK 2-3',[2,3]],['PICK 4-5',[4,5]],['PICK 6',[6]]].map(([l,ns])=>{const on=ns?(DS.phase==='picks'&&nx&&ns.includes(nx.n)):DS.phase==='bans',done=ns?ns.every(n=>d.picks[n-1]):DS.phase!=='bans';return `<span class="${on?'on':done?'dn':''}">${l}</span>`}).join('<i>→</i>');
+  const turn=DS.phase==='bans'?`<b class="b">YOUR BANS</b> · choose 3 below (${DS.myBans.length}/3)${DS.myBans.length===3?' <button type="button" class="kx-load" data-dslock>Lock bans</button>':''}`:DS.phase==='done'||!nx?'<b>DRAFT FINISHED</b>':DS.busy||nx.who==='bot'?`<b class="r">${tn(DS.opp).toUpperCase()}</b> is picking #${nx.n}…`:`<b class="b">YOUR TURN · PICK ${nx.n}</b>`;
+  const tm=(t,me)=>`<div class="kx-dtm${me?'':' r'}">${me?dsLogo(t):''}<div><b>${t?esc(t):me?'You':'Meta bot'}</b><small>${me?'YOU · BLUE':'BOT · '+esc(DS.diff.toUpperCase())+' · RED'}${(meFirst===me)?' · 1ST PICK':''}</small></div>${me?'':dsLogo(t)}</div>`;
+  const tq=t=>{const o=t?MS.T[t]:null;return `<div><span class="kx-lab">${t?esc(t):'Meta'} here</span><strong style="color:${o&&o.n?kxCol(kxPc(o.w,o.n)):'#77738a'}">${o&&o.n?kxPc(o.w,o.n)+'%':'–'}</strong>${o&&o.n?`${o.w}W ${o.n-o.w}L · ${plural(o.n,'set')}`:t?'no sets on this map':''}</div>`};
+  const sq=(DS.myBans.length||d.picks.some(Boolean))?(()=>{const q1=dsQuality('me'),q2=dsQuality('bot');return `<div class="kx-why"><span class="kx-lab">Why the % moves</span>${dsSide('me').length?`<div><i style="color:#4ade80">▲</i>Your picks: ${dsSide('me').map(esc).join(' + ')}${q1!=null?` (pick score ${Math.round(100*q1)})`:''}</div>`:''}${dsSide('bot').length?`<div><i style="color:#f87171">▼</i>Bot picks: ${dsSide('bot').map(esc).join(' + ')}${q2!=null?` (pick score ${Math.round(100*q2)})`:''}</div>`:''}</div>`})():'';
+  const sgH=!DS.sug?'':!myTurn?`<p class="kx-src">${DS.phase==='done'?'Draft finished · open <b>What happened</b> below to see why the bot picked each brawler.':'Suggestions appear on your turn.'}</p>`:`<div class="kx-sg3">${sug.map(x=>`<button type="button" class="kx-sg" data-dsb="${esc(x.name)}"><span class="kx-sgt">${kxBig(x.name,'')}<span><b>${esc(x.name)}</b>${x.p!=null?`<span class="kx-sgp" style="color:${x.p>=pa?'#4ade80':'#f87171'}">${x.p}%</span> <small>if picked</small>`:''}</span></span><small>${(x.info||[]).slice(0,2).map(c=>esc(c[0])+' '+esc(c[1])).join('<br>')}</small></button>`).join('')}</div>`;
+  const q=(DS.q||'').trim().toLowerCase(),TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASIN','SUPPORT'];
+  const pool=drNames().filter(n=>(!q||n.toLowerCase().includes(q))&&(!DS.ty||typeOf(n)===DS.ty)).map(n=>({n,c:MS.B[mkey(n)]||{n:0,w:0}}))
+    .sort((a,b)=>(plan.has(mkey(b.n))-plan.has(mkey(a.n)))||(rec.has(b.n)-rec.has(a.n))||b.c.n-a.c.n||(a.n<b.n?-1:1))
+    .map(({n,c})=>{const u=used[mkey(n)]&&!(DS.phase==='bans'&&DS.myBans.includes(n)),mb=DS.phase==='bans'&&DS.myBans.includes(n),p=c.n?kxPc(c.w,c.n):null;
+      return `<button type="button" class="kx-pb${u?' x':mb?' mb':plan.has(mkey(n))?' plan':rec.has(n)?' rec':''}" data-dsb="${esc(n)}" title="${esc(n)}"${u?' disabled':''}>${kxBig(n,'')}<b>${esc(n)}</b><small style="color:${p==null?'#77738a':kxCol(p)}">${p==null?'–':p+'%'}<span> · ${c.n}</span></small></button>`}).join('');
+  const pl=DS.plan&&DS.plan.length?`<div class="kx-plan"><b>PRACTISING A COMP FROM TEAM STATS</b>${DS.plan.map(b=>bimg(b,'')).join('')}<span>${DS.plan.map(esc).join(' + ')}${DS.planT?' · '+esc(DS.planT)+'\'s comp':''}${DS.planM?' · '+esc(DS.planM):''}</span><span class="kx-mut">marked in green below · the bot does not know your plan</span><button type="button" class="kx-tg" data-kxplanx>✕</button></div>`:'';
+  return `<section class="panel kx-sim">${drSubHTML()}<div class="kx-box kx-set"><div class="ds-setup">${setupIn}</div></div>${pl}
+   <div class="kx-dban">${tm(DS.me,true)}<div class="kx-dc"><div class="kx-dmp">${mi?`<img src="${mi}" alt="">`:''}${esc(DS.map).toUpperCase()}${md?' · '+esc(md).toUpperCase():''}</div><div class="kx-steps">${steps}</div><div class="kx-turn">${turn}</div></div>${tm(DS.opp,false)}</div>
+   <div class="kx-dg">${side(true)}
+    <div class="kx-box kx-an"><div class="kx-mapb">${mimg(DS.map,'kx-mpi')}<div class="kx-mt"><span class="kx-lab">Map</span><b class="kx-mnm">${esc(DS.map)}</b><div>${mi?`<img src="${mi}" alt="" class="kx-mdi">`:''}${esc(md||'')}</div>${tq(DS.me)}${tq(DS.opp)}</div></div>
+     <header class="kx-h kx-h2">Win probability</header><div class="kx-pp"><span class="b">${pa}%</span><span class="r">${100-pa}%</span></div><div class="kx-pbar"><i style="width:${pa}%"></i><i></i></div>
+     <div class="kx-pl"><span>YOU</span><span>${Math.round(100*P.base)}% before the draft</span><span>BOT</span></div>
+     <p class="kx-src">Teams' results on this map + how good each side's picks are (same model as before).</p>
+     <div class="kx-sgh"><span class="kx-lab">${DS.phase==='bans'?'Suggested bans':'Suggested next picks'}</span><label class="ds-tg"><input type="checkbox" data-dssug${DS.sug?' checked':''}> Show</label></div>${sgH}${sq}
+     <div class="kx-acts"><button type="button" class="btn quiet" data-dsundo${DS.hist.length&&!DS.busy?'':' disabled'}>↶ Undo</button><button type="button" class="btn quiet" data-dsstart>↺ Restart</button></div></div>
+    ${side(false)}</div>
+   <div class="kx-box kx-poolw"><header class="kx-h kx-h2">${DS.phase==='bans'?'Choose 3 bans':'Brawlers'}<small>number = win rate of the brawler on ${esc(DS.map)} · sets (all teams in the period)</small></header>
+    <div class="kx-cbar"><input type="search" class="dr-input" data-dsq value="${esc(DS.q||'')}" placeholder="Search brawler…" autocomplete="off"><span class="kx-chips"><button type="button" class="kx-chip${DS.ty?'':' on'}" data-kxty="">All</button>${TY.map(t=>`<button type="button" class="kx-chip${DS.ty===t?' on':''}" data-kxty="${t}">${esc(kxTy(t))}</button>`).join('')}</span></div>
+    <div class="kx-pool">${pool||'<p class="msg">No brawler matches.</p>'}</div></div>
+   <details class="dz-log"${DS.phase==='done'?' open':''}><summary>What happened (${DS.log.length})</summary>${DS.log.map(x=>`<p>${x}</p>`).join('')}</details></section>`}
 })();
 </script>
 
@@ -16931,4 +17138,190 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #fstrip .u
     m.style.setProperty('top',Math.round(r.bottom+6)+'px','important');m.style.setProperty('bottom','auto','important');m.style.setProperty('right',Math.max(6,Math.round(innerWidth-r.right))+'px','important');m.style.setProperty('left','auto','important')}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#sbTools #tqTheme,#sbTools #tqZoom');if(!b)return;setTimeout(()=>place(b,b.id==='tqTheme'?'tqTh':'tqZm'),0)});
   setInterval(mv,800);addEventListener('resize',mv);mv()})();
-</script>
+</script><style id="ideas">/* rev429: ideas from the outside mockups (Hugo 2026-12-13). Square corners, centred table columns. --sbA = theme accent (263-js). */
+.kx-box{background:#121118;border:1px solid #24222f;border-radius:0!important;padding:14px 16px;position:relative;min-width:0}
+.kx-lab{display:block;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#8f8ba0;font-weight:700}
+.kx-src{display:block;font-size:11px;color:#77738a;margin:5px 0 10px;line-height:1.35}.kx-src b{color:#a9a5bb;font-weight:600}
+.kx-mut{color:#8f8ba0!important}
+.kx-h{display:flex;align-items:center;gap:10px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;font-size:19px;letter-spacing:.04em;text-transform:uppercase;margin:0 0 10px;color:#f2f2f7}
+.kx-h small{font-family:inherit;font-family:var(--body,inherit);font-weight:500;letter-spacing:0;text-transform:none;font-size:12px;color:#8f8ba0;margin-left:auto}
+.kx-h2{font-size:17px}.kx-sec{margin:16px 0 10px}
+.kx-big{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:40px;font-weight:800;line-height:1.05;color:#f2f2f7}
+.kx-tg{background:transparent;border:1px solid #2e2b3b;color:#cfcbe0;font-weight:600;font-size:12px;padding:5px 10px;cursor:pointer;border-radius:0!important;white-space:nowrap}
+.kx-tg:hover{border-color:var(--sbA,#ffb000);color:var(--sbA,#ffb000)}
+.kx-load{background:var(--sbA,#ffb000);color:#111;border:0;font-weight:800;padding:8px 14px;cursor:pointer;border-radius:0!important;white-space:nowrap;font-size:13px}
+.kx-load:hover{filter:brightness(1.12)}.kx-load.sm{font-size:11px;padding:5px 8px}
+.kx-lnk{background:none;border:0;color:var(--sbA,#ffb000);cursor:pointer;font-size:12px;font-weight:700;padding:0 0 0 4px}
+.kx-sq{display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#0b0b0b;margin-right:3px}
+.kx-sq.w{background:#4ade80}.kx-sq.l{background:#f87171}
+.kx-chips{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.kx-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #2e2b3b;padding:6px 11px;font-size:13px;color:#cfcbe0;background:transparent;cursor:pointer;border-radius:0!important}
+.kx-chip img{width:16px;height:16px}.kx-chip:hover{border-color:var(--sbA,#ffb000)}
+.kx-chip.on{border-color:var(--sbA,#ffb000);color:var(--sbA,#ffb000);background:var(--sbAa,rgba(255,176,0,.12))}
+.kx-cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.kx-cbar .kx-sort{margin-left:auto}.kx-cbar .kx-sort .kx-lab{margin-right:2px}
+.kx-cbar input{width:220px;border-radius:0!important}
+.kx-k4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+/* team summary */
+.kx-togw{display:flex;justify-content:flex-end;margin:0 0 6px}
+.kx-top{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.kx-team{display:flex;gap:14px;align-items:center}
+.kx-team img.kx-tl,.kx-team .kx-tl{width:78px;height:78px;object-fit:contain;flex:0 0 auto}
+.kx-tt{min-width:0}.kx-tt h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:32px;line-height:1;margin:0 0 4px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx-tt p{margin:0 0 8px;color:#8f8ba0;font-size:13px}
+.kx-fr{display:flex;align-items:center;gap:2px}.kx-fr .kx-lab{display:inline;margin-right:8px}
+.kx-stk{font-weight:800;font-size:13px;margin-top:6px}.kx-stk small{color:#8f8ba0;font-weight:500}
+.kx-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.kx-tools .u-share{position:static!important;margin:0!important}
+.kx-kpi{display:flex;flex-direction:column;justify-content:center;gap:4px}
+.kx-kr{display:flex;align-items:center;gap:14px;margin-top:4px}
+.kx-ks{display:block;font-size:13px;color:#cfcbe0}
+.kx-rk{align-self:flex-start;font-size:11px;border:1px solid currentColor;padding:2px 7px;margin-top:4px}
+.kx-kim,.kx-kmap{width:64px!important;height:64px!important;object-fit:cover;flex:0 0 auto}
+.kx-knm{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:24px;font-weight:800;line-height:1.05}
+.kx-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:10px;flex-wrap:wrap}
+.kx-bar .kx-bl{width:40px;height:40px;object-fit:contain}
+.kx-bnm{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;font-weight:800}
+.kx-bm{color:#8f8ba0;font-size:13px}.kx-form{display:inline-flex}
+.kx-bar .kx-tools{margin:0 0 0 auto}
+/* overview */
+.kx-mid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:10px;margin:0 0 10px}
+.kx-leg{display:flex;align-items:center;gap:16px;font-size:12px;color:#cfcbe0;margin-left:auto;font-family:var(--body,inherit);letter-spacing:0;text-transform:none;font-weight:500}
+.kx-leg i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}.kx-la{background:var(--sbA,#ffb000)}
+.kx-svg{display:block;width:100%;height:auto}.kx-svg .dw-b{cursor:pointer}.kx-svg .dw-b:hover rect{fill:#ffffff08}
+.kx-sl{stroke:var(--sbA,#ffb000)}.kx-sd{fill:var(--sbA,#ffb000)}.kx-rp{fill:var(--sbAa,rgba(255,176,0,.2));stroke:var(--sbA,#ffb000)}
+#kxgA stop{stop-color:var(--sbA,#ffb000)}
+.kx-foot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.kx-foot div{border:1px solid #24222f;padding:7px 10px;font-size:12px;color:#8f8ba0}.kx-foot b{color:#f2f2f7}
+.kx-rms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.kx-rm{border:1px solid #24222f;padding:9px 6px;text-align:center}
+.kx-rmt{font-size:13px;font-weight:700}.kx-rmt img{width:20px;height:20px;vertical-align:-4px;margin-right:4px}
+.kx-rm b{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:30px;font-weight:800;line-height:1.1}
+.kx-rm small{display:block;font-size:11px;color:#8f8ba0}
+.kx-rr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.kx-rb{border:1px solid #24222f;padding:6px;display:flex;align-items:center;gap:8px;font-size:12px;min-width:0}
+.kx-rb img{width:34px;height:34px;object-fit:cover;flex:0 0 auto}.kx-rb b{display:block;font-size:13px}
+.kx-rec{border:1px solid var(--sbA,#ffb000);background:var(--sbAa,rgba(255,176,0,.12));padding:10px 12px;font-size:13px;line-height:1.55}
+.kx-rec .kx-lab{color:var(--sbA,#ffb000);margin-bottom:4px}
+.kx-maps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.kx-map{border:1px solid #24222f;padding:10px;display:flex;gap:10px;align-items:flex-start;min-width:0}
+.kx-map img.kx-mi{width:54px;height:78px;object-fit:cover;flex:0 0 auto}
+.kx-mn{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:17px;font-weight:800;text-transform:uppercase;line-height:1.05}
+.kx-map small{display:block;color:#8f8ba0;font-size:11px}.kx-map small.kx-in{display:inline}
+.kx-mv{font-weight:800;font-size:18px;margin:4px 6px 4px 0;display:inline-block}
+.kx-tag{font-size:10px;font-weight:800;letter-spacing:.07em;padding:3px 7px;border:1px solid currentColor;background:transparent;cursor:pointer;border-radius:0!important;margin-top:4px}
+.kx-tag.s0{color:#f87171}.kx-tag.s1{color:#facc15}.kx-tag.s2{color:#4ade80}
+.kx-tp{display:flex;align-items:center;gap:5px;font-size:11px;color:#cfcbe0;margin-top:6px}.kx-tp img{width:20px;height:20px}
+/* players */
+.kx-pg{display:grid;gap:10px}
+.kx-ph{display:flex;gap:12px;align-items:center}
+.kx-ph .kx-phl{width:54px;height:54px;object-fit:contain;border:1px solid #24222f;padding:4px;flex:0 0 auto}
+.kx-phd{flex:1;min-width:0}.kx-ph h3{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;font-weight:800}.kx-ph h3 em{font-size:12px;color:#8f8ba0;font-style:normal}
+.kx-role{display:block;margin-top:3px;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--sbA,#ffb000)}
+.kx-tb{display:flex;height:7px;margin-top:6px}.kx-tb i{display:block}
+.kx-tlg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:#bdb9cf;margin-top:5px}.kx-tlg i{display:inline-block;width:8px;height:8px;margin-right:4px}
+.kx-pst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;margin:12px 0}
+.kx-pst>div{border-left:2px solid #24222f;padding-left:8px}.kx-pst b{display:block;font-size:17px}.kx-pst small{color:#8f8ba0;font-size:11px}
+.kx-p2{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px;align-items:start}.kx-prd{text-align:center}
+.kx-cf{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #24222f}
+.kx-cf img{width:38px;height:38px;object-fit:cover}.kx-cf b{font-size:14px}.kx-cf small{display:block;font-size:11px;color:#bdb9cf;line-height:1.4}.kx-cf small b{font-size:11px}
+.kx-k4 .kx-rx{display:block;font-size:13px;line-height:1.45;margin-top:4px}
+.kx-bps{max-height:520px;overflow:auto}
+table.kx-bpt{width:100%;border-collapse:collapse;table-layout:fixed}
+.kx-bpt th,.kx-bpt td{text-align:center!important;padding:6px 3px;border-bottom:1px solid #24222f;font-size:13px}
+.kx-bpt th{font-size:10px;letter-spacing:.05em;color:#8f8ba0;font-weight:700;text-transform:uppercase;position:sticky;top:0;background:#121118}
+.kx-bpt th:first-child{width:24px}.kx-bpt th:nth-child(2){width:30%}
+.kx-bpt td.kx-bt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kx-bpt td img{width:24px;height:24px;vertical-align:middle;margin-right:6px}.kx-bpt td b{font-size:12px}
+/* comps */
+.kx-trio{display:flex;gap:3px;margin:4px 0}.kx-trio img{width:34px;height:34px}
+.kx-cps{margin-bottom:10px}
+.kx-crow{display:grid;grid-template-columns:54px 250px minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr) 150px;align-items:center;gap:14px;border:1px solid #24222f;padding:10px 14px;margin-bottom:8px}
+.kx-crk{width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;font-size:20px;border:1px solid #2e2b3b}
+.kx-crk.r1{background:var(--sbA,#ffb000);color:#111;border-color:var(--sbA,#ffb000)}
+.kx-cbr{display:flex;gap:8px}.kx-cbr div{text-align:center;width:72px}
+.kx-cbr img{width:52px;height:52px;object-fit:cover;display:block;margin:0 auto 3px}
+.kx-cbr b{display:block;font-size:11px}.kx-cbr small{display:block;font-size:10px;color:#8f8ba0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx-cmap{display:flex;gap:10px;align-items:center;min-width:0}.kx-cmap img{width:34px;height:48px;object-fit:cover;flex:0 0 auto}
+.kx-cmap b{display:block;font-size:14px;text-transform:uppercase}.kx-cmap small{display:block;color:#8f8ba0;font-size:11px}
+.kx-cst{font-size:13px}.kx-cst>div>b{font-size:20px}.kx-cst small{display:block;color:#8f8ba0;font-size:12px;line-height:1.5}
+.kx-cact{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.kx-copen{border:1px solid var(--sbA,#ffb000);border-top:0;margin:-8px 0 8px;padding:10px}
+.kx-more{display:flex;justify-content:center;margin-top:4px}
+.u-copp .kx-load{margin-left:8px}
+.u-crow .u-copp:has(.kx-load){display:flex;align-items:center;gap:6px}
+/* practice vs bot */
+.kx-sim .kx-set{margin:10px 0}
+.kx-plan{display:flex;align-items:center;gap:12px;border:1px solid #4ade8077;background:#4ade8014;padding:8px 12px;margin:0 0 10px;font-size:13px;flex-wrap:wrap}
+.kx-plan b{color:#4ade80}.kx-plan img{width:34px;height:34px}.kx-plan .kx-mut{margin-left:auto}
+.kx-dban{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border:1px solid #24222f;margin:0 0 10px;background:linear-gradient(90deg,#38bdf826,transparent 35%,transparent 65%,#ff4d5e26)}
+.kx-dtm{display:flex;align-items:center;gap:12px;padding:12px 18px}.kx-dtm.r{justify-content:flex-end;text-align:right}
+.kx-dtm img{width:46px!important;height:46px!important;object-fit:contain}
+.kx-dtm b{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;font-weight:800;line-height:1}
+.kx-dtm small{font-size:12px;font-weight:700;letter-spacing:.06em;color:#38bdf8}.kx-dtm.r small{color:#ff4d5e}
+.kx-dc{text-align:center;padding:8px 0}
+.kx-dmp{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px;font-weight:800;letter-spacing:.04em}.kx-dmp img{width:22px;height:22px;vertical-align:-3px;margin-right:6px}
+.kx-steps{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:6px;font-size:12px;color:#8f8ba0;font-weight:700}
+.kx-steps span{padding:3px 8px;border:1px solid transparent}.kx-steps span.on{color:#f2f2f7;border-color:var(--sbA,#ffb000)}.kx-steps span.dn{color:#cfcbe0}.kx-steps i{font-style:normal}
+.kx-turn{margin-top:6px;font-weight:800;font-size:13px;letter-spacing:.05em}.kx-turn .b{color:#38bdf8}.kx-turn .r{color:#ff4d5e}.kx-turn .kx-load{margin-left:8px;padding:5px 10px}
+.kx-dg{display:grid;grid-template-columns:minmax(0,1fr) 430px minmax(0,1fr);gap:10px}
+.kx-side{border:1px solid #24222f;padding:12px;min-width:0}
+.kx-side.b{background:linear-gradient(180deg,#38bdf81c,transparent 60%);border-color:#38bdf855}
+.kx-side.r{background:linear-gradient(180deg,#ff4d5e1c,transparent 60%);border-color:#ff4d5e55}
+.kx-bans{display:flex;gap:8px;margin-bottom:10px}.kx-side.r .kx-bans{justify-content:flex-end}
+.kx-bn{position:relative;width:74px;height:62px;border:1px solid #2e2b3b;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#77738a;font-size:11px;font-weight:800}
+.kx-bn img{width:100%;height:100%;object-fit:cover;filter:grayscale(.5) brightness(.75)}
+.kx-bn:not(.e)::after{content:"✕";position:absolute;top:2px;right:3px;color:#fff;background:#e11d48;font-size:10px;font-weight:900;width:16px;height:16px;display:flex;align-items:center;justify-content:center}
+.kx-bn small{position:absolute;left:0;right:0;bottom:0;background:#000a;color:#fff;font-size:9px;text-align:center;font-weight:800}
+.kx-bn[data-dsb]{cursor:pointer}
+.kx-pks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kx-pk{border:1px solid #2e2b3b;background:#0000003a;text-align:center;display:flex;flex-direction:column;min-width:0}
+.kx-pkh{font-size:11px;font-weight:800;letter-spacing:.08em;padding:5px;background:#ffffff0d}
+.kx-side.b .kx-pkh{background:#38bdf833}.kx-side.r .kx-pkh{background:#ff4d5e33}
+.kx-pkim img{width:100%;max-width:202px;aspect-ratio:1/1;object-fit:cover;display:block;margin:0 auto}
+.kx-pk>b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:21px;font-weight:800;margin-top:6px}
+.kx-pk>small{font-size:11px;color:#bdb9cf;padding:0 4px 8px;line-height:1.35}.kx-pk>small em{font-style:normal;font-weight:700}.kx-pk>small b{font-size:12px;color:#f2f2f7}
+.kx-pk.plan{border-color:#4ade80}
+.kx-pk.act{border:2px solid #38bdf8;box-shadow:0 0 0 3px #38bdf833}
+.kx-pkm{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 4px;min-height:200px;color:#8f8ba0;font-size:11px}
+.kx-pkm strong{color:#38bdf8;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px;letter-spacing:.05em}
+.kx-think{font-weight:800;letter-spacing:.08em;color:#ff4d5e}
+.kx-mini{display:flex;gap:6px}.kx-mini button{background:none;border:1px solid var(--sbA,#ffb000);padding:0;cursor:pointer;color:#f2f2f7;border-radius:0!important}
+.kx-mini img{width:72px;height:72px;display:block}.kx-mini small{display:block;font-size:10px;font-weight:700;padding:2px}
+.kx-an{min-width:0}
+.kx-mapb{display:flex;gap:12px;margin-bottom:12px;border:1px solid #24222f;padding:8px}
+.kx-mapb img.kx-mpi{width:150px;height:228px;object-fit:cover;display:block;flex:0 0 auto}
+.kx-mt{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.kx-mnm{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;font-weight:800;line-height:1}
+.kx-mt>div{font-size:12px;color:#bdb9cf}.kx-mt strong{font-size:18px;display:block}.kx-mdi{width:18px;height:18px;vertical-align:-4px;margin-right:5px}
+.kx-pp{display:flex;justify-content:space-between;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:30px;font-weight:800}
+.kx-pp .b{color:#38bdf8}.kx-pp .r{color:#ff4d5e}
+.kx-pbar{display:flex;height:12px;margin:4px 0}.kx-pbar i:first-child{background:#38bdf8}.kx-pbar i:last-child{flex:1;background:#ff4d5e}
+.kx-pl{display:flex;justify-content:space-between;font-size:11px;color:#8f8ba0;font-weight:700}
+.kx-sgh{display:flex;align-items:center;justify-content:space-between;margin-top:4px}
+.kx-sg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.kx-sg{border:1px solid #2e2b3b;padding:8px;background:transparent;color:#f2f2f7;text-align:left;cursor:pointer;border-radius:0!important;min-width:0}
+.kx-sg:hover{border-color:var(--sbA,#ffb000)}
+.kx-sgt{display:flex;gap:8px;align-items:center}.kx-sgt img{width:40px;height:40px;flex:0 0 auto}
+.kx-sg b{display:block;font-size:14px}.kx-sgp{font-weight:800;font-size:15px}.kx-sg small{font-size:11px;color:#bdb9cf}
+.kx-sg>small{display:block;margin-top:6px;line-height:1.35}
+.kx-why{font-size:12px;line-height:1.5;margin-top:10px}.kx-why div{display:flex;gap:6px}.kx-why i{font-style:normal}
+.kx-acts{display:flex;gap:8px;margin-top:12px}
+.kx-poolw{margin-top:10px}
+.kx-pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.kx-pb{border:1px solid #2e2b3b;position:relative;background:#0000003a;text-align:center;padding:0;cursor:pointer;color:#f2f2f7;border-radius:0!important;min-width:0}
+.kx-pb:hover:not([disabled]){border-color:var(--sbA,#ffb000)}
+.kx-pb img{width:100%;max-width:202px;aspect-ratio:1/1;object-fit:cover;display:block;margin:0 auto}
+.kx-pb b{display:block;font-size:11px;padding:4px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx-pb small{display:block;font-size:11px;font-weight:800;padding:0 2px 5px}.kx-pb small span{color:#77738a;font-weight:500}
+.kx-pb.rec{border:2px solid var(--sbA,#ffb000)}
+.kx-pb.rec::after,.kx-pb.plan::after{position:absolute;left:50%;transform:translateX(-50%);top:4px;color:#111;font-size:9px;font-weight:900;padding:2px 5px;letter-spacing:.05em;white-space:nowrap}
+.kx-pb.rec::after{content:"RECOMMENDED";background:var(--sbA,#ffb000)}
+.kx-pb.plan{border:2px solid #4ade80}.kx-pb.plan::after{content:"YOUR PLAN";background:#4ade80}
+.kx-pb.mb{border:2px solid #e11d48}.kx-pb.mb::after{content:"BANNED";position:absolute;left:50%;transform:translateX(-50%);top:4px;background:#e11d48;color:#fff;font-size:9px;font-weight:900;padding:2px 5px}
+.kx-pb.x{opacity:.25;cursor:default}
+/* smaller screens */
+@media (max-width:1500px){.kx-top{grid-template-columns:1.3fr 1fr 1fr}.kx-maps{grid-template-columns:repeat(3,minmax(0,1fr))}.kx-crow{grid-template-columns:44px 230px minmax(0,1fr) minmax(0,1fr) 140px}.kx-crow>.kx-cst:nth-of-type(2){display:none}.kx-dg{grid-template-columns:minmax(0,1fr) 380px minmax(0,1fr)}}
+@media (max-width:1200px){.kx-mid{grid-template-columns:1fr}.kx-dg{grid-template-columns:1fr}.kx-k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.kx-top{grid-template-columns:1fr 1fr}.kx-team{grid-column:1/-1}.kx-maps{grid-template-columns:repeat(2,minmax(0,1fr))}.kx-rms,.kx-rr{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kx-crow{grid-template-columns:1fr;gap:8px}.kx-pg{grid-template-columns:1fr!important}.kx-p2{grid-template-columns:1fr}.kx-foot{grid-template-columns:1fr}
+ .kx-dban{grid-template-columns:1fr}.kx-dtm.r{justify-content:flex-start;text-align:left;flex-direction:row-reverse}.kx-mapb img.kx-mpi{width:100px;height:152px}.kx-pool{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}.kx-bar .kx-tools{margin:0}}
+</style>
