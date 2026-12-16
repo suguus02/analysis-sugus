@@ -233,7 +233,7 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23c084fc'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2315121f'/%3E%3Crect x='1.5' y='1.5' width='61' height='61' rx='12.5' fill='none' stroke='%23a855f7' stroke-opacity='.45' stroke-width='3'/%3E%3Ctext x='32' y='43' font-family='Arial Black%2CArial%2Csans-serif' font-weight='900' font-size='30' text-anchor='middle' fill='url%28%23g%29'%3EAS%3C/text%3E%3Crect x='12' y='49' width='40' height='4' rx='2' fill='%23a855f7'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: single working column */
 :root{
@@ -2265,6 +2265,8 @@ const hasBot=m=>[...(m.ta||[]),...(m.tb||[])].some(isBotTag);
 // ===== ficha de jugador (equipo de Picks con un solo jugador) =====
 const SH_MARK='⁠';
 let MODELIST=[],PICKMAPS=[]; // maps shown as chips: only those with an image
+// 14 Dec list pt 4: the mode of EVERY map of the Maps table (also the ones never in the rotation), so they show their mode too
+let MAPMODE={};try{MAPMODE=JSON.parse(store.get('tvt:mapmode')||'{}')||{}}catch(e){MAPMODE={}}
 let MAP18=new Set(['Out in the Open',"Belle's Rock",'Goldarm Gulch','Hard Rock Mine','Crystal Arcade','Deathcap Trap','Dry Season','Hideout','Layer Cake','Pinhole Punt','Beach Ball','Triple Dribble','Kaboom Canyon','Safe Zone','Hot Potato','Dueling Beetles','Ring of Fire','Open Business'].map(mkey));
 // rev243: the map rotation comes from the MAPAS tab (MAPA | MODO | DESDE | HASTA). A set counts if its map was in the rotation that day.
 const MODE_ORDER=['Knockout','Gem Grab','Bounty','Brawl Ball','Heist','Hot Zone'];
@@ -2438,7 +2440,7 @@ let PL_ACT=false;
 // game stats of a player (all his accounts) in the team's sets: totals and per brawler (only sets saved with stats from the API)
 const _stW=new WeakMap();const setStatsC=m=>{if(!m.gs)return null;let v=_stW.get(m);if(v===undefined){v=setStats(m);_stW.set(m,v)}return v};
 const kdS=e=>e&&e.g?(e.d?(e.k/e.d).toFixed(2):e.k+'/0'):'–';
-const modeIcon=m=>{const e=MODELIST.find(([mode,l])=>l.some(n=>mkey(n)===mkey(m)));return e&&IMGS['mode'+mkey(e[0])]?`<img class="mico2" src="${IMGS['mode'+mkey(e[0])]}" alt="${esc(e[0])}" title="${esc(e[0])}">`:''};
+const modeIcon=m=>{const md=modeOfMap(m);return md&&IMGS['mode'+mkey(md)]?`<img class="mico2" src="${IMGS['mode'+mkey(md)]}" alt="${esc(md)}" title="${esc(md)}">`:''};
 // rev279: Match Selector keeps its own last search (team + day), not linked to Team Stats
 const _msSv=(()=>{try{return JSON.parse(store.get('tvt:mssv')||'null')||{}}catch(e){return {}}})();
 let msTeam=_msSv.t||null,msTeamLbl=_msSv.l||'',_msK='',_msV=null;
@@ -3282,7 +3284,7 @@ window.__p3show=window.__p3show||new Set();
     let inl=document.getElementById('fsxinl');if(!inl){inl=document.createElement('div');inl.id='fsxinl';fs.after(inl)}
     if(isR){if(pp.parentElement!==inl)inl.appendChild(pp);if(inl.hidden)inl.hidden=false}else if(!inl.hidden){inl.hidden=true}
     if(on&&!isR){const p=host();if(p&&pp.parentElement!==p)p.appendChild(pp)}
-    if(P){P.style.display=(on&&!isR)?'':'none';const b=P.querySelector('b');const lab=window.P3ON?'Map':'Map to prepare';{const sp=P.querySelector('span');if(sp&&sp.textContent!==lab)sp.textContent=lab}const h2=(on&&!isR)?(document.getElementsByClassName('p3hd')[0]||{querySelector:()=>null}).querySelector('h2'):null;const v=(h2&&h2.textContent.trim())||((typeof PP!=='undefined'&&PP.map)?PP.map:'Choose');if(b&&b.textContent!==v+' ▾')b.textContent=v+' ▾'}
+    if(P){P.style.display=(on&&!isR)?'':'none';const b=P.querySelector('b');const lab=window.P3ON?'Map':'Map to prepare';{const sp=P.querySelector('span');if(sp&&sp.textContent!==lab)sp.textContent=lab}const h2=(on&&!isR)?(document.getElementsByClassName('p3hd')[0]||{querySelector:()=>null}).querySelector('h2'):null;const v=(h2&&h2.textContent.trim())||((typeof PP!=='undefined'&&PP.map)?PP.map:'Choose');if(b&&b.textContent!==v+' ▾')b.textContent=v+' ▾';try{tddPrepPill()}catch(e){}}
     if(!on&&open==='pp')close()}
   function labels(){try{placePP()}catch(e){}try{msPlaceOpts()}catch(e){}const sc=document.getElementById('statsscope'),C=document.getElementById('fsxcells');if(!sc||!C)return;
     {const mr=sc.querySelector('.scm-r');if(mr&&!mr.querySelector('.fsx-rot')){const d=document.createElement('div');d.className='fsx-rot';d.innerHTML='<span class="mxs-l">Maps</span><span class="rs-seg"><button type="button" data-fsxrot="0">Rotation</button><button type="button" data-fsxrot="1">All maps</button></span>';mr.insertBefore(d,mr.firstChild)}const rw=mr&&mr.querySelector('.fsx-rot'),ch=mr&&mr.querySelector('.toolrow>[data-sm=""]');if(rw&&ch){rw.querySelectorAll('[data-sm=""]').forEach(x=>{if(x!==ch)x.remove()});if(ch.parentElement!==rw)rw.appendChild(ch);if(ch.textContent!=='Clear selection')ch.textContent='Clear selection';const hid=ch.getAttribute('aria-pressed')==='true';if(ch.hidden!==hid)ch.hidden=hid}}
@@ -4074,10 +4076,10 @@ function poolModes(a,b){if(!POOL)return null;const out=MODE_ORDER.map(md=>[md,[]
   return out.filter(o=>o[1].length)}
 function poolOld(){if(!POOL)return [];const cur=new Set((MODELIST||[]).flatMap(x=>x[1]).map(mkey));return [...new Set(POOL.filter(x=>!cur.has(mkey(x.n))).map(x=>x.n))]}
 async function poolLoad(){try{const MP=await dtGet('mapas');const P=[];   // rev413: the mapas table (map, mode, from, until); the sheet only as a fallback
-    if(MP){for(const m of MP){const n=String(m.mapa||'').trim();if(m.hasta&&String(m.hasta)<'2000')continue;if(n)P.push({n,md:String(m.modo||'').trim(),f:balND(m.desde)||'',t:balND(m.hasta)||''})}}
+    const MM={};if(MP){for(const m of MP){const n=String(m.mapa||'').trim();if(n&&String(m.modo||'').trim())MM[mkey(n)]=String(m.modo).trim();if(m.hasta&&String(m.hasta)<'2000')continue;if(n)P.push({n,md:String(m.modo||'').trim(),f:balND(m.desde)||'',t:balND(m.hasta)||''})}}
     else{const rows=await gviz('sheet=MAPAS&headers=1&tq='+encodeURIComponent('select *'));
-      for(const r of rows.slice(1)){const n=String(r[0]||'').trim();if(!n)continue;P.push({n,md:String(r[1]||'').trim(),f:balND(r[2])||'',t:balND(r[3])||''})}}
-    if(!P.length)return;const sig=JSON.stringify(P);if(sig===JSON.stringify(POOL))return;store.set('tvt:pool',sig);poolSet(P);
+      for(const r of rows.slice(1)){const n=String(r[0]||'').trim();if(!n)continue;if(String(r[1]||'').trim())MM[mkey(n)]=String(r[1]).trim();P.push({n,md:String(r[1]||'').trim(),f:balND(r[2])||'',t:balND(r[3])||''})}}
+    if(!P.length)return;const sig=JSON.stringify(P),mms=JSON.stringify(MM),mmNew=mms!==JSON.stringify(MAPMODE);if(mmNew){MAPMODE=MM;store.set('tvt:mapmode',mms)}if(sig===JSON.stringify(POOL)&&!mmNew)return;store.set('tvt:pool',sig);poolSet(P);
     if(typeof FULL!=='undefined'&&FULL&&!busy){build(Object.assign({},FULL,{matches:(FULL._all||FULL.matches).filter(m=>!m.sh),_m18:0}),custom)}}catch(e){}}
 function poolTableHTML(pt,its){
   if(!pt||!pt.length)return '';
@@ -5030,7 +5032,7 @@ function balStrategy(team,days,verdictMeta){
 function balMapOpen(){
   const o=$('mapov');if(o)o.remove();const C=balAllCnt(),groups={},MPL=PICKMAPS.length?PICKMAPS:C.maps;
   for(const mp of MPL){const md=modeOfMap(mp)||'Other maps';(groups[md]||(groups[md]=[])).push(mp)}
-  const order=[...MODELIST.map(x=>x[0]),'Other maps'].filter(m=>groups[m]);
+  const order=[...modeSeq(),'Other maps'].filter(m=>groups[m]);
   for(const m of Object.keys(groups))if(!order.includes(m))order.push(m);
   const body=order.map(md=>{const ic=IMGS['mode'+mkey(md)]?`<img class="mico" src="${IMGS['mode'+mkey(md)]}" alt="">`:'';
     return `<div class="dr-sec"${mcs(md)}><div class="dr-mh">${ic}<b>${esc(md)}</b></div><div class="mrow" style="margin-top:8px">${groups[md].sort((a,b)=>(C.mcnt[b]||0)-(C.mcnt[a]||0)||a.localeCompare(b)).map(n=>`<button type="button" class="dr-mpb${balFMap===n?' on':''}" data-balmappick="${esc(n)}">${mimg(n,'th')}<span>${esc(n)}</span><small>${C.mcnt[n]||0} sets</small></button>`).join('')}</div></div>`}).join('');
@@ -5440,7 +5442,7 @@ function drWPHTML(){
 function drMapOpen(kind,cnt,cur){
   const o=$('mapov');if(o)o.remove();const C=balAllCnt(),groups={};
   for(const mp of (PICKMAPS.length?PICKMAPS:C.maps)){const md=modeOfMap(mp)||'Other maps';(groups[md]||(groups[md]=[])).push(mp)}
-  const order=[...MODELIST.map(x=>x[0]),'Other maps'].filter(m=>groups[m]);
+  const order=[...modeSeq(),'Other maps'].filter(m=>groups[m]);
   for(const m of Object.keys(groups))if(!order.includes(m))order.push(m);
   const body=order.map(md=>{const ic=IMGS['mode'+mkey(md)]?`<img class="mico" src="${IMGS['mode'+mkey(md)]}" alt="">`:'';
     return `<div class="dr-sec"${mcs(md)}><div class="dr-mh">${ic}<b>${esc(md)}</b></div><div class="mrow" style="margin-top:8px">${groups[md].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)).map(n=>`<button type="button" class="dr-mpb${cur===n?' on':''}" data-drmappick="${esc(n)}" data-drk="${kind}">${mimg(n,'th')}<span>${esc(n)}</span><small>${cnt[n]||0} ${(cnt[n]||0)===1?'draft':'drafts'}</small></button>`).join('')}</div></div>`}).join('');
@@ -5492,7 +5494,7 @@ function gbMapOpen(R){
   const o=$('mapov');if(o)o.remove();const C=balAllCnt(),groups={},cnt={};
   for(const x of scSets(R))cnt[x.m]=(cnt[x.m]||0)+1;
   for(const mp of (PICKMAPS.length?PICKMAPS:C.maps)){const md=modeOfMap(mp)||'Other maps';(groups[md]||(groups[md]=[])).push(mp)}
-  const order=[...MODELIST.map(x=>x[0]),'Other maps'].filter(m=>groups[m]);
+  const order=[...modeSeq(),'Other maps'].filter(m=>groups[m]);
   for(const m of Object.keys(groups))if(!order.includes(m))order.push(m);
   const body=order.map(md=>{const ic=IMGS['mode'+mkey(md)]?`<img class="mico" src="${IMGS['mode'+mkey(md)]}" alt="">`:'';
     return `<div class="dr-sec"${mcs(md)}><div class="dr-mh">${ic}<b>${esc(md)}</b></div><div class="mrow" style="margin-top:8px">${groups[md].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)).map(n=>`<button type="button" class="dr-mpb${SC.gbMaps.includes(n)?' on':''}" data-gbmap="${esc(n)}">${mimg(n,'th')}<span>${esc(n)}</span></button>`).join('')}</div></div>`}).join('');
@@ -5902,11 +5904,10 @@ function datesTab(){
   const tLbl=isTr?ppH(String(tName).split(' · ')):team?`<b>${esc(team)}</b>`:F?sideH(F.a,pA(F),'Trio'):'<b>All teams</b>';
   // rev403 (Hugo picked B): the day and its matches always visible on the left (sets of the chosen match under it), the chosen match on the right
   {const sq=(e0,e)=>{const sw=e!==e0&&e.a!==e0.a;return e0.sets.filter(x=>!x.m.s).map(x=>{let y=x.L?x.m.y:1-x.m.y;if(sw)y=1-y;return `<i class="${y===1?'v':y===0?'d':'e'}"></i>`}).join('')};
-    const live=e=>e.sets.length&&!e.sets.some(x=>!x.m.s);
-    const mrowB=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msx-m${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}"><span class="msx-tm">${mxHM(e.t0)}${e.tour?'<em class="tb">T</em>':''}</span><span class="msx-ms">${team?'':`<span class="msx-ln">${logo(e.a||'','l20',e.a?'':mxSideReg(e,'a'))}<span class="msx-n">${sideH(e.a,pA(e),'Trio')}</span></span>`}<span class="msx-ln">${logo(e.b||'','l20',e.b?'':mxSideReg(e,'b'))}<span class="msx-n">${team?'<small>vs</small> ':''}${sideH(e.b,pB(e),'Rival')}</span></span></span><span class="msx-sc"><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msx-sq">${live(e0)?'<em class="msx-live">JUST STARTED</em>':sq(e0,e)}</span></button>`};
+    const mrowB=(e0,i)=>{const e=fl(e0);return `<button type="button" class="msx-m${i===si?' on':''}${e.tour?' tour':''}" data-mxpick="${i}"><span class="msx-tm">${mxHM(e.t0)}${e.tour?'<em class="tb">T</em>':''}</span><span class="msx-ms">${team?'':`<span class="msx-ln">${logo(e.a||'','l20',e.a?'':mxSideReg(e,'a'))}<span class="msx-n">${sideH(e.a,pA(e),'Trio')}</span></span>`}<span class="msx-ln">${logo(e.b||'','l20',e.b?'':mxSideReg(e,'b'))}<span class="msx-n">${team?'<small>vs</small> ':''}${sideH(e.b,pB(e),'Rival')}</span></span></span><span class="msx-sc"><b class="${sc(e.w,e.l)}">${e.w}</b><i>–</i><b class="${sc(e.l,e.w)}">${e.l}</b></span><span class="msx-sq">${sq(e0,e)}</span></button>`};
     const C=!!window.MSC;if(C&&S&&!S.sets.some(x=>mxKey(x.m)===CDK))CDK=mxKey(S.sets[0].m);
     const strip='',setsL=S?`<div class="msx-sets">${S.sets.map((x,i)=>{const y0=x.L?x.m.y:1-x.m.y,sw=F.a!==S.a&&!!F.a,y=sw?1-y0:y0,md=modeOfMap(x.m.m),mi=IMGS['mode'+mkey(md)],gw=sw?x.m.l:x.m.w,gl=sw?x.m.w:x.m.l,lw=x.L?gw:gl,ll=x.L?gl:gw;return `<button type="button" class="msx-st ${x.m.s?'s':y===1?'v':y===0?'d':'e'}${C&&mxKey(x.m)===CDK?' on':''}" data-msxset="${i}" title="${esc(x.m.m)} · ${mxHM(x.m.t)}"><span class="msx-sn">${i+1}</span>${mi?`<img src="${mi}" alt="">`:'<span></span>'}<span class="msx-mp"${mapCol(x.m.m)}>${esc(x.m.m)}</span><span class="msx-gs">${lw??''}–${ll??''}</span><b>${x.m.s?'1 GAME':y===1?'WIN':y===0?'LOSS':'DRAW'}</b></button>`}).join('')}</div>`:'';
-    const hd=S?`<div class="msx-hd${S.tour?' tour':''}"><div class="msx-sd${F.w>F.l?' w':F.w<F.l?' l':''}">${logo(F.a||'','l40',F.a?'':mxSideReg(F,'a'))}<span class="msx-big">${sideH(F.a,pA(F),'Trio')}</span></div><div class="msx-score"><b class="${sc(F.w,F.l)}">${F.w}</b><i>–</i><b class="${sc(F.l,F.w)}">${F.l}</b><small>${mxHM(S.t0)}–${mxHM(S.t1)} · ${S.tour?'Tournament':'Scrim'} · ${(()=>{const n=S.sets.filter(x=>!x.m.s).length;return n?plural(n,'set'):'just started'})()}</small></div><div class="msx-sd r${F.l>F.w?' w':F.l<F.w?' l':''}"><span class="msx-big">${sideH(F.b,pB(F),'Rival')}</span>${logo(F.b||'','l40',F.b?'':mxSideReg(F,'b'))}</div></div>${strip}`:'';
+    const hd=S?`<div class="msx-hd${S.tour?' tour':''}"><div class="msx-sd${F.w>F.l?' w':F.w<F.l?' l':''}">${logo(F.a||'','l40',F.a?'':mxSideReg(F,'a'))}<span class="msx-big">${sideH(F.a,pA(F),'Trio')}</span></div><div class="msx-score"><b class="${sc(F.w,F.l)}">${F.w}</b><i>–</i><b class="${sc(F.l,F.w)}">${F.l}</b><small>${mxHM(S.t0)}–${mxHM(S.t1)} · ${S.tour?'Tournament':'Scrim'}${(()=>{const n=S.sets.filter(x=>!x.m.s).length;return n?' · '+plural(n,'set'):''})()}</small></div><div class="msx-sd r${F.l>F.w?' w':F.l<F.w?' l':''}"><span class="msx-big">${sideH(F.b,pB(F),'Rival')}</span>${logo(F.b||'','l40',F.b?'':mxSideReg(F,'b'))}</div></div>${strip}`:'';
     const body=S?cdBody(S.sets.map(x=>({m:x.m,L:x.L}))):'';
     const sum=C&&S?(()=>{const B_=cdBanSum(false,true),P_=cdBanSum(true,true);return B_.length||P_.length?`<div class="msx-sum"><div class="msx-sumh">Picks &amp; bans of the match</div><div class="cd-bsum">${[0,1].map(i=>`<div class="cd-team">${B_[i]||''}${P_[i]||''}</div>`).join('')}</div></div>`:''})():'';
     if(!C){const dt=mxDayTable(dateSel,team).replace('class="mxd-body" hidden','class="mxd-body"').replace('<span class="mxd-ar">▸</span>','<span class="mxd-ar">▾</span>');
@@ -5919,7 +5920,7 @@ function datesTab(){
       queueMicrotask(()=>{try{msPlaceOpts()}catch(er){}});
       return `<div class="msx mse">
       <section class="mse-col mse-wr">${dt||'<p class="msg">No sets this day.</p>'}</section>
-      ${!C?(()=>{const V='b',mk2=(e,i)=>{const f=fl(e),sq0=live(e)?'<em class="msx-live">JUST STARTED</em>':sq(e,f);const sqH=`<span class="msx-sq">${sq0}</span>`;
+      ${!C?(()=>{const V='b',mk2=(e,i)=>{const f=fl(e),sq0=sq(e,f);const sqH=`<span class="msx-sq">${sq0}</span>`;
           return `<button type="button" class="msx-m msf-r msf-${V}${i===si?' on':''}${f.tour?' tour':''}" data-mxpick="${i}"><span class="msx-tm">${mxHM(f.t0)}${f.tour?'<em class="tb">T</em>':''}</span><span class="msf-sd msf-a"><span class="msx-n">${sideH(f.a,pA(f),'Trio')}</span>${logo(f.a||'','l20',f.a?'':mxSideReg(f,'a'))}</span><span class="msf-mid"><span class="msx-sc"><b class="${sc(f.w,f.l)}">${f.w}</b><i>–</i><b class="${sc(f.l,f.w)}">${f.l}</b></span>${V==='b'?sqH:''}</span><span class="msf-sd msf-b">${logo(f.b||'','l20',f.b?'':mxSideReg(f,'b'))}<span class="msx-n">${sideH(f.b,pB(f),'Rival')}</span></span>${V==='a'?sqH:''}${V==='c'?`<span class="msf-bar">${sq0}</span>`:''}</button>`};
         const by=store.get('tvt:mxmsort')==='sets'?'sets':'time',dir=store.get('tvt:mxmdir')||(by==='time'?'asc':'desc'),g=dir==='asc'?1:-1,nS=e=>e.sets.filter(x=>!x.m.s).length;
         const IX=L.map((e,i)=>({e,i,k:mk(e)})).sort((p,q)=>g*(by==='sets'?nS(p.e)-nS(q.e)||p.e.t0-q.e.t0:p.e.t0-q.e.t0));
@@ -7588,7 +7589,9 @@ function simHTML(){const teams=dsTeams(),maps=dsMaps();
         <div class="dr-picks">${pos[1].map(pickCard).join('')}</div><div class="dr-bans">${bans(false)}</div></div></div>${mid.replace('<div class="dz-mid">','<div class="dz-mid dz-mid2">').replace(/<div class="dz-map">[\s\S]*?<\/div>/,'')}`})()}
     <div class="dz-low dz-low2"><div class="dz-sgh"><label class="ds-tg"><input type="checkbox" data-dssug${DS.sug?' checked':''}> Show suggestions</label></div>${sug||`<div class="dz-sug"><div class="dz-h">SUGGESTIONS</div><p class="msg" style="font-size:12px">${DS.phase==='done'?'Draft finished · open <b>What happened</b> to see why the bot picked each brawler.':'They appear on your turn.'}</p></div>`}</div>${pop}
     <details class="dz-log"${DS.phase==='done'?' open':''}><summary>What happened (${DS.log.length})</summary>${DS.log.map(x=>`<p>${x}</p>`).join('')}</details></section>`}
-function modeOfMap(m){const e=MODELIST.find(([mode,l])=>l.some(n=>mkey(n)===mkey(m)));return e?e[0]:''}
+function modeOfMap(m){const e=MODELIST.find(([mode,l])=>l.some(n=>mkey(n)===mkey(m)));if(e)return e[0];const x=MAPMODE[mkey(m)];if(!x)return '';return MODE_ORDER.find(o=>o.toLowerCase()===x.toLowerCase())||x}
+// modes in page order: the rotation's first, then the usual 6, then any other mode a map of the Maps table has
+function modeSeq(){return [...new Set([...(MODELIST||[]).map(x=>x[0]),...MODE_ORDER,...Object.values(MAPMODE).map(x=>MODE_ORDER.find(o=>o.toLowerCase()===String(x).toLowerCase())||x)])]}
 // rev177: in the copy for the image there are no shadows or glows: drawing hundreds of blurred shadows (Matchups) took more than
 // 30 s on a phone. The picture is made at once (toDataURL). toBlob can wait a long time while the page is still loading something, and the
 // export stayed on 'Preparing…' until it gave up
@@ -7871,9 +7874,9 @@ function nmByMode(team){const r={};nmSets(team).forEach(x=>{const md=modeOfMap(x
 function nmHTML(){
   if(PP.st===0)ppLoad();try{mgbLoad()}catch(e){}
   const off=(M&&M.D&&M.D.off)||[],us=p3Our();try{const L=JSON.parse(store.get('tvt:selT')||'[]')||[],b=L.length===2?(L[0]===us?L[1]:L[1]===us?L[0]:''):'';if(b&&off.includes(b)&&NM._seen!==b){NM.riv=b;NM._seen=b;nmSave()}}catch(e){}if(!NM.riv||!off.includes(NM.riv)||NM.riv===us)NM.riv=off.find(t=>t!==us)||'';const R=NM.riv,o=nmObj();
-  const selU=`<div class="nmtop"><span class="lbl">Team</span></div><div class="nmrv">${off.map(t=>`<button type="button" class="${t===us?'on':''}" data-nmus="${esc(t)}" title="${esc(t)}">${logo(t,'nmrl')}<span>${esc(t)}</span></button>`).join('')}</div>`;
-  if(!us)return `<div class="nm">${selU}</div>`;
-  const sel=`<div class="nmrv">${off.filter(t=>t!==us).map(t=>`<button type="button" class="${t===R?'on':''}" data-nmriv="${esc(t)}" title="${esc(t)}">${logo(t,'nmrl')}<span>${esc(t)}</span></button>`).join('')}</div>`;
+  // 14 Dec list pt 8: Team and Rival are dropdowns (21-lote1.js)
+  if(!us)return `<div class="nm"><div class="tdd-row">${tddBtn('nmus','Team','','Choose a team')}</div></div>`;
+  const sel=`<div class="tdd-row">${tddBtn('nmus','Team',us)}<span class="tdd-vs">vs</span>${tddBtn('nmriv','Rival',R,'Choose a rival')}</div>`;
   if(!R)return `<div class="nm"><p class="p3empty">No rival to show.</p></div>`;
   // win probability (Team Predictor model)
   const wp=wpTeamProb(us,R),wpv=wp==null?null:Math.round(100*wp);
@@ -7922,7 +7925,7 @@ function nmHTML(){
     return `<div class="nmpl"><b>${nm}</b><span class="nmmut">${e.n} sets</span>${Object.entries(e.br).sort((a,b)=>b[1].n-a[1].n).slice(0,4).map(([b,f])=>`<div class="pb">${bimg(b,'nmsb')}<span>${esc(b)}</span><i>${f.n} sets</i>${nmP(f.w,f.n)}</div>`).join('')}</div>`}).join('')||'<p class="nmmut">No sets in the last 3 weeks.</p>';
   const d=PP.data[NMK()]||{};
   return `<div class="nm">
-  ${selU}<div class="nmtop"><span class="lbl">Rival</span></div>${sel}
+  ${sel}
   <div class="nmmatch"><div class="nmhero">
     <div class="nmt">${logo(us,'nmlg')}<div><h2>${esc(us)}</h2>${thLine(us)}${thForm(us)}</div></div>
     <div class="nmmid"><div class="wk">NEXT MATCH · BO<input data-nmf="bo" value="${esc(o.bo||'5')}" maxlength="1"></div>
@@ -9373,7 +9376,7 @@ function tsOne(team,cls,D,o){
     const br=top(B).slice(0,8).map((e,i)=>row(i+1,bimg(e.k,'u-ic'),esc(e.k),rec(e.w,e.n),e.n,'sets',bar(e.w,e.n),e.w,kdOf(KDo,[e.k]))).join('')||none;
     const du=top(DU).slice(0,8).map((e,i)=>{const [a,b]=e.k.split('|');return row(i+1,`<span class="u-duo">${bimg(a,'u-ic')}${bimg(b,'u-ic')}</span>`,`<span class="u-dn">${esc(a)}<br>${esc(b)}</span>`,rec(e.w,e.n),e.n,'sets',bar(e.w,e.n),e.w,kdOf(KDo,[a,b]))}).join('')||none;
     const op=top(OP).filter(e=>e.k&&e.k!=='?').slice(0,8).map((e,i)=>row(i+1,logo(e.k,'u-lg'),esc(e.k),rec(e.w,e.n),e.n,'sets',bar(e.w,e.n),e.w,false)).join('')||none;
-    const modes=MODELIST.map(([md])=>md).filter(md=>Object.values(MP).some(e=>modeOfMap(e.k)===md));
+    const modes=modeSeq().filter(md=>Object.values(MP).some(e=>modeOfMap(e.k)===md));
     const other=Object.values(MP).filter(e=>!modeOfMap(e.k));
     const mcol=(md,L)=>{const mi=IMGS['mode'+mkey(md)],tw=L.reduce((a,e)=>a+e.w,0),tn=L.reduce((a,e)=>a+e.n,0);
       return `<div class="u-mcol"><div class="u-mch">${mi?`<img src="${mi}" alt="">`:'<span></span>'}<b>${esc(md)}</b><span style="color:${col(pc(tw,tn))}">${pc(tw,tn)}%</span><small>${plural(tn,'set')}</small></div>${L.sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n).map(e=>`<div class="u-mc" title="${esc(e.k)} · ${e.w}W ${e.n-e.w}L">${mimg(e.k,'u-mci')}<div><b>${esc(e.k)}</b><small>${plural(e.n,'set')} · ${e.w}W ${e.n-e.w}L</small></div><span style="color:${col(pc(e.w,e.n))}">${pc(e.w,e.n)}%</span></div>`).join('')}</div>`};
@@ -9441,7 +9444,7 @@ function tsDuoRows(C,n,KD){const {row,bar,top,none}=tsU;return top(C.DU).slice(0
 function tsOppRows(C,n){const {row,bar,top,none}=tsU;return top(C.OP).filter(e=>e.k&&e.k!=='?').slice(0,n||8).map((e,i)=>row(i+1,logo(e.k,'u-lg'),esc(e.k),e.n,e.w,bar(e.w,e.n))).join('')||none}
 // all maps by mode; one win rate per team (1, 2 or the pooled one)
 function tsMaps(Cs,names){const {pc,col}=tsU,maps=new Set();Cs.forEach(C=>Object.keys(C.MP).forEach(m=>maps.add(m)));if(!maps.size)return tsU.none;
-  const modes=MODELIST.map(([md])=>md).filter(md=>[...maps].some(m=>modeOfMap(m)===md)),other=[...maps].filter(m=>!modeOfMap(m));if(other.length)modes.push('Other');
+  const modes=modeSeq().filter(md=>[...maps].some(m=>modeOfMap(m)===md)),other=[...maps].filter(m=>!modeOfMap(m));if(other.length)modes.push('Other');
   const two=Cs.length>1,wr=(C,m)=>{const e=C.MP[m];return e?`<span style="color:${col(pc(e.w,e.n))}" title="${esc(names[Cs.indexOf(C)]||'')} · ${e.w}W ${e.n-e.w}L">${pc(e.w,e.n)}%</span>`:'<span class="u-na">–</span>'};
   const cols=modes.map(md=>{const ms=[...maps].filter(m=>md==='Other'?!modeOfMap(m):modeOfMap(m)===md),mi=IMGS['mode'+mkey(md)];
     const sum=C=>ms.reduce((a,m)=>{const e=C.MP[m];if(e){a.w+=e.w;a.n+=e.n}return a},{w:0,n:0});
@@ -10436,7 +10439,7 @@ function scMapOpen(R){
   const o=$('mapov');if(o)o.remove();const C=balAllCnt(),groups={},cnt={};
   for(const x of scSets(R))cnt[x.m]=(cnt[x.m]||0)+1;
   for(const mp of (PICKMAPS.length?PICKMAPS:C.maps)){const md=modeOfMap(mp)||'Other maps';(groups[md]||(groups[md]=[])).push(mp)}
-  const order=[...MODELIST.map(x=>x[0]),'Other maps'].filter(m=>groups[m]);
+  const order=[...modeSeq(),'Other maps'].filter(m=>groups[m]);
   for(const m of Object.keys(groups))if(!order.includes(m))order.push(m);
   const body=order.map(md=>{const ic=IMGS['mode'+mkey(md)]?`<img class="mico" src="${IMGS['mode'+mkey(md)]}" alt="">`:'';
     return `<div class="dr-sec"${mcs(md)}><div class="dr-mh">${ic}<b>${esc(md)}</b></div><div class="mrow" style="margin-top:8px">${groups[md].sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)).map(n=>`<button type="button" class="dr-mpb${SC.map===n?' on':''}" data-scmappick="${esc(n)}">${mimg(n,'th')}<span>${esc(n)}</span><small>${cnt[n]||0} sets of ${esc(R)}</small></button>`).join('')}</div></div>`}).join('');
@@ -11403,6 +11406,42 @@ function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(
     <div class="kx-cbar"><input type="search" class="dr-input" data-dsq value="${esc(DS.q||'')}" placeholder="Search brawler…" autocomplete="off"><span class="kx-chips"><button type="button" class="kx-chip${DS.ty?'':' on'}" data-kxty="">All</button>${TY.map(t=>`<button type="button" class="kx-chip${DS.ty===t?' on':''}" data-kxty="${t}">${esc(kxTy(t))}</button>`).join('')}</span></div>
     <div class="kx-pool">${pool||'<p class="msg">No brawler matches.</p>'}</div></div>
    <details class="dz-log"${DS.phase==='done'?' open':''}><summary>What happened (${DS.log.length})</summary>${DS.log.map(x=>`<p>${x}</p>`).join('')}</details></section>`}
+// ===== 14 Dec list, step 1 (Hugo, 16 Dec 2026): team dropdowns =====
+// One dropdown for choosing a team: Next match (Team, Rival) and Draft prep (Rival).
+// The list opens under the button, with a search box; Esc or a click outside closes it.
+const TDD={k:''};
+function tddBtn(k,lbl,team,ph){return `<div class="tdd"><span class="tdd-l">${lbl}</span><button type="button" class="tdd-b${TDD.k===k?' on':''}" data-tdd="${k}" aria-haspopup="listbox" aria-expanded="${TDD.k===k}">${team?logo(team,'l20'):''}<b>${esc(team||ph||'Choose')}</b><i>▾</i></button></div>`}
+function tddReg(t){try{return rsRegShort(mxRegOf(t,null))||''}catch(e){return ''}}
+function tddOpts(k){const off=(M&&M.D&&M.D.off)||[],us=p3Our(),one=t=>({v:t,sub:tddReg(t)});
+  if(k==='nmus')return off.map(t=>Object.assign(one(t),{on:t===us}));
+  if(k==='nmriv')return off.filter(t=>t!==us).map(t=>Object.assign(one(t),{on:t===NM.riv}));
+  if(k==='p3riv'){const has=t=>{try{return !!p3Get(P3K(P3.map,t))}catch(e){return false}};
+    return [{v:'',n:'General',sub:'all teams',on:!P3.riv},...off.filter(t=>t!==us).map(t=>({v:t,on:t===P3.riv,sub:has(t)?'page started':tddReg(t)}))]}
+  return []}
+function tddClose(){TDD.k='';const p=document.getElementById('tddpop');if(p)p.remove();document.querySelectorAll('[data-tdd][aria-expanded="true"]').forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('on')})}
+function tddOpen(b){const k=b.dataset.tdd;if(TDD.k===k){tddClose();return}tddClose();TDD.k=k;b.setAttribute('aria-expanded','true');b.classList.add('on');
+  const L=tddOpts(k),r=b.getBoundingClientRect(),p=document.createElement('div');p.id='tddpop';p.setAttribute('role','listbox');
+  p.innerHTML=(L.length>8?`<input class="tdd-q" placeholder="Search a team…" aria-label="Search a team">`:'')+`<div class="tdd-list">${L.map(o=>`<button type="button" role="option" class="tdd-o${o.on?' on':''}" data-tddv="${esc(o.v)}" data-q="${esc((o.n||o.v).toLowerCase())}" aria-selected="${!!o.on}">${o.v?logo(o.v,'l20'):'<span class="tdd-nl"></span>'}<b>${esc(o.n||o.v)}</b>${o.sub?`<small>${esc(o.sub)}</small>`:''}</button>`).join('')||'<p class="tdd-none">No teams</p>'}</div>`;
+  p.style.left=(r.left+scrollX)+'px';p.style.top=(r.bottom+scrollY+4)+'px';p.style.minWidth=Math.max(280,r.width)+'px';document.body.appendChild(p);
+  const q=p.querySelector('.tdd-q');if(q)q.focus({preventScroll:true});const on=p.querySelector('.tdd-o.on');if(on)on.scrollIntoView({block:'nearest'})}
+function tddPick(k,v){tddClose();
+  if(k==='nmus'){store.set('tvt:nmus',v);if(NM.riv===v)NM.riv=''}
+  else if(k==='nmriv'){NM.riv=v;nmSave()}
+  else if(k==='p3riv'){P3.riv=v;P3.newPage=false;p3Close();p3SaveUI();tddPrepPill()}
+  renderDetail()}
+// Draft prep: "Rival" button in the top bar, next to "Map"
+function tddPrepPill(){const P=document.getElementById('fsxpp');if(!P||!window.P3ON)return;let rb=P.querySelector('[data-tdd="p3riv"]');
+  if(!rb){rb=document.createElement('button');rb.type='button';rb.className='fsx fsx-rv';rb.dataset.tdd='p3riv';rb.innerHTML='<span>Rival</span><b></b>';P.appendChild(rb)}
+  const h=(P3.riv?logo(P3.riv,'l20')+esc(P3.riv):'General')+' ▾',bb=rb.querySelector('b');if(bb.dataset.h!==h){bb.dataset.h=h;bb.innerHTML=h}}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  const o=t.closest('#tddpop [data-tddv]');if(o){tddPick(TDD.k,o.dataset.tddv);return}
+  if(t.closest('#tddpop'))return;
+  const b=t.closest('[data-tdd]');if(b){e.preventDefault();tddOpen(b);return}
+  if(TDD.k)tddClose()});
+document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('#tddpop .tdd-q'))return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#tddpop .tdd-o').forEach(x=>{x.hidden=!!q&&!x.dataset.q.includes(q)})});
+document.addEventListener('keydown',e=>{if(!TDD.k)return;if(e.key==='Escape'){tddClose();return}
+  if(e.key==='Enter'&&e.target.matches&&e.target.matches('#tddpop .tdd-q')){const f=[...document.querySelectorAll('#tddpop .tdd-o')].find(x=>!x.hidden);if(f)f.click()}});
+window.addEventListener('resize',()=>{if(TDD.k)tddClose()});
 })();
 </script>
 
@@ -17329,4 +17368,52 @@ table.kx-bpt{width:100%;border-collapse:collapse;table-layout:fixed}
 @media (max-width:900px){.kx-top{grid-template-columns:1fr 1fr}.kx-team{grid-column:1/-1}.kx-maps{grid-template-columns:repeat(2,minmax(0,1fr))}.kx-rms,.kx-rr{grid-template-columns:repeat(2,minmax(0,1fr))}
  .kx-crow{grid-template-columns:1fr;gap:8px}.kx-pg{grid-template-columns:1fr!important}.kx-p2{grid-template-columns:1fr}.kx-foot{grid-template-columns:1fr}
  .kx-dban{grid-template-columns:1fr}.kx-dtm.r{justify-content:flex-start;text-align:left;flex-direction:row-reverse}.kx-mapb img.kx-mpi{width:100px;height:152px}.kx-pool{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}.kx-bar .kx-tools{margin:0}}
+</style><style id="lote1">/* 14 Dec list, step 1 (Hugo's picks, 16 Dec 2026) */
+
+/* pt 9: ONE font for the whole page, numbers too: IBM Plex Sans (the font of the section buttons).
+   The variables cover almost everything; the catch-all covers the few hard-coded fonts.
+   Twitter cards (tw-*) keep their own fonts. */
+html:root:not(#_f1){--display:'IBM Plex Sans','Segoe UI',system-ui,sans-serif!important;--body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif!important;--mono:'IBM Plex Sans','Segoe UI',system-ui,sans-serif!important}
+html:not(#_f1):not(#_f2) body :is(*,*::before,*::after):not([class*="tw-"]):not([class*="tw-"] *){font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif!important}
+
+/* pt 6: the name column goes to the LEFT (exception to "everything centred") in:
+   Tier List full details & history, Matchups / Heatmap brawler column, Results "most played maps", Match Selector day table */
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.rank.fit td.ic{text-align:left!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.rank.fit td.ic .bnc{justify-content:flex-start!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.rank.fit td.ic .tld-sm{text-align:left!important;display:block!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.gt-maps :is(td,th):nth-child(2){text-align:left!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.gt-maps td:nth-child(2) .gt-tn{justify-content:flex-start!important;margin-left:0!important;width:100%!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body th.mu-gw{text-align:left!important;padding-left:12px!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body th.mu-gw *{justify-content:flex-start!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.mxd tr > :nth-child(2){text-align:left!important;padding-left:18px!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body table.mxd tr > :nth-child(2) *{margin-left:0!important;justify-content:flex-start!important}
+
+/* pt 11: thin lines between columns in every table (the Matchups grid already has its own cells) */
+html:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5) body table:not(.mu) :is(td,th)+:is(td,th){border-left:1px solid rgba(255,255,255,.13)!important}
+
+/* pt 8 + pt 3: team dropdowns (Next match Team / Rival, Draft prep Rival) */
+.tdd-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:14px;margin:4px 0 18px}
+.tdd{display:flex;flex-direction:column;gap:6px}
+.tdd-l{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#cfcbe0}
+.tdd-b{display:flex;align-items:center;gap:10px;min-width:300px;height:44px;padding:0 14px;background:#0f0e0d;border:1px solid rgba(255,255,255,.16);border-radius:0;color:#f3f0fa;font:inherit;font-size:14px;cursor:pointer;text-align:left;transition:border-color .12s}
+.tdd-b:hover,.tdd-b.on{border-color:#f4aa0b}
+.tdd-b b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tdd-b i{font-style:normal;color:#f4aa0b}
+.tdd-vs{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#77738a;padding-bottom:14px}
+#tddpop{position:absolute;z-index:9999;max-width:420px;background:#151312;border:1px solid rgba(255,255,255,.16);border-radius:0;box-shadow:0 12px 30px rgba(0,0,0,.5);padding:6px;color:#ece8f4}
+#tddpop .tdd-q{width:100%;box-sizing:border-box;height:34px;margin-bottom:6px;background:#0c0b0a;border:1px solid rgba(255,255,255,.12);border-radius:0;color:#ece8f4;padding:0 10px;font:inherit;font-size:13px}
+#tddpop .tdd-list{max-height:420px;overflow:auto}
+#tddpop .tdd-o{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;background:transparent;border:0;border-left:2px solid transparent;border-radius:0;color:#ece8f4;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#tddpop .tdd-o:hover{background:rgba(255,255,255,.05)}
+#tddpop .tdd-o[hidden]{display:none}
+#tddpop .tdd-o b{font-weight:600}
+#tddpop .tdd-o small{margin-left:auto;padding-left:12px;opacity:.55;font-size:11px;white-space:nowrap}
+#tddpop .tdd-o.on{background:rgba(244,170,11,.12);border-left-color:#f4aa0b;color:#f4aa0b}
+#tddpop .tdd-nl{display:inline-block;width:20px}
+#tddpop .tdd-none{margin:8px 10px;opacity:.6;font-size:13px}
+#fsxpp .fsx-rv{margin-left:6px}
+#fsxpp .fsx-rv b img{width:18px;height:18px;vertical-align:-4px;margin-right:5px}
+
+/* Plex Sans is wider than the old title font: keep long names whole */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmt h2{font-size:30px;white-space:normal;overflow:visible;text-overflow:clip}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .p3pb span[data-fz]{font-size:10.5px!important;letter-spacing:-.01em}
 </style>
