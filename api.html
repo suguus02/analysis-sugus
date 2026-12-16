@@ -3213,7 +3213,8 @@ document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.close
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();msPop='';msPaintPops()}});
 
 // rev334: run a page pass before the next paint (no flicker); if a pass keeps re-triggering itself, the rest waits for the next frame (never hangs)
-window.__qsa=(root,sel)=>{if(!root)return [];const w=root.getElementsByClassName('gs-wrap')[0];if(!w)return [...root.querySelectorAll(sel)];const ch=new Set();let a=w;while(a&&a!==root){ch.add(a);a=a.parentElement}if(!a)return [...root.querySelectorAll(sel)];const out=[];const walk=P=>{for(const c of P.children){if(c===w)continue;if(ch.has(c)){walk(c);continue}if(c.matches(sel))out.push(c);for(const x of c.querySelectorAll(sel))out.push(x)}};walk(root);return out};
+// Dec 2026 (speed): the after-draw passes skip the Games grid and any block marked data-np (big tables that are drawn already finished: heatmap, matchups)
+window.__qsa=(root,sel)=>{if(!root)return [];const sk=root.querySelectorAll('.gs-wrap,[data-np]');if(!sk.length)return [...root.querySelectorAll(sel)];const S=new Set(sk),ch=new Set();for(const w of sk){let a=w.parentElement;while(a&&a!==root&&!ch.has(a)){ch.add(a);a=a.parentElement}}const out=[];const walk=P=>{for(const c of P.children){if(S.has(c))continue;if(ch.has(c)){if(c.matches(sel))out.push(c);walk(c);continue}if(c.matches(sel))out.push(c);for(const x of c.querySelectorAll(sel))out.push(x)}};walk(root);return out};
 window.__gsOnly=rs=>rs.length>0&&rs.every(r=>{const x=r.target;return x&&x.nodeType===1&&x.closest&&x.closest('.gs-wrap')});
 window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){armed=true;requestAnimationFrame(()=>{n=0;armed=false})}if(++n<=40)queueMicrotask(f);else requestAnimationFrame(f)}})();
 // rev293: no "how to use it" messages on the page (click…, press…, ↑ ↓…): they only add noise. Data stays; the hint part goes.
@@ -7405,14 +7406,17 @@ function tierTab(){if(TL.view==='tw')return twTab(); // rev368: Twitter has its 
   const tiers=TL_TIERS.map(([k,lo,rg])=>[k,rg,e=>tlTier(e.score)===k]);
   const seen=new Set(C.list.map(e=>mkey(e.b))),unseen=drNames().filter(n=>!seen.has(mkey(n)));
   const rows=tiers.map(([k,rg,f])=>{const L=C.list.filter(f);return `<div class="tl-row tl-${k.toLowerCase()}"><div class="tl-lab"><span class="tl-k">${k}</span><small>${rg}</small><small>${L.length} brawlers</small></div><div class="tl-g">${L.map(tile).join('')||'<span class="msg">—</span>'}</div></div>`}).join('');
+  const srcH=`<p class="msg tl-src">${plural(C.nSets,'set')} of ${all?'all the teams':plural(C.teams.length,'team')}${TL.map?' on '+esc(TL.map):''}${TL.since==='custom'?' · '+(TL.from?fmtDate(TL.from):'start')+' – '+(TL.to?fmtDate(TL.to):'today'):''} · meta score = presence (pick + ban rate) 50% + adjusted win rate 30% + pick priority 20% · recent sets and stronger teams weigh more · hover a brawler for the details · ▲▼ = pick rate of the last 7 days vs before · faded = fewer than 5 sets</p>`;
+  const bodyH=TL.view==='tw'?twTab(C.SRC||tlSrc(),sel,TL.map):TL.view==='hm'?`<article class="tcard hm-card" id="tc-hm"><header class="tc-head"><div class="tc-id"><div><h3>Brawlers by map</h3></div></div>
+      <button type="button" class="btn quiet" data-cardx="hm" data-cardn="heatmap-${HM.met==='pr'?'pick-rate':'win-rate'}" data-noexport="1">Download image</button></header>${hmTab(C.SRC||tlSrc(),sel)}</article>`:TL.view==='mu'?`<article class="tcard mu-card" id="tc-mu"><header class="tc-head"><div class="tc-id"><div><h3>Brawler matchups</h3></div></div>
+      <button type="button" class="btn quiet" data-cardx="mu" data-cardn="matchups-${esc(TL.map||'all-maps')}" data-noexport="1">Download image</button></header>${nxMatchups(C.SRC||tlSrc(),sel,TL.map)}</article>`:`${tlMovers(C)}<div class="tl-main"><div class="tl-rows">${rows}${unseen.length?`<div class="tl-row tl-n"><div class="tl-lab"><span class="tl-k">–</span><small>not picked</small><small>${unseen.length} brawlers</small></div><div class="tl-g">${unseen.map(n=>`<div class="tl-t few">${bimg(n,'tl-i')}<b>${esc(n)}</b><span class="tl-sc">–</span></div>`).join('')}</div></div>`:''}</div><aside class="tl-side">${tlSide(TL.sel&&C.list.some(e=>mkey(e.b)===mkey(TL.sel))?TL.sel:(C.list[0]||{}).b)}</aside></div>`;
+  if(window.TLB!==0)return tlbLayout({C,all,sel,off,maps,srcH,bodyH});
   return `<div class="tl-wrap"><div class="tl-ctl">
     <div class="tl-teams"><span class="lbl">Teams</span><button type="button" class="chip" data-tlall aria-pressed="${all}">All teams</button>${chips}</div>
     <div class="tl-opts"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${TL.view!=='mu'&&TL.view!=='tw'&&TL.view!=='hm'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${TL.view==='mu'}">Matchups</button><button type="button" data-tlview="hm" aria-pressed="${TL.view==='hm'}">Heatmap</button></span><label class="lbl"${TL.view==='hm'?' hidden':''}>Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>
       ${TL.since==='custom'?(()=>{const b=FULL&&FULL.matches&&FULL.matches.length?rangeOf(FULL):{mn:'',mx:''};return `<span class="tl-dates"><label>From <input type="date" data-tlfrom value="${esc(TL.from||'')}" min="${b.mn}" max="${b.mx}"></label><label>To <input type="date" data-tlto value="${esc(TL.to||'')}" min="${b.mn}" max="${b.mx}"></label>${TL.from||TL.to?'<button type="button" class="chip" data-tlclr>Clear</button>':''}</span>`})():''}</div>
-    <p class="msg tl-src">${plural(C.nSets,'set')} of ${all?'all the teams':plural(C.teams.length,'team')}${TL.map?' on '+esc(TL.map):''}${TL.since==='custom'?' · '+(TL.from?fmtDate(TL.from):'start')+' – '+(TL.to?fmtDate(TL.to):'today'):''} · meta score = presence (pick + ban rate) 50% + adjusted win rate 30% + pick priority 20% · recent sets and stronger teams weigh more · hover a brawler for the details · ▲▼ = pick rate of the last 7 days vs before · faded = fewer than 5 sets</p></div>
-    ${TL.view==='tw'?twTab(C.SRC||tlSrc(),sel,TL.map):TL.view==='hm'?`<article class="tcard hm-card" id="tc-hm"><header class="tc-head"><div class="tc-id"><div><h3>Brawlers by map</h3></div></div>
-      <button type="button" class="btn quiet" data-cardx="hm" data-cardn="heatmap-${HM.met==='pr'?'pick-rate':'win-rate'}" data-noexport="1">Download image</button></header>${hmTab(C.SRC||tlSrc(),sel)}</article>`:TL.view==='mu'?`<article class="tcard mu-card" id="tc-mu"><header class="tc-head"><div class="tc-id"><div><h3>Brawler matchups</h3></div></div>
-      <button type="button" class="btn quiet" data-cardx="mu" data-cardn="matchups-${esc(TL.map||'all-maps')}" data-noexport="1">Download image</button></header>${nxMatchups(C.SRC||tlSrc(),sel,TL.map)}</article>`:`${tlMovers(C)}<div class="tl-main"><div class="tl-rows">${rows}${unseen.length?`<div class="tl-row tl-n"><div class="tl-lab"><span class="tl-k">–</span><small>not picked</small><small>${unseen.length} brawlers</small></div><div class="tl-g">${unseen.map(n=>`<div class="tl-t few">${bimg(n,'tl-i')}<b>${esc(n)}</b><span class="tl-sc">–</span></div>`).join('')}</div></div>`:''}</div><aside class="tl-side">${tlSide(TL.sel&&C.list.some(e=>mkey(e.b)===mkey(TL.sel))?TL.sel:(C.list[0]||{}).b)}</aside></div>`}</div>`}
+    ${srcH}</div>
+    ${bodyH}</div>`}
 function pctS(x){return Math.round(x*100)+'%'}
 function howText(){
   const D=M.D,V=VAL,T=D.T,Mp=D.Mp;
@@ -7871,7 +7875,9 @@ function nxMatchups(SRC,sel,map){
     return `<td class="hh-c mu-g" data-mu="${esc(a+'|'+b)}" title="${esc(a)} vs ${esc(b)}: ${e.w}-${e.n-e.w} in ${e.n} sets · click to see them"><span class="h2 ${k} t${Math.abs(p-.5)<.17?1:Math.abs(p-.5)<.34?2:3}${few?' few':''}"><b>${Math.round(100*p)}%</b><small>${e.w}-${e.n-e.w}</small><small>${e.n} set${e.n===1?'':'s'}${few?'*':''}</small></span></td>`};
   const bg=v=>v==null?'':v>=.6?'74,222,128':v>=.53?'134,239,172':v>.47?'250,204,21':v>.4?'252,165,165':'248,113,113';
   if(!top.length)return '<p class="msg">No sets for this map and these teams.</p>';
-  return `${strip}<div class="mu-w mu-v${MV}"><table class="mu"><tr>${MV==='G'?`<th class="mu-c mu-gh" colspan="2">${map?mimg(map,'mu-mi'):''}<span>Total sets and WR</span></th>`:`<th class="mu-c">${map?mimg(map,'mu-mi')+'<small>'+esc(map)+'</small>':'<small>All maps</small>'}</th>`}${top.map(colH).join('')}</tr>${top.map(a=>`<tr>${rowH(a)}${top.map(b=>{if(MV==='G')return muG(a,b);if(a===b)return '<td class="sl"></td>';const e=C[a+'|'+b],v=e&&e.n>=4?e.w/e.n:null;if(!e)return '<td><small>·</small></td>';return `<td class="mu-k${v==null?' few':''}" style="${v==null?'':'--g:'+bg(v)}" data-mu="${esc(a+'|'+b)}" title="${esc(a)} vs ${esc(b)}: ${e.w} won of ${e.n} sets · click to see them">${v==null?`<em>${e.w}/${e.n}</em><small>sets won</small>`:`<span>WR</span>${Math.round(v*100)}%<small>${e.n} sets</small>`}</td>`}).join('')}</tr>`).join('')}</table></div>
+  // Hugo 16 Dec: 10 rows per page (like Match Selector)
+  const MUP=pgSlice('mu',top,10,true);
+  return `${strip}<div class="mu-w mu-v${MV}" data-np><table class="mu"><tr>${MV==='G'?`<th class="mu-c mu-gh" colspan="2">${map?mimg(map,'mu-mi'):''}<span>Total sets and WR</span></th>`:`<th class="mu-c">${map?mimg(map,'mu-mi')+'<small>'+esc(map)+'</small>':'<small>All maps</small>'}</th>`}${top.map(colH).join('')}</tr>${MUP.items.map(a=>`<tr>${rowH(a)}${top.map(b=>{if(MV==='G')return muG(a,b);if(a===b)return '<td class="sl"></td>';const e=C[a+'|'+b],v=e&&e.n>=4?e.w/e.n:null;if(!e)return '<td><small>·</small></td>';return `<td class="mu-k${v==null?' few':''}" style="${v==null?'':'--g:'+bg(v)}" data-mu="${esc(a+'|'+b)}" title="${esc(a)} vs ${esc(b)}: ${e.w} won of ${e.n} sets · click to see them">${v==null?`<em>${e.w}/${e.n}</em><small>sets won</small>`:`<span>WR</span>${Math.round(v*100)}%<small>${e.n} sets</small>`}</td>`}).join('')}</tr>`).join('')}</table></div>${MUP.ctl}
   ${MV==='G'?'<p class="h2-leg"><i class="g"></i>Winning record <i class="r"></i>Losing record <i class="o"></i>Even <span>/</span> No sets <span>*</span> Under 4 sets</p>':''}<p class="msg mu-help" style="font-size:11.5px;margin-top:8px">Row = brawler of the chosen teams, column = brawler of their rival · WR = % of sets won by the chosen team · below = sets played · grey cells (fewer than 4 sets) show sets won / sets played, e.g. 1/2 · top 20 brawlers of the map · <b style="color:#c4b5fd">click a cell to see the exact sets</b> · ${items.length} sets of the chosen teams${map?' on '+esc(map):' on all maps'} (same sets as "Our brawlers" / "Their brawlers" in Comps, with the teams and dates chosen here).</p>`}
 function nmObj(){const k=NMK();if(!PP.data[k]||!PP.data[k].obj||PP.data[k].obj.notes==null)PP.data[k]={obj:{when:'',bo:'5',side:'A',notes:''},upd:'',by:'',fresh:1};return PP.data[k].obj}
 // sets of one team: {m, side:'a'|'b', win:0/1, opp}
@@ -9746,9 +9752,11 @@ function hmTab(SRC,sel){const H=hmCalc(SRC,sel),met=HM.met==='pr'?'pr':'wr';
   else rows.sort((a,b)=>H.B[b].n-H.B[a].n||(a<b?-1:1));
   const head=H.maps.map(m=>{const mo=modeOfMap(m),mi=IMGS['mode'+mkey(mo)];return `<th class="mu-ch hm-m${HM.sort===m?' on':''}" data-hmsort="${esc(m)}" title="${esc(m)} · ${H.Mn[m]} sets">${mi?`<img class="hm-mo" src="${mi}" alt="">`:''}<span>${esc(m)}</span><small>${H.Mn[m]} sets</small></th>`}).join('');
   const rowH=b=>{const e=H.B[b],v=e.w/e.n,c=v>=.55?'#7ee2a0':v<.45?'#ff8a80':'#ffc861';return `<th class="mu-gt"><small>Sets: ${e.n}</small><b style="color:${c}">WR: ${Math.round(100*v)}%</b></th><th class="mu-gw" title="${esc(b)}">${bimg(b,'mu-bi')}<b class="mu-gn">${esc(nx.tc(b))}</b></th>`};
-  const body=rows.map(b=>`<tr>${rowH(b)}${H.maps.map(m=>hmCell(H.C[b+'\u0001'+m],H.Mn[m],met,b,m)).join('')}</tr>`).join('');
+  // Hugo 16 Dec: 10 brawlers per page (like Match Selector); sorting by a map orders all of them and goes back to page 1
+  const pk=(HM.sort||'')+'|'+met+'|'+HM_MIN;if(PG.hm&&PG.hm.key!==pk)PG.hm.p=0;const PS=pgSlice('hm',rows,10,true);PG.hm.key=pk;
+  const body=PS.items.map(b=>`<tr>${rowH(b)}${H.maps.map(m=>hmCell(H.C[b+'\u0001'+m],H.Mn[m],met,b,m)).join('')}</tr>`).join('');
   return `<div class="hm-bar"><span class="seg2"><button type="button" data-hmmet="wr" aria-pressed="${met==='wr'}">Win rate</button><button type="button" data-hmmet="pr" aria-pressed="${met==='pr'}">Pick rate</button></span><label class="hm-min">Min. sets <select data-hmmin>${[2,3,5,8].map(n=>`<option${n===HM_MIN?' selected':''}>${n}</option>`).join('')}</select></label>${HM.sort?'<button type="button" class="chip" data-hmsort="">Sort by picks</button>':''}</div>
-  <div class="mu-w mu-vG hm-w"><table class="mu hm-t"><tr><th class="mu-c mu-gh" colspan="2"><span>Total sets and WR</span></th>${head}</tr>${body}</table></div>`}
+  <div class="mu-w mu-vG hm-w" data-np><table class="mu hm-t"><tr><th class="mu-c mu-gh" colspan="2"><span>Total sets and WR</span></th>${head}</tr>${body}</table></div>${PS.ctl}`}
 
 // Dec 2026 (Hugo, option B): the tier list keeps the chosen brawler in a card on the right, and shows who moved most vs the previous period
 function tlSide(b){if(!b)return '';const {C,e,rank,TM,EN,MP}=tlAgg(b),adj=x=>(x.w+5)/(x.n+10),pc=x=>(100*x).toFixed(1)+'%';
@@ -11507,6 +11515,51 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||typeof tab
   const k=t.closest('[data-mxbk]');if(k){store.set('tvt:mxbk',k.dataset.mxbk);renderDetail();return}
   const s=t.closest('[data-mxbsort]');if(s){const c=store.get('tvt:mxbsort')||'n',n=s.dataset.mxbsort,d0=n==='br'?'asc':'desc',cd=store.get('tvt:mxbdir')||(c==='br'?'asc':'desc');
     store.set('tvt:mxbdir',c===n?(cd==='asc'?'desc':'asc'):d0);store.set('tvt:mxbsort',n);renderDetail()}});
+// ===== Dec 2026 step 5 (Hugo's picture): Tier List, Matchups and Heatmap = team list on the left, one box for the dates (like the page period), everything more compact =====
+const TLR={rg:'',q:''};try{TLR.rg=store.get('tvt:tlrg')||''}catch(e){}
+const TCAL={m:null,from:null,to:null,pending:false};
+const rgS=r=>{const u=String(r||'').toUpperCase();return /NORTH/.test(u)?'NA':/SOUTH|LATAM/.test(u)?'SA':/CHINA/.test(u)?'CHINA':/EUROPE/.test(u)?'EMEA':u}
+function tlbRegs(off){const R={};for(const t of off){const r=REGION[t]||lgRegOf(t)||'';if(r)R[r]=(R[r]||0)+1}return Object.keys(R).sort((a,b)=>typeof regOrd==='function'?regOrd(a,b):a<b?-1:1)}
+function tlbDates(){const b=FULL&&FULL.matches&&FULL.matches.length?bounds(FULL):{mn:'',mx:''};const f=TL.from||b.mn,t=TL.to||b.mx;if(!f||!t)return '–';
+  const y1=f.slice(0,4),y2=t.slice(0,4),dm=d=>fmtDate(d).replace(/ \d{4}$/,'');return `<small class="tlb-y">${y1===y2?y1:y1+' – '+y2}</small>${esc(dm(f))} – ${esc(dm(t))}`}
+function tlbDiff(){if(!FULL||!RC.from)return false;const bd=bounds(FULL);return TL.from!==RC.from||(TL.to||bd.mx)!==(RC.to||bd.mx)}
+function tlbCal(){if(!FULL)return '';const keep={m:RC.m,from:RC.from,to:RC.to,pending:RC.pending},bd=bounds(FULL);
+  Object.assign(RC,{m:TCAL.m||(TCAL.to||TCAL.from||bd.mx).slice(0,7),from:TCAL.from,to:TCAL.to,pending:TCAL.pending});
+  let h='';try{h=rcalHTML()}finally{Object.assign(RC,keep)}return h.replace(/data-rc/g,'data-tlc')}
+function tlbTeamRow(t,on,all){const r=REGION[t]||lgRegOf(t)||'';return `<button type="button" class="tlb-r${on&&!all?' on':''}" data-tlt="${esc(t)}" data-q="${esc(t.toLowerCase())}" data-rg="${esc(r)}"${TLR.rg&&r!==TLR.rg?' hidden':''}>${logo(t,'l28')}<span><b>${esc(t)}</b><small>${esc(rgS(r)||'–')}</small></span></button>`}
+function tlbLayout(o){const {C,all,sel,off,maps,srcH,bodyH}=o,regs=tlbRegs(off),v=TL.view==='mu'?'mu':TL.view==='hm'?'hm':'tier';
+  const nOn=all?off.length:sel.size;
+  const teams=`<aside class="tlb-tp"><div class="tlb-th"><h3>Teams</h3><small>${all?'all '+off.length:nOn+' of '+off.length}</small></div>
+    <label class="tlb-q"><input type="search" data-tlbq placeholder="Search team…" value="${esc(TLR.q)}" autocomplete="off"></label>
+    ${regs.length>1?`<div class="tlb-rg"><button type="button" data-tlbrg="" aria-pressed="${!TLR.rg}">All</button>${regs.map(r=>`<button type="button" data-tlbrg="${esc(r)}" aria-pressed="${TLR.rg===r}">${esc(rgS(r))}</button>`).join('')}</div>`:''}
+    <div class="tlb-tl"><button type="button" class="tlb-r tlb-all${all?' on':''}" data-tlall><i>★</i><span><b>All teams</b><small>every set counts</small></span></button>${off.map(t=>tlbTeamRow(t,sel.has(t),all)).join('')}</div></aside>`;
+  const title=v==='mu'?'Matchups':v==='hm'?'Heatmap':'Tier list';
+  const ctl=`<div class="tlb-ctl"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${v==='tier'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${v==='mu'}">Matchups</button><button type="button" data-tlview="hm" aria-pressed="${v==='hm'}">Heatmap</button></span>
+    ${v==='hm'?'':`<label class="tlb-l">Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`}
+    <span class="tlb-pw"><button type="button" class="tlb-per" data-tlcal aria-expanded="false"><span class="tlb-pl">Dates</span><b class="tlb-pv">${tlbDates()}</b>▾</button><div class="tlb-cal" hidden></div></span>
+    ${tlbDiff()?'<button type="button" class="chip" data-tlclr>Page period</button>':''}</div>`;
+  return `<div class="tlb tlb-${v}">${teams}<section class="tlb-main"><header class="tlb-mh"><h2>${title}</h2>${ctl}</header>${srcH}${bodyH}</section></div>`}
+function tlbFilter(){const box=document.querySelector('.tlb-tl');if(!box)return;const q=TLR.q.trim().toLowerCase();
+  box.querySelectorAll('.tlb-r[data-tlt]').forEach(r=>{const h=(q&&!r.dataset.q.includes(q))||(TLR.rg&&r.dataset.rg!==TLR.rg);if(r.hidden!==h)r.hidden=h})}
+function tlbCalPaint(){const c=document.querySelector('.tlb-cal');if(c)c.innerHTML=tlbCal()}
+function tlbCalOpen(on){const c=document.querySelector('.tlb-cal'),b=document.querySelector('[data-tlcal]');if(!c||!b)return;
+  if(on){const bd=bounds(FULL);Object.assign(TCAL,{from:TL.from||bd.mn,to:TL.to||bd.mx,pending:false});TCAL.m=TCAL.to.slice(0,7);tlbCalPaint()}
+  c.hidden=!on;b.setAttribute('aria-expanded',on?'true':'false')}
+function tlbSet(from,to){const bd=bounds(FULL);TL.since='custom';TL.from=from;TL.to=to>=bd.mx?'':to;tlSave();renderDetail()}
+document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('[data-tlbq]');if(q){TLR.q=q.value;tlbFilter()}});
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  const rg=t.closest('[data-tlbrg]');if(rg){TLR.rg=rg.dataset.tlbrg;try{store.set('tvt:tlrg',TLR.rg)}catch(x){}document.querySelectorAll('[data-tlbrg]').forEach(b=>b.setAttribute('aria-pressed',b===rg?'true':'false'));tlbFilter();return}
+  const cb=t.closest('[data-tlcal]');if(cb){const c=document.querySelector('.tlb-cal');tlbCalOpen(!!(c&&c.hidden));return}
+  const pw=t.closest('.tlb-pw');
+  if(!pw){const c=document.querySelector('.tlb-cal');if(c&&!c.hidden)tlbCalOpen(false);return}
+  const go=t.closest('[data-tlcgo]');if(go){const x=TCAL[go.dataset.tlcgo];if(x){TCAL.m=x.slice(0,7);tlbCalPaint()}return}
+  const nv=t.closest('[data-tlcnav]');if(nv){const [Y,Mo]=TCAL.m.split('-').map(Number),d=new Date(Date.UTC(Y,Mo-1+Number(nv.dataset.tlcnav),1));TCAL.m=d.toISOString().slice(0,7);tlbCalPaint();return}
+  const q=t.closest('[data-tlcq]');if(q){const bd=bounds(FULL);let f=addDays(bd.mx,1-Number(q.dataset.tlcq));if(f<bd.mn)f=bd.mn;tlbSet(f,bd.mx);return}
+  const b=t.closest('[data-tlcd]');if(!b||b.disabled)return;const d=b.dataset.tlcd;let {from,to}=TCAL;
+  // same rule as the page period: the first click starts a new range, the second closes it
+  if(!TCAL.pending){from=d;to=null}else if(d<from){to=from;from=d}else to=d;
+  TCAL.from=from;TCAL.to=to;if(from&&to){TCAL.pending=false;tlbSet(from,to)}else{TCAL.pending=true;tlbCalPaint()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const c=document.querySelector('.tlb-cal');if(c&&!c.hidden){e.stopPropagation();tlbCalOpen(false)}}},true);
 })();
 </script>
 
@@ -17557,4 +17610,67 @@ html body .kx-sim .kx-pb img{width:58px!important;height:58px!important}
 html body .kx-sim .kx-pb b{font-size:10.5px!important}
 html body .kx-sim .kx-pb small{font-size:10px!important}
 #tddpop .tdd-mi{width:20px;height:28px;object-fit:cover}
+</style><style id="lote5">/* Dec 2026 step 5: the matchups and heatmap tables skip the after-draw passes (data-np), so their small labels get the 12px minimum here */
+#detail .mu-w[data-np] :is(.h2 small,.mu-gt small,.hm-m small,.hm-m>span,.mu-gh>span){font-size:12px!important}
+/* Tier List, Matchups, Heatmap: team list left + main card (Hugo's picture) */
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-tp{position:sticky;top:12px;background:#16151f;border:1px solid #24222f;display:flex;flex-direction:column;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-th{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-th h3{margin:0;font-family:var(--display);font-size:18px;letter-spacing:.04em;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-th small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-q{display:block;padding:0 12px 8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-q input{width:100%;box-sizing:border-box;height:32px;padding:0 10px;background:#0f0e16;border:1px solid #2c2a3a;border-radius:0;color:inherit;font:inherit;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-rg{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 10px;border-bottom:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-rg button{height:24px;padding:0 8px;font-size:12px;background:transparent;border:1px solid #2c2a3a;border-radius:0;color:#bdb9d4;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-rg button[aria-pressed=true]{background:#a855f7;border-color:#a855f7;color:#fff}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-tl{max-height:760px;overflow:auto;padding:6px 0}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r{display:flex;align-items:center;gap:10px;width:100%;padding:6px 12px 6px 10px;background:transparent;border:0;border-left:3px solid transparent;border-radius:0;color:inherit;text-align:left;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r[hidden]{display:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r:hover{background:#1d1b28}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r.on{background:rgba(168,85,247,.14);border-left-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r img{width:28px;height:28px;object-fit:contain;flex:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r>i{width:28px;text-align:center;font-style:normal;font-size:20px;color:#a855f7;flex:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r span{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-r small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-main{min-width:0;background:#13121b;border:1px solid #24222f;padding:0 14px 14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-mh{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:12px 0 10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-mh h2{margin:0;font-family:var(--display);font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-left:auto}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-l{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-l select{height:34px;padding:0 8px;min-width:160px;font-size:13px;text-transform:none;letter-spacing:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-pw{position:relative}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-per{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;background:#0f0e16;border:1px solid #2c2a3a;border-radius:0;color:inherit;cursor:pointer;font-size:14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-per:hover,html body #detail:not(#_a):not(#_b):not(#_c) .tlb-per[aria-expanded=true]{border-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-pl{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-pv{display:flex;align-items:baseline;gap:8px;font-weight:700}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-y{font-size:12px;font-weight:500;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:#16151f;border:1px solid #3a3850;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal[hidden]{display:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-src{margin:0 0 10px;font-size:12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-main{gap:12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard{border:0;background:transparent;padding:0;margin:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard>.tc-head{padding:0 0 8px;border:0;background:transparent}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard>.tc-head h3{display:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard>.tc-head .tc-id{flex:1}
+@media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c) .tlb{grid-template-columns:1fr}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-tp{position:static}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-tl{max-height:260px}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-ctl{margin-left:0}}
+/* compact tier list */
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-row{grid-template-columns:68px 1fr!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-lab .tl-k{font-size:26px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-lab{padding:4px 0!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-g{gap:6px 4px!important;padding:6px 10px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-t{width:46px!important;padding:1px!important;gap:1px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tl-t .tl-i{width:36px!important;height:36px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tlmv{margin:0 0 10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tlmv h3{padding:8px 12px!important;font-size:15px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tlmv .tlm-l{padding:6px 12px!important}
+/* compact matchups / heatmap */
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard{position:relative}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard>.tc-head{position:absolute;right:0;top:0;padding:0;z-index:2}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .tcard>.tc-head .btn{height:32px;padding:0 12px;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .hm-bar{min-height:34px;margin:0 0 6px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .mu-card .mu-w{margin-top:40px}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .mu :is(td,th){padding-top:1px!important;padding-bottom:1px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb .mu td.mu-g .h2{min-height:0!important;height:auto!important;padding:3px 2px!important;line-height:1.15}
+html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal .rcal{width:300px}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal .rc-lg{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:8px;position:static;width:auto}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal .rc-go{width:100%;justify-content:flex-start}
 </style>
