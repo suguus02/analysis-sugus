@@ -8775,7 +8775,7 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
   const det=e=>{const V=Object.entries(e.vs).sort((a,b)=>b[1].n-a[1].n),Mp=Object.entries(e.maps).sort((a,b)=>b[1].s-a[1].s||b[1].n-a[1].n);
     return `<tr class="rs-det"><td colspan="7"><div class="rs-dg"><div><div class="rs-t">SCRIMMED VS</div>${V.slice(0,12).map(([k,v])=>{const o=C.TR[k];return `<div class="rs-dl">${rsLogo(o&&o.team,'')}<span>${o?(o.team?esc(o.team):o.names.map(esc).join(' · ')):''}</span><b>${v.s} sets · ${v.n} games</b>${rsWr(v.s,v.sw)}</div>`}).join('')}</div>
       <div><div class="rs-t">MAPS</div>${Mp.slice(0,10).map(([m,v])=>`<div class="rs-dl"><span>${esc(m)}</span><b>${v.s} sets · ${v.n} games</b>${rsWr(v.s,v.sw)}</div>`).join('')}<button type="button" class="rs-btn" style="margin:10px 0 4px" data-rsstats="${esc(e.k)}">SEE ALL STATS IN TEAM STATS ›</button><p class="rs-hint">Win rates count sets; a loose single game is not a set. Tags: ${e.tags.map((g,i)=>esc(e.names[i])+' '+esc(g)).join(' · ')}</p></div></div></td></tr>`};
-  const PGr=pgSlice('rs',L);
+  const PGr=pgSlice('rs',L,10,true);
   const rows=PGr.items.map(e=>`<tr class="rs-row${RS.open===e.k?' op':''}" data-rsopen="${esc(e.k)}"><td>${teamC(e)}</td><td>${pls(e)}</td><td class="rs-num">${e.s}<small>${e.n} games</small></td><td class="rs-dt"><b>${rsD(e.last)}</b><small>since ${rsD(e.first)}</small></td><td>${vsL(e)}</td><td>${rsWr(e.s,e.sw)}</td><td class="rs-bt"><button type="button" class="rs-btn" data-rsstats="${esc(e.k)}" title="Open Team Stats for this ${e.team?'team':'trio'}">SEE STATS</button>${e.team||!rsAdmin()?'':`<button type="button" class="rs-btn ghost" data-rspicks="${esc(e.k)}" title="Add this roster as a team in the Picks sheet">+ PICKS</button>`}</td></tr>${RS.form===e.k&&rsAdmin()?rsForm(e,C):RS.open===e.k?det(e):''}`).join('');
   const tbl=`<div class="rs-box"><div class="rs-srch"><input type="search" id="rsQ" value="${esc(RSQ)}" placeholder="Search a player (name or tag) to see every trio they played in" autocomplete="off">${RSQ?`<span>${plural(L.length,'trio')} with “${esc(RSQ)}” · all regions</span><button type="button" data-rsq="1">Clear</button>`:''}</div><div class="rs-h">TRIOS PLAYING TOGETHER <small>${esc(tyTxt)} · ${esc({games:'most sets',last:'last day played',first:'date they started',wr:'set win rate'}[RS.sort]||'')} ${RS.dir>0?'↑':'↓'} · click a column to sort · click a trio to see its rivals and maps</small></div>
     ${L.length?`<div class="tablewrap"><table class="rs-tb"><thead><tr><th>TEAM</th><th>PLAYERS</th>${rsTh('SETS','games')}<th>${rsTh('LAST PLAYED','last',1)} · ${rsTh('SINCE','first',1)}</th><th>VS</th>${rsTh('SET WR','wr')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>${PGr.ctl}`:'<p class="rs-hint" style="font-size:13px">No trio with these filters. Try a longer period, fewer minimum games or “Both”.</p>'}
@@ -8784,7 +8784,7 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
   const chB=`<div class="rs-box"><div class="rs-h">ROSTER CHANGES <small>new trios and new players in Picks teams · newest first</small></div>${ch||'<p class="rs-hint">No changes in this period.</p>'}</div>`;
   let PGdc=null;
   const rawReg=(()=>{for(const g in C.seg)if(C.seg[g].reg===RS.reg&&C.seg[g].raw)return C.seg[g].raw;return String(RS.reg).toUpperCase()})();
-  const dB=`<div class="rs-box"><div class="rs-h">PLAYERS DISCOVERED <small>players we don't track, seen in these trios</small></div>${(PGdc=pgSlice('rsdc',D)).items.map(d=>`<div class="rs-dc"><b>${esc(d.name)}<small>${esc(d.g)}</small></b><span class="rs-num">${d.n}<small>games</small></span><span class="rs-mut">plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</span>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:'<span></span>'}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}${PGdc.ctl}
+  const dB=`<div class="rs-box"><div class="rs-h">PLAYERS DISCOVERED <small>players we don't track, seen in these trios</small></div>${(PGdc=pgSlice('rsdc',D,12,true)).items.map(d=>`<div class="rs-dc"><b>${esc(d.name)}<small>${esc(d.g)}</small></b><span class="rs-num">${d.n}<small>games</small></span><span class="rs-mut">plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</span>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:'<span></span>'}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}${PGdc.ctl}
     <p class="rs-hint">${rsAdmin()?'The button adds the player to the SEGUIMIENTO tab of the sheet (tag, name, region). If the sheet can\'t be reached, it copies them for you to paste.':'Only admins can add players and teams to the sheet.'}</p></div>`;
   {
     // Hugo picked option B (Dec 2026, without the VS column): the four numbers are the tabs (all, new, changes, discovered); the changes on top; one wide table with the days each trio played
@@ -8798,7 +8798,23 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
     const tblB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Trios playing together</b><small>${esc(tyTxt)} · click a column to sort · click a trio to see who it played and its maps</small></div>${srch}
       ${L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb"><thead><tr><th>TEAM</th><th>PLAYERS</th>${rsTh('SETS','games')}<th>DAYS PLAYED</th><th>${rsTh('LAST PLAYED','last',1)} · ${rsTh('SINCE','first',1)}</th>${rsTh('SET WR','wr')}<th></th></tr></thead><tbody>${rowsB}</tbody></table></div>${PGr.ctl}`:'<p class="rs-hint">No trio with these filters. Try a longer period, fewer minimum sets or “Both”.</p>'}
       <div class="rs-leg"><span><i></i>tracked player (Picks or SEGUIMIENTO)</span><span><i class="no"></i>not tracked (seen as teammate or rival)</span></div></div>`;
-    const dcB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Players discovered</b><small>players we don't track, seen in the trios of ${esc(rsRegShort(RS.reg))}</small></div><div class="rsb-dg">${(PGdc=pgSlice('rsdc',D)).items.map(d=>`<div class="rsb-dc"><div><b>${esc(d.name)}</b><small>${esc(d.g)}</small></div><span class="rs-num">${d.n}<small>games</small></span><p>plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</p>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:''}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}</div>${PGdc.ctl}</div>`;
+    const dcB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Players discovered</b><small>players we don't track, seen in the trios of ${esc(rsRegShort(RS.reg))}</small></div><div class="rsb-dg">${(PGdc=pgSlice('rsdc',D,12,true)).items.map(d=>`<div class="rsb-dc"><div><b>${esc(d.name)}</b><small>${esc(d.g)}</small></div><span class="rs-num">${d.n}<small>games</small></span><p>plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</p>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:''}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}</div>${PGdc.ctl}</div>`;
+    // Dec 2026 step 6 (Hugo's picture): one filter row (search + show + dropdowns), compact rows, thicker activity, warning sign on unknown trios, + Picks next to See stats
+    if(window.RS6!==0){try{document.body.dataset.rs6='1'}catch(x){}
+      const regs=rsVisible(C).regs||[];
+      const sel=(k,lab,opts)=>`<label class="rs6-sel"><span>${lab}</span><select data-rs6="${k}">${opts.map(([v,l])=>`<option value="${esc(String(v))}"${String(RS[k])===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
+      const shB=(v,l,n)=>`<button type="button" data-rs="show" data-v="${v}" aria-pressed="${sh===v}">${l}<b>${n}</b></button>`;
+      const bar=`<div class="rs6-bar"><label class="rs6-q"><input type="search" id="rsQ" value="${esc(RSQ)}" placeholder="Search a player (name or tag)…" autocomplete="off"></label>
+        ${regs.length?sel('reg','Region',regs.map(r=>[r,rsRegShort(r)])):''}${sel('days','Activity',[[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days']])}${sel('ty','Games',[['scrim','Scrims'],['tour','Tournament'],['all','Both']])}${sel('min','Min. sets',[[2,'2+'],[5,'5+'],[10,'10+']])}${sel('grp','Teams',[['all','All'],['league','League'],['chall','Challengers'],['unk','Unregistered']])}</div>`;
+      const warn='<span class="rs6-unk" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3 2 21h20L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v5M12 17.6v.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>';
+      const teamC6=e=>{if(e.team||e.vt)return teamC(e);const sub=e.st==='new'?'new trio · first seen '+rsD(e.first):'seen before';
+        return `<div class="rs-tm rs6-tm">${warn}<div>${e.guess?esc(e.guess)+' <span class="rs-mut">(guess)</span>':'Unknown trio'} <em class="rs6-badge">Unregistered</em><small>${sub}</small></div></div>`};
+      const wr6=e=>{if(!e.s)return '<span class="rs-mut">–</span>';const v=Math.round(100*e.sw/e.s);return `<b class="rs6-wr" style="color:${v>=55?'#4ade80':v<45?'#f87171':'#a8a4c8'}">${v}% <small>WR</small></b>`};
+      const rows6=PGr.items.map(e=>`<tr class="rs-row${RS.open===e.k?' op':''}${e.team||e.vt?'':' rs6-u'}" data-rsopen="${esc(e.k)}"><td>${teamC6(e)}</td><td>${pls(e)}</td><td class="rs-num">${e.s} sets<small>${e.n} games</small></td><td>${act(e)}</td><td class="rs-dt"><b>${rsD(e.last)}</b><small>since ${rsD(e.first)}</small></td><td>${wr6(e)}</td><td class="rs6-bt"><button type="button" class="rs-btn" data-rsstats="${esc(e.k)}" title="Open Team Stats for this ${e.team?'team':'trio'}">See stats</button>${e.team||!rsAdmin()?'':`<button type="button" class="rs-btn rs6-pk" data-rspicks="${esc(e.k)}" title="Add this roster as a team in Picks">+ Picks</button>`}</td></tr>${RS.form===e.k&&rsAdmin()?rsForm(e,C):RS.open===e.k?det(e):''}`).join('');
+      const V=rsVT(),vtl=V.length?`<div class="rs6-vt"><span>Trios added to Team Stats (this browser):</span>${V.map(v=>`<span class="rs6-vti">${esc(v.name)}<button type="button" data-rsvtdel="${esc(v.name)}" title="Remove">✕</button></span>`).join('')}<button type="button" class="rs-btn" data-rsvtclear="1">Remove all</button></div>`:'';
+      const tbl6=`<div class="rs-box rsb-box rs6-box"><div class="rs6-h"><b>${sh==='new'?'New trios':sh==='chg'?'Roster changes':'Trios playing together'}</b><small>${plural(L.length,'trio')} · ${esc(tyTxt)} · ${esc(rsRegShort(RS.reg))}</small>${RSQ?`<button type="button" class="chip" data-rsq="1">Clear search “${esc(RSQ)}”</button>`:''}</div>
+        ${L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb rs6-tb"><thead><tr><th>TEAM</th><th>PLAYERS</th>${rsTh('SETS','games')}<th>ACTIVITY (DAYS PLAYED)</th><th>${rsTh('LAST PLAYED','last',1)} · ${rsTh('SINCE','first',1)}</th>${rsTh('SET WR','wr')}<th>ACTIONS</th></tr></thead><tbody>${rows6}</tbody></table></div>${PGr.ctl}`:'<p class="rs-hint">No trio with these filters.</p>'}${vtl}</div>`;
+      return `<div class="rs rsb rs6">${kpB}${bar}${sh==='disc'?dcB:tbl6}</div>`}
     return `<div class="rs rsb">${kpB}${sh!=='disc'?chS:''}${sh==='disc'?dcB:tblB}</div>`}
   return `<div class="rs">${kp}<div class="rs-main">${tbl}${dB}</div>${chB}</div>`}
 
@@ -11560,6 +11576,8 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   if(!TCAL.pending){from=d;to=null}else if(d<from){to=from;from=d}else to=d;
   TCAL.from=from;TCAL.to=to;if(from&&to){TCAL.pending=false;tlbSet(from,to)}else{TCAL.pending=true;tlbCalPaint()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const c=document.querySelector('.tlb-cal');if(c&&!c.hidden){e.stopPropagation();tlbCalOpen(false)}}},true);
+// ===== Dec 2026 step 6: Rosters filters as dropdowns in one row =====
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-rs6]');if(!s)return;const k=s.dataset.rs6,v=s.value;RS[k]=(k==='days'||k==='min')?+v:v;RS.open='';rsSave();renderDetail();try{ppSbPaint()}catch(er){}});
 })();
 </script>
 
@@ -17673,4 +17691,40 @@ html body #detail:not(#_a):not(#_b):not(#_c) .tlb .mu-card .mu-w{margin-top:40px
 html body #detail:not(#_a):not(#_b):not(#_c) .tlb .mu :is(td,th){padding-top:1px!important;padding-bottom:1px!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .tlb .mu td.mu-g .h2{min-height:0!important;height:auto!important;padding:3px 2px!important;line-height:1.15}
 html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal .rcal{width:300px}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal .rc-lg{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:8px;position:static;width:auto}html body #detail:not(#_a):not(#_b):not(#_c) .tlb-cal .rc-go{width:100%;justify-content:flex-start}
+/* ===== Rosters (step 6, Hugo's picture) ===== */
+body[data-rs6] #fsxinl{display:none!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-q{flex:1 1 380px;min-width:260px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-q input{width:100%;box-sizing:border-box;height:38px;padding:0 12px;background:#13121b;border:1px solid #2c2a3a;border-radius:0;color:inherit;font:inherit;font-size:14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-show{display:flex;border:1px solid #2c2a3a;background:#13121b}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-show button{height:36px;padding:0 12px;display:flex;align-items:center;gap:7px;background:transparent;border:0;border-radius:0;color:#bdb9d4;font-size:13px;cursor:pointer;white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-show button b{font-size:12px;color:#8f8ba8;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-show button[aria-pressed=true]{background:rgba(168,85,247,.16);color:#fff;box-shadow:inset 0 -2px 0 #a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-sel{display:flex;align-items:center;gap:6px;height:38px;padding:0 4px 0 10px;background:#13121b;border:1px solid #2c2a3a}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-sel span{font-size:12px;color:#8f8ba8;white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-sel select{height:34px;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;padding:0 4px;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-h b{font-family:var(--display);font-size:18px;letter-spacing:.04em;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-h small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-h .chip{margin-left:auto}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-tb td{padding-top:7px!important;padding-bottom:7px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6 .rs-act{gap:3px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6 .rs-act b{width:13px!important;height:24px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6 .rs-act.d30 b{width:6px!important;gap:2px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6 .rs-act.d7 b{width:20px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-tm{gap:10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-unk{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;border-radius:50%;border:1px solid #3a3850;color:#c8c4dc}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-badge{display:inline-block;margin:0 0 0 6px;vertical-align:1px;padding:0 5px;line-height:17px;font-style:normal;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#facc15;border:1px solid rgba(250,204,21,.45);background:rgba(250,204,21,.08)}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-wr{font-size:15px}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-wr small{font-size:12px;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c) td.rs6-bt{white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c) td.rs6-bt .rs-btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;margin:0 3px}
+html body #detail:not(#_a):not(#_b):not(#_c) td.rs6-bt .rs6-pk{color:#facc15;border-color:rgba(250,204,21,.6);background:rgba(250,204,21,.06)}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-vt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #24222f;font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-vti{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid #2c2a3a;color:inherit}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6-vti button{background:none;border:0;color:#8f8ba8;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .rs6-tb :is(td,th):first-child{text-align:left!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .rs6-tb td:first-child .rs-tm{justify-content:flex-start!important;text-align:left!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .rs6-tb th:first-child{padding-left:16px!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .rs6 .rsb-kp{margin-bottom:12px}
 </style>
