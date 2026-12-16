@@ -17369,6 +17369,19 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #fsxms but
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #fsxms .mxs-l{margin:0 2px 0 6px!important}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #fstrip .uxbar{gap:6px!important}
 }
+/* Dec 2026: page name + logo top left; account button = only the head */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand{display:flex;align-items:center;gap:8px;padding:0 12px 0 0;margin-right:4px;border-right:1px solid rgba(127,127,127,.22);flex:none;color:var(--sbA);user-select:none}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand svg{width:30px;height:30px;display:block}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand span{display:flex;flex-direction:column;line-height:1;color:var(--sbT,inherit)}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand small{font-size:9px;letter-spacing:.16em;font-weight:700;opacity:.75}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand b{font-size:17px;letter-spacing:.06em;font-weight:900;margin-top:2px;color:#fff}
+html[data-theme="papel"] body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand b{color:#1a1712}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #acctBtn{position:relative;width:36px;padding:0!important;justify-content:center;gap:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #acctBtn .ab-i{font-size:15px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #acctBtn .ab-d{position:absolute;top:4px;right:4px;width:7px;height:7px}
+@media (max-width:1340px){html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand small{display:none}html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand b{font-size:14px}}
+@media (min-width:901px) and (max-width:1560px){html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand span{display:none}html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand{padding-right:10px}}
+@media (min-width:1561px) and (max-width:2000px){html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sheetbar .sb-t{padding:0 6px!important}}
 </style><script>// Dec 2026: accent colour for the compact top bar and Match Selector bits (follows the theme; the theme engine recolours at runtime)
 (function(){function go(){const r=document.documentElement,s=getComputedStyle(r);let a='';
   const t=r.getAttribute('data-theme')||'';const M={noche:'#ffb000',graphite:'#d4d4d4',papel:'#8f5e00',blue:'#557df7'};a=M[t]||'#ffb000';
@@ -17379,7 +17392,11 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #fstrip .u
   go();new MutationObserver(go).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})})();
 // rev428: account corner = one small button (API dot + 👤 name ▾); API games, Accounts and log out open under it, so the top bar never overflows
 (function(){
-  function mk(){const t=document.getElementById('topacct');if(!t)return;let b=document.getElementById('acctBtn');
+  // Dec 2026: page name and logo in the top left corner of the bar
+  function brand(){const sb=document.getElementById('sheetbar');if(!sb)return;let d=document.getElementById('sbBrand');
+    if(!d){d=document.createElement('div');d.id='sbBrand';d.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" fill="none" stroke="currentColor" stroke-width="2.4"/><text x="16" y="21.5" text-anchor="middle" font-size="13.5" font-weight="900" fill="currentColor" font-family="Arial Black,Arial,sans-serif">AS</text><rect x="8" y="24.5" width="16" height="2" fill="currentColor"/></svg><span><small>ANALYSIS</small><b>SUGUS</b></span>'}
+    if(sb.firstChild!==d)sb.insertBefore(d,sb.firstChild)}
+  function mk(){brand();const t=document.getElementById('topacct');if(!t)return;let b=document.getElementById('acctBtn');
     if(!b){b=document.createElement('button');b.type='button';b.id='acctBtn';b.setAttribute('aria-expanded','false');b.title='API status and account';t.insertBefore(b,t.firstChild)}
     else if(t.firstChild!==b)t.insertBefore(b,t.firstChild);
     let p=document.getElementById('acctPop');if(!p){p=document.createElement('div');p.id='acctPop';t.appendChild(p)}
@@ -17387,7 +17404,8 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #fstrip .u
     {const sp=document.querySelector('#apiBadge span');if(sp&&/ · [\d.,]+ games/.test(sp.innerHTML))sp.innerHTML=sp.innerHTML.replace(/ · [\d.,]+ games/,'')}
     const a=document.getElementById('apiBadge'),st=a?(a.className.match(/\b(ok|warn|bad)\b/)||[''])[0]:'';
     const u=String(window.__USER||'').replace(/</g,'&lt;');
-    const h=`<i class="ab-d ${st}"></i><span class="ab-i">👤</span>${u?'<span class="ab-u">'+u+'</span>':''}<span class="ab-c">▾</span>`;
+    // Dec 2026: only the head; the API dot shows on it only when something is wrong (yellow/red). The name is in the menu.
+    const h=`<span class="ab-i">👤</span>${st&&st!=='ok'?'<i class="ab-d '+st+'"></i>':''}`;b.title=(u?String(window.__USER)+' · ':'')+'account and API status';
     if(b._h!==h){b._h=h;b.innerHTML=h}}
   document.addEventListener('click',e=>{const t=document.getElementById('topacct');if(!t)return;
     if(e.target.closest&&e.target.closest('#acctBtn')){const o=!t.classList.contains('open');t.classList.toggle('open',o);{const r=document.getElementById('acctBtn').getBoundingClientRect(),P=document.getElementById('acctPop');if(P){P.style.top=Math.round(r.bottom+6)+'px';P.style.right=Math.max(6,Math.round(innerWidth-r.right))+'px'}}document.getElementById('acctBtn').setAttribute('aria-expanded',String(o));return}
