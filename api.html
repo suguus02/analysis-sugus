@@ -8078,6 +8078,7 @@ function plFilters(C){const regs=[...new Set(Object.values(C.P).map(e=>e.reg).fi
   <div class="rs-seg" style="margin-top:6px">${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div>
   <div class="rs-t">MIN. SETS PER PLAYER</div><div class="rs-seg">${[10,20,40].map(n=>`<button type="button" data-plmin="${n}" aria-pressed="${PLS.min===n}">${n}</button>`).join('')}</div>`}
 function plSimHTML(C){const me=C.P[PLS.p];
+  if(window.PL7!==0)return pl7Sim(C,me);
   const left=`<div class="rs-box"><div class="rs-h">PLAYER</div>${plPicker(C,'p','Choose a player')}${me?`
     ${nameHist(me.g).length?`<div class="rs-t">NAMES USED</div>${nameHistHTML(me.g)}`:''}
     ${(()=>{const x=pfPlayer([me.g]);if(!pfOk(x))return '';const by={};for(const r of pfRows([me.g])){(by[r.b+'|'+r.m]=by[r.b+'|'+r.m]||[]).push(r)}
@@ -8104,6 +8105,7 @@ function plDuoHTML(C){const a=C.P[PLS.d1],b=C.P[PLS.d2];
     best=BR.length?`<div class="pl-brs">${BR.slice(0,6).map(x=>`<div>${bimg(x.br,'pl-bi')}<span>${Math.round(100*x.w/x.n)}%</span><small>${x.n}</small></div>`).join('')}</div>`:'<p class="pl-mut">Not enough sets together.</p>'}
   const left=`<div class="rs-box"><div class="rs-h">THE DUO</div>${plPicker(C,'d1','Player 1')}<div style="height:8px"></div>${plPicker(C,'d2','Player 2')}
     ${a&&b?`<div class="rs-t">TOGETHER</div>${tog||'<p class="pl-mut">They have not played together in this period: the fit uses only roles and brawler pools.</p>'}${need?`<div class="rs-t">WHAT THE DUO NEEDS</div>${need}`:''}${D?`<div class="rs-t">BEST 3RD BRAWLERS WITH THIS DUO</div>${best}`:''}`:''}${plFilters(C)}</div>`;
+  if(window.PL7!==0&&!(a&&b))return pl7Duo(C,a,b,null,[],[],[],null);
   let right='<div class="rs-box"><div class="rs-h">BEST 3RD PLAYER FOR THIS DUO</div><p class="rs-hint" style="font-size:13px">Choose the two players of the duo on the left.</p></div>';
   if(a&&b){
     const duoB={};for(const e of [a,b])for(const x in e.vb)duoB[x]=(duoB[x]||0)+e.vb[x];
@@ -8121,6 +8123,7 @@ function plDuoHTML(C){const a=C.P[PLS.d1],b=C.P[PLS.d2];
     for(const x of cand){x.s=100*(.4*(x.fb/MB)+.25*(x.fr/MR)+.15*(1-x.ov)+.2*Math.min(1,Math.max(0,(x.sk-.35)/.35)));if(x.h.n>=3)x.s=Math.min(100,x.s+5*(plSm(x.h.w,x.h.n)-.5)*2)}
     const L=cand.sort((p,q)=>q.s-p.s).slice(0,25);
     const role=e=>{const t=PL_CL.map(c=>[c[1],e.vc[c[0]]||0]).sort((p,q)=>q[1]-p[1]).filter(z=>z[1]>=.2).slice(0,2).map(z=>z[0]);return t.join(' + ')||'—'};
+    if(window.PL7!==0)return pl7Duo(C,a,b,D,BR,CLS,cand.slice().sort((p,q)=>q.s-p.s),role);
     right=`<div class="rs-box"><div class="rs-h">BEST 3RD PLAYER FOR THIS DUO <small>fit 0–100 · ${PLS.min}+ sets</small></div>${L.length?`<div class="tablewrap"><table class="pl-tb"><thead><tr><th>FIT</th><th>PLAYER</th><th>BRAWLERS THAT WORK WITH THE DUO</th><th>ROLE</th><th>OVERLAP</th></tr></thead><tbody>${L.map(x=>`<tr data-plgo="${esc(x.e.g)}"><td class="pl-fit" style="color:${x.s>=70?'#4ade80':x.s>=50?'#facc15':'#f87171'}">${Math.round(x.s)}</td><td>${plLabel(x.e)}${x.h.n?`<div class="pl-hist">${x.h.n} sets as their 3rd · ${x.h.w}–${x.h.n-x.h.w}</div>`:x.ma?`<div class="pl-hist">${x.ma} sets with one of them</div>`:''}</td><td class="pl-why pl-nw">${x.why.length?x.why.map(([br,w,n])=>`${bimg(br,'pl-bi')} ${w}% <small class="pl-mut">${n}</small>`).join(' '):'<span class="pl-mut">none of them yet</span>'}</td><td class="pl-why">${esc(role(x.e))}</td><td class="pl-nw">${Math.round(100*x.ov)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="rs-hint">No candidate with these filters.</p>'}
       <p class="rs-hint">Overlap = how much he plays the same brawlers as the duo. Fit = plays the 3rd brawlers that win most with this duo and does well with them (40%), covers the role the duo needs (25%), little overlap with what the duo already plays (15%), and his own set win rate (20%). Sets already played as their 3rd add a little. Click a player to see similar players to him.</p></div>`}
   return `<div class="pl-g">${left}${right}</div>`}
@@ -11578,6 +11581,88 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const c=document.querySelector('.tlb-cal');if(c&&!c.hidden){e.stopPropagation();tlbCalOpen(false)}}},true);
 // ===== Dec 2026 step 6: Rosters filters as dropdowns in one row =====
 document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-rs6]');if(!s)return;const k=s.dataset.rs6,v=s.value;RS[k]=(k==='days'||k==='min')?+v:v;RS.open='';rsSave();renderDetail();try{ppSbPaint()}catch(er){}});
+// ===== Dec 2026 step 7 (Hugo's picture "Best 3rd for a duo"): duo card on the left, candidates table with fit, brawlers, role, overlap bar, Compare / Shortlist =====
+const PLSL=(()=>{try{return new Set(JSON.parse(localStorage.getItem('tvt:plsl')||'[]'))}catch(e){return new Set()}})();
+const plslSave=()=>{try{localStorage.setItem('tvt:plsl',JSON.stringify([...PLSL]))}catch(e){}};
+const pl7Ico=e=>e&&e.team?logo(e.team,'pl7-lg'):`<span class="pl7-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>${e&&e.tracked?'':'<path d="M19 8v6M16 11h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'}</svg></span>`;
+const pl7Sub=e=>(e.team?esc(e.team):e.tracked?'Tracked':'not tracked')+(e.reg?' · '+esc(rsRegShort(e.reg)):'');
+function pl7Pick(C,slot,label){const cur=C.P[PLS[slot]];
+  if(cur&&PLS.pick!==slot)return `<div class="pl7-pc">${pl7Ico(cur)}<div><b>${esc(cur.name)}</b><small>${pl7Sub(cur)} · ${cur.n} sets</small></div><button type="button" class="pl7-chg" data-plpick="${slot}">change ▾</button></div>`;
+  return plPicker(C,slot,label)}
+function pl7Duo(C,a,b,D,BR,CLS,L,role){const cn=c=>(PL_CL.find(x=>x[0]===c)||[0,String(c).toLowerCase()])[1];
+  const stat=(v,l)=>`<div><b>${v}</b><small>${l}</small></div>`;
+  let mid='';
+  if(a&&b){
+    mid+=D?`<div class="pl7-kp">${stat(D.n,'sets')}${stat(Math.round(100*D.w/D.n)+'%','Set WR')}${stat(Object.keys(D.third).length,'3rd players tested')}</div>`:'<p class="pl-mut">They have not played together in this period: the fit uses only roles and brawler pools.</p>';
+    if(CLS.length>1){const t=CLS[0],l=CLS[CLS.length-1],wt=Math.round(100*t.w/t.n),wl=Math.round(100*l.w/l.n);
+      mid+=`<div class="pl7-need"><h4>What the duo needs</h4><div class="pl7-nr"><i class="ok">◎</i><div><b>Recommended role: ${esc(cn(t.c))}</b><small>${wt}% Set WR · ${plural(t.n,'set')}</small></div></div>${wl<50?`<div class="pl7-nr"><i class="no">⚠</i><div><b>Avoid role: ${esc(cn(l.c))}</b><small>${wl}% Set WR · ${plural(l.n,'set')}</small></div></div>`:''}</div>`}
+    if(D)mid+=`<h4 class="pl7-t">Best 3rd brawlers with this duo</h4>${BR.length?`<div class="pl7-brs">${BR.slice(0,6).map(x=>{const w=Math.round(100*x.w/x.n);return `<div title="${esc(x.br)}">${bimg(x.br,'pl7-bi')}<b style="color:${w>=60?'#4ade80':w>=50?'#facc15':'#f87171'}">${w}%</b><small>${plural(x.n,'set')}</small></div>`}).join('')}</div>`:'<p class="pl-mut">Not enough sets together.</p>'}`}
+  const regs=[...new Set(Object.values(C.P).map(e=>e.reg).filter(Boolean))].sort(regOrd);
+  const fb=(v,l)=>`<button type="button" data-plflt="${v}" aria-pressed="${PLS.flt===v}">${l}</button>`;
+  const filt=`<h4 class="pl7-t">Candidate filters</h4><div class="pl7-f"><span>Status</span><div>${fb('all','All')}${fb('free','Free agents')}${fb('tracked','Tracked')}${fb('sl','Shortlist')}</div></div>
+    <div class="pl7-f"><span>Region</span><div>${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div></div>
+    <div class="pl7-f"><span>Min. sets</span><div>${[10,20,40].map(n=>`<button type="button" data-plmin="${n}" aria-pressed="${PLS.min===n}">${n}</button>`).join('')}</div></div>`;
+  const left=`<aside class="pl7-l"><h3>The duo</h3>${pl7Pick(C,'d1','Player 1')}${pl7Pick(C,'d2','Player 2')}${mid}${filt}</aside>`;
+  if(!(a&&b))return `<div class="pl7">${left}<section class="pl7-r"><div class="pl7-rh"><h3>Best 3rd player for this duo</h3></div><p class="pl-mut" style="padding:16px">Choose the two players of the duo.</p></section></div>`;
+  const q=String(PLS.cq||'').trim().toLowerCase();
+  let R=L.filter(x=>(PLS.flt!=='sl'||PLSL.has(x.e.g))&&(!q||x.e.name.toLowerCase().includes(q)||String(x.e.team).toLowerCase().includes(q)));
+  const so=PLS.csort||'fit';if(so==='ov')R.sort((p,r)=>p.ov-r.ov);else if(so==='sets')R.sort((p,r)=>r.e.n-p.e.n);else if(so==='wr')R.sort((p,r)=>plSm(r.e.w,r.e.n)-plSm(p.e.w,p.e.n));
+  const PG_=pgSlice('pl3',R.map(x=>Object.assign(x,{k:x.e.g})),8,true);
+  const ovL=v=>v<.35?['Low overlap · Ideal','g']:v<.5?['Optimal','g']:v<.65?['Moderate','y']:['High overlap','o'];
+  const fitC=s=>s>=70?'g':s>=50?'y':'r';
+  const rows=PG_.items.map(x=>{const e=x.e,ov=Math.round(100*x.ov),[ol,oc]=ovL(x.ov),sl=PLSL.has(e.g);
+    const hist=x.h.n?`<span class="pl7-h">✓ ${plural(x.h.n,'set')} as their 3rd · ${x.h.w}–${x.h.n-x.h.w}</span>`:x.ma?`<span class="pl7-h">✓ ${plural(x.ma,'set')} with one of them</span>`:'';
+    return `<tr${sl?' class="sl"':''}><td><span class="pl7-fit ${fitC(x.s)}">${Math.round(x.s)}</span></td><td><div class="pl7-p">${pl7Ico(e)}<div><b>${esc(e.name)}</b><small>${pl7Sub(e)}</small>${hist}</div></div></td>
+      <td><div class="pl7-wb">${x.why.length?x.why.map(([br,w,n])=>`<div>${bimg(br,'pl7-bi')}<span>${esc(nx.tc(br))}</span><small>${w}% (${n})</small></div>`).join(''):'<span class="pl-mut">none of them yet</span>'}</div></td>
+      <td>${esc(role(e))}</td><td><div class="pl7-ov ${oc}"><b>${ov}%</b><i><u style="width:${Math.min(100,ov)}%"></u></i><small>${ol}</small></div></td>
+      <td class="pl7-ac"><button type="button" class="rs-btn" data-plgo="${esc(e.g)}">Compare</button><button type="button" class="rs-btn${sl?' on':''}" data-plsl="${esc(e.g)}">${sl?'★ Shortlisted':'Shortlist'}</button></td></tr>`}).join('');
+  const right=`<section class="pl7-r"><div class="pl7-rh"><h3>Best 3rd player for this duo</h3><small>${plural(R.length,'candidate')} · fit 0–100 · ${PLS.min}+ sets</small>
+    <label class="pl7-cq"><input type="search" data-plcq value="${esc(PLS.cq||'')}" placeholder="Search candidate…" autocomplete="off"></label>
+    <label class="pl7-so">Sort <select data-plcsort>${[['fit','Fit score'],['ov','Lowest overlap'],['sets','Most sets'],['wr','Set win rate']].map(([v,l])=>`<option value="${v}"${so===v?' selected':''}>${l}</option>`).join('')}</select></label></div>
+    ${R.length?`<div class="tablewrap"><table class="pl7-tb"><thead><tr><th>FIT</th><th>PLAYER</th><th>BRAWLERS THAT WORK WITH THE DUO</th><th>ROLE</th><th>OVERLAP</th><th>ACTIONS</th></tr></thead><tbody>${rows}</tbody></table></div>${PG_.ctl}`:'<p class="pl-mut" style="padding:16px">No candidate with these filters.</p>'}</section>`;
+  return `<div class="pl7">${left}${right}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-plsl]');if(!b)return;const g=b.dataset.plsl;if(PLSL.has(g))PLSL.delete(g);else PLSL.add(g);plslSave();renderDetail()});
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-plcsort]');if(!s)return;PLS.csort=s.value;if(PG.pl3)PG.pl3.p=0;plSave();renderDetail()});
+document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('[data-plcq]');if(!i)return;PLS.cq=i.value;if(PG.pl3)PG.pl3.p=0;const pos=i.selectionStart;renderDetail();const j=document.querySelector('[data-plcq]');if(j){j.focus();try{j.setSelectionRange(pos,pos)}catch(x){}}});
+// Similar players in the same style (Hugo 16 Dec)
+function pl7Sim(C,me){const stat=(v,l)=>`<div><b>${v}</b><small>${l}</small></div>`;
+  let mid='';
+  if(me){
+    mid+=`<div class="pl7-kp">${stat(me.n,'sets')}${stat(Math.round(100*me.w/me.n)+'%','Set WR')}${stat(me.sv?(me.sv.k/Math.max(.3,me.sv.d)).toFixed(2):'–','K/D')}</div>`;
+    const x=pfPlayer([me.g]);
+    if(pfOk(x)){const by={};for(const r of pfRows([me.g])){(by[r.b+'|'+r.m]=by[r.b+'|'+r.m]||[]).push(r)}
+      const L=Object.entries(by).map(([k,v])=>({k,x:pfScore(v)})).filter(o=>pfOk(o.x)).sort((a,b)=>b.x.n-a.x.n).slice(0,6);
+      mid+=`<h4 class="pl7-t">Performance</h4><div class="pf-box pl7-pf"><div class="pf-big" style="color:${pfCol(x.s)}">${x.s.toFixed(1)}<small>out of 10 · ${x.n} games</small></div><div class="pf-parts">${pfParts(x)}</div></div>
+        ${L.length?`<div class="pf-l pl7-pfl">${L.map(o=>{const [b,mp]=o.k.split('|');return `<div class="pf-lr"><div class="pf-bm">${bimg(b,'pf-bi')}<span>${esc(b)}<small>${esc(mp)}</small></span></div><span>${o.x.n}</span>${pfB(o.x)}</div>`}).join('')}</div>`:''}`}
+    mid+=`<h4 class="pl7-t">Most played</h4><div class="pl7-brs">${plTop(me,6).map(([b,v])=>`<div title="${esc(b)}">${bimg(b,'pl7-bi')}<b>${Math.round(100*me.vb[b])}%</b><small>${plural(v.n,'set')}</small></div>`).join('')}</div>
+      <h4 class="pl7-t">Class mix</h4>${plClassBar(me,'pl-bar pl7-cb')}<div class="pl-leg">${PL_CL.filter(c=>me.vc[c[0]]).map(c=>`<span><i style="background:${c[2]}"></i>${c[1]} ${Math.round(100*me.vc[c[0]])}%</span>`).join('')}</div>
+      ${me.sv?`<h4 class="pl7-t">Playstyle · per game</h4><div class="pl7-kp pl7-kp3">${stat(me.sv.k.toFixed(1),'kills')}${stat(me.sv.d.toFixed(1),'deaths')}${stat(fmtK(me.sv.dm),'damage')}</div>`:''}
+      ${nameHist(me.g).length?`<h4 class="pl7-t">Names used</h4>${nameHistHTML(me.g)}`:''}`}
+  const regs=[...new Set(Object.values(C.P).map(e=>e.reg).filter(Boolean))].sort(regOrd);
+  const fb=(v,l)=>`<button type="button" data-plflt="${v}" aria-pressed="${PLS.flt===v}">${l}</button>`;
+  const filt=`<h4 class="pl7-t">Filters</h4><div class="pl7-f"><span>Status</span><div>${fb('all','All')}${fb('free','Free agents')}${fb('tracked','Tracked')}${fb('sl','Shortlist')}</div></div>
+    <div class="pl7-f"><span>Region</span><div>${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div></div>
+    <div class="pl7-f"><span>Min. sets</span><div>${[10,20,40].map(n=>`<button type="button" data-plmin="${n}" aria-pressed="${PLS.min===n}">${n}</button>`).join('')}</div></div>`;
+  const left=`<aside class="pl7-l"><h3>The player</h3>${pl7Pick(C,'p','Choose a player')}${mid}${filt}</aside>`;
+  if(!me)return `<div class="pl7">${left}<section class="pl7-r"><div class="pl7-rh"><h3>Most similar players</h3></div><p class="pl-mut" style="padding:16px">Choose a player.</p></section></div>`;
+  const q=String(PLS.cq||'').trim().toLowerCase();
+  let R=Object.values(C.P).filter(e=>e.g!==me.g&&e.n>=PLS.min&&plOk(C,e)&&(PLS.flt!=='sl'||PLSL.has(e.g))&&(!q||e.name.toLowerCase().includes(q)||String(e.team).toLowerCase().includes(q))).map(e=>({e,s:plSim(C,me,e),k:e.g}));
+  const so=PLS.ssort||'sim';R.sort(so==='sets'?(a,b)=>b.e.n-a.e.n:so==='wr'?(a,b)=>plSm(b.e.w,b.e.n)-plSm(a.e.w,a.e.n):(a,b)=>b.s-a.s);
+  const PG_=pgSlice('pl1',R,8,true);
+  const myTop=plTop(me,3).map(x=>x[0]);
+  const note=e=>{const sh=myTop.filter(b=>e.br[b]),bits=[];if(sh.length)bits.push('shares '+sh.map(b=>nx.tc(b)).join(', '));const dc=PL_CL.map(c=>[c[1],(e.vc[c[0]]||0)-(me.vc[c[0]]||0)]).sort((a,b)=>b[1]-a[1])[0];if(dc&&dc[1]>.08)bits.push('more '+dc[0].toLowerCase());return bits.join(' · ')};
+  const sc=s=>s>=70?'g':s>=55?'y':'r';
+  const rows=PG_.items.map(({e,s})=>{const sl=PLSL.has(e.g),w=Math.round(100*e.w/e.n);
+    return `<tr${sl?' class="sl"':''}><td><span class="pl7-fit ${sc(s)}">${Math.round(s)}%</span></td><td><div class="pl7-p">${pl7Ico(e)}<div><b>${esc(e.name)}</b><small>${pl7Sub(e)}</small></div></div></td>
+      <td><div class="pl7-wb">${plTop(e,3).map(([b])=>`<div>${bimg(b,'pl7-bi')}<span>${esc(nx.tc(b))}</span><small>${Math.round(100*e.vb[b])}% of picks</small></div>`).join('')}</div></td>
+      <td>${plClassBar(e,'pl-mini pl7-mini')}</td><td><b>${e.n} sets</b><br><b style="color:${w>=55?'#4ade80':w<45?'#f87171':'#a8a4c8'}">${w}% WR</b></td><td class="pl7-why">${esc(note(e))}</td>
+      <td class="pl7-ac"><button type="button" class="rs-btn" data-plgo="${esc(e.g)}">Compare</button><button type="button" class="rs-btn${sl?' on':''}" data-plsl="${esc(e.g)}">${sl?'★ Shortlisted':'Shortlist'}</button></td></tr>`}).join('');
+  const right=`<section class="pl7-r"><div class="pl7-rh"><h3>Most similar players</h3><small>${plural(R.length,'player')} · brawler pool 60% · classes 25% · playstyle 15% · ${PLS.min}+ sets</small>
+    <label class="pl7-cq"><input type="search" data-plcq value="${esc(PLS.cq||'')}" placeholder="Search player…" autocomplete="off"></label>
+    <label class="pl7-so">Sort <select data-plssort>${[['sim','Most similar'],['sets','Most sets'],['wr','Set win rate']].map(([v,l])=>`<option value="${v}"${so===v?' selected':''}>${l}</option>`).join('')}</select></label></div>
+    ${R.length?`<div class="tablewrap"><table class="pl7-tb"><thead><tr><th>MATCH</th><th>PLAYER</th><th>TOP BRAWLERS</th><th>CLASSES</th><th>SETS · WR</th><th>WHY</th><th>ACTIONS</th></tr></thead><tbody>${rows}</tbody></table></div>${PG_.ctl}`:'<p class="pl-mut" style="padding:16px">No player with these filters.</p>'}</section>`;
+  return `<div class="pl7">${left}${right}</div>`}
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-plssort]');if(!s)return;PLS.ssort=s.value;if(PG.pl1)PG.pl1.p=0;plSave();renderDetail()});
 })();
 </script>
 
@@ -17727,4 +17812,77 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .rs6-tb :is(td,th
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .rs6-tb td:first-child .rs-tm{justify-content:flex-start!important;text-align:left!important}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .rs6-tb th:first-child{padding-left:16px!important}
 html body #detail:not(#_a):not(#_b):not(#_c) .rs6 .rsb-kp{margin-bottom:12px}
+/* ===== Player Lab, Best 3rd for a duo (step 7, Hugo's picture) ===== */
+html body #detail:not(#_a):not(#_b):not(#_c) .pl-mode{display:flex;gap:8px;border:0!important;background:none!important;margin:0 0 14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl-mode button{height:36px;padding:0 16px;border:1px solid #2c2a3a!important;background:#13121b!important;color:#bdb9d4;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl-mode button[aria-pressed=true]{border-color:#a855f7!important;background:rgba(168,85,247,.14)!important;color:#fff}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-l,html body #detail:not(#_a):not(#_b):not(#_c) .pl7-r{background:#16151f;border:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-l{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7 h3{margin:0;font-family:var(--display);font-size:18px;letter-spacing:.04em;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7 h4{margin:4px 0 0;font-family:var(--display);font-size:14px;letter-spacing:.05em;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-pc{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#13121b;border:1px solid #2c2a3a}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-pc>div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-pc b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-pc small,html body #detail:not(#_a):not(#_b):not(#_c) .pl7-p small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-chg{height:26px;padding:0 8px;font-size:12px;color:#facc15;background:transparent;border:1px solid rgba(250,204,21,.5);cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-lg{width:28px;height:28px;object-fit:contain;flex:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border:1px solid #3a3850;color:#bdb9d4}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-kp{display:grid;grid-template-columns:repeat(3,1fr);background:#13121b;border:1px solid #2c2a3a}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-kp div{display:flex;flex-direction:column;align-items:center;padding:10px 4px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-kp b{font-size:22px;font-weight:700}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-kp small{font-size:12px;color:#8f8ba8;text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-need{padding:10px 12px;border:1px solid rgba(250,204,21,.45);background:rgba(250,204,21,.06);display:flex;flex-direction:column;gap:8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr{display:flex;gap:8px;align-items:flex-start}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr i{font-style:normal;font-size:15px;line-height:1.2}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr i.ok{color:#f87171}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr i.no{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr div{display:flex;flex-direction:column}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr b{font-size:13px;text-transform:uppercase}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-nr small{font-size:12px;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-brs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-brs div{display:flex;flex-direction:column;align-items:center;gap:1px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-brs .pl7-bi{width:40px;height:40px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-brs b{font-size:13px}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-brs small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-f{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-f>span{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-f>div{display:flex;flex-wrap:wrap;gap:5px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-f button{height:28px;padding:0 9px;font-size:12px;background:transparent;border:1px solid #2c2a3a;color:#bdb9d4;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-f button[aria-pressed=true]{border-color:#facc15;color:#facc15;background:rgba(250,204,21,.08)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-rh{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:14px 16px;border-bottom:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-rh>small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-cq{margin-left:auto}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-cq input{height:34px;width:220px;padding:0 10px;background:#13121b;border:1px solid #2c2a3a;color:inherit;font:inherit;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-so{display:flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border:1px solid #2c2a3a;background:#13121b;font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-so select{border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-tb td{padding-top:8px!important;padding-bottom:8px!important;vertical-align:middle}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-tb tr.sl td{background:rgba(250,204,21,.05)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-fit{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:30px;font-size:15px;font-weight:700;border:1px solid}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-fit.g{color:#4ade80;border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.08)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-fit.y{color:#facc15;border-color:rgba(250,204,21,.5);background:rgba(250,204,21,.08)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-fit.r{color:#f87171;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.08)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-p{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-p>div{display:flex;flex-direction:column;align-items:flex-start;line-height:1.3}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-p b{font-size:14px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-h{margin-top:3px;padding:1px 6px;font-size:12px;color:#facc15;border:1px solid rgba(250,204,21,.4);background:rgba(250,204,21,.06)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-wb{display:flex;justify-content:center;gap:10px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-wb div{display:flex;flex-direction:column;align-items:center;line-height:1.2}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-wb .pl7-bi{width:36px;height:36px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-wb span{font-size:12px;font-weight:600;text-transform:uppercase}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-wb small{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:110px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov i{display:block;width:100%;height:6px;background:#24222f}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov u{display:block;height:100%;text-decoration:none}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov small{font-size:12px;padding:0 5px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov.g u{background:#4ade80}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov.g small{color:#4ade80;background:rgba(74,222,128,.1)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov.y u{background:#facc15}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov.y small{color:#facc15;background:rgba(250,204,21,.1)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov.o u{background:#fb923c}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ov.o small{color:#fb923c;background:rgba(251,146,60,.1)}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ac{white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ac .rs-btn{height:32px;padding:0 12px;margin:0 3px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-ac .rs-btn.on{color:#facc15;border-color:#facc15}
+@media (max-width:1000px){html body #detail:not(#_a):not(#_b):not(#_c) .pl7{grid-template-columns:1fr}html body #detail:not(#_a):not(#_b):not(#_c) .pl7-cq{margin-left:0}}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pl7-tb :is(td,th):nth-child(2){text-align:left!important;padding-left:16px!important}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pl7-tb td:nth-child(2) .pl7-p{justify-content:flex-start!important}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-cb{height:10px;display:flex}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-mini{width:120px;height:8px;display:inline-flex}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-why{font-size:12px;color:#a8a4c8;max-width:220px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-pf{background:#13121b;border:1px solid #2c2a3a;padding:10px 12px}
+html body #detail:not(#_a):not(#_b):not(#_c) .pl7-l .pl-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#a8a4c8}
 </style>
