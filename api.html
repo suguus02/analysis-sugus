@@ -11580,7 +11580,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   TCAL.from=from;TCAL.to=to;if(from&&to){TCAL.pending=false;tlbSet(from,to)}else{TCAL.pending=true;tlbCalPaint()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const c=document.querySelector('.tlb-cal');if(c&&!c.hidden){e.stopPropagation();tlbCalOpen(false)}}},true);
 // ===== Dec 2026 step 6: Rosters filters as dropdowns in one row =====
-document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-rs6]');if(!s)return;const k=s.dataset.rs6,v=s.value;RS[k]=(k==='days'||k==='min')?+v:v;RS.open='';rsSave();renderDetail();try{ppSbPaint()}catch(er){}});
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('select[data-rs6]');if(!s)return;const k=s.dataset.rs6,v=s.value;RS[k]=(k==='days'||k==='min')?+v:v;RS.open='';rsSave();renderDetail();try{ppSbPaint()}catch(er){}});
 // ===== Dec 2026 step 7 (Hugo's picture "Best 3rd for a duo"): duo card on the left, candidates table with fit, brawlers, role, overlap bar, Compare / Shortlist =====
 const PLSL=(()=>{try{return new Set(JSON.parse(localStorage.getItem('tvt:plsl')||'[]'))}catch(e){return new Set()}})();
 const plslSave=()=>{try{localStorage.setItem('tvt:plsl',JSON.stringify([...PLSL]))}catch(e){}};
