@@ -293,12 +293,14 @@ const post=async o=>{const session=await sesTok();const r=await fetch(API.url,{m
 //   vod|<review id>          -> review
 //   vodm|<review id>|<mark>  -> one mark (each mark is its own row, so two people can mark the same video at once)
 const DB={rv:{},mk:{},loaded:false};
-try{const c=JSON.parse(ls.get('tvt:vod','{}'));DB.rv=c.rv||{};DB.mk=c.mk||{}}catch(e){}
-const cache=()=>ls.set('tvt:vod',JSON.stringify({rv:DB.rv,mk:DB.mk}));
-let Q={};try{Q=JSON.parse(ls.get('tvt:vodq','{}'))}catch(e){Q={}}
-const saveQ=()=>ls.set('tvt:vodq',JSON.stringify(Q));
+// Dec 2026 (step 32): an account with both workspaces sends the one it is in (x-espacio) and keeps workspace 2 under its own keys
+const ESP=(()=>{const L=String(ls.get('tvt:espn','')).split(',').filter(x=>x==='1'||x==='2');if(L.length<2)return '';const e=ls.get('tvt:esp','');return L.includes(e)?e:L[0]})(),ESK=ESP&&ESP!=='1'?'@'+ESP:'';
+try{const c=JSON.parse(ls.get('tvt:vod'+ESK,'{}'));DB.rv=c.rv||{};DB.mk=c.mk||{}}catch(e){}
+const cache=()=>ls.set('tvt:vod'+ESK,JSON.stringify({rv:DB.rv,mk:DB.mk}));
+let Q={};try{Q=JSON.parse(ls.get('tvt:vodq'+ESK,'{}'))}catch(e){Q={}}
+const saveQ=()=>ls.set('tvt:vodq'+ESK,JSON.stringify(Q));
 // rev419: once "Draft prep" is moved to Supabase (Data tab → Saved by the page, SQL step 29), reviews and marks are read and saved there
-const sbH=async()=>({apikey:SBK,Authorization:'Bearer '+(await sesTok()),'Content-Type':'application/json'});
+const sbH=async()=>Object.assign({apikey:SBK,Authorization:'Bearer '+(await sesTok()),'Content-Type':'application/json'},ESP?{'x-espacio':ESP}:{});
 let PG=null;
 async function pgPrep(){const r=await fetch(SBU+'/rest/v1/pagina_bloques?select=fuente&bloque=eq.prep',{headers:await sbH(),cache:'no-store'});
   if(r.status===404||r.status===400)return false;if(!r.ok)throw new Error(r.status===401?'session':'read');const L=await r.json();return !!(L[0]&&L[0].fuente==='pagina')}
