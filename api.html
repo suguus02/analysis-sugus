@@ -3237,9 +3237,12 @@ window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){arme
 
 // rev302: minimum text size 12px in the page content (tiny 8.5-10.5px labels were hard to read)
 (function(){let q=false;const run=()=>{q=false;const d=document.getElementById('detail');if(!d)return;
-  for(const el of window.__qsa(d,'*:not([data-fz])')){el.dataset.fz='1';if(/^(SVG|PATH|TEXT|TSPAN|IMG|G|LINE|RECT|CIRCLE|POLYLINE|I)$/i.test(el.tagName)&&el.tagName!=='I')continue;
-    let t=false;for(const n of el.childNodes)if(n.nodeType===3&&n.nodeValue.trim().length>1){t=true;break}if(!t)continue;
-    const fs=parseFloat(getComputedStyle(el).fontSize);if(fs&&fs<12)el.style.fontSize='12px'}};
+  // Dec 2026 (speed): read every size first, then write: writing between reads made the browser restyle the page once per element (3 s on big lists)
+  const C=[];for(const el of window.__qsa(d,'*:not([data-fz])')){if(/^(SVG|PATH|TEXT|TSPAN|IMG|G|LINE|RECT|CIRCLE|POLYLINE|I)$/i.test(el.tagName)&&el.tagName!=='I')continue;
+    let t=false;for(const n of el.childNodes)if(n.nodeType===3&&n.nodeValue.trim().length>1){t=true;break}if(t)C.push(el)}
+  const S=C.map(el=>parseFloat(getComputedStyle(el).fontSize));
+  for(const el of window.__qsa(d,'*:not([data-fz])'))el.dataset.fz='1';
+  C.forEach((el,i)=>{if(S[i]&&S[i]<12)el.style.fontSize='12px'})};
   const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(run)}});
   const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 // rev302: Draft prep only shows what has content; the empty boxes go to one row of "+ add" buttons
@@ -3321,9 +3324,11 @@ window.__p3show=window.__p3show||new Set();
 (function(){const tick=()=>{const g=[...document.querySelectorAll('#sheetbar .sb-grp')];const i=g.findIndex(x=>x.querySelector('.sb-t.on'));const v=i<0?'0':String(i+1);if(document.body.dataset.grp!==v)document.body.dataset.grp=v};setInterval(tick,400);tick()})();
 // rev306: numbers aligned to the right in every table (columns where the cells are numbers)
 (function(){const NUM=/^[-+]?\d[\d.,]*\s*%?(\s*[–-]\s*\d[\d.,]*%?)?(\s*(sets?|games?|wins?|bans?|picks?))?$/i;let q=false;
-  const run=()=>{q=false;for(const t of window.__qsa(document.getElementById('detail'),'table:not([data-nr])')){const R=[...t.tBodies].flatMap(b=>[...b.rows]);if(!R.length)continue;t.dataset.nr='1';const n=Math.max(...R.map(r=>r.cells.length));
+  // Dec 2026 (speed): every table is read first and the classes are added at the end (adding them between reads made the browser lay out the page again for each cell)
+  const run=()=>{q=false;const W=[];for(const t of window.__qsa(document.getElementById('detail'),'table:not([data-nr])')){const R=[...t.tBodies].flatMap(b=>[...b.rows]);if(!R.length)continue;W.push(()=>{t.dataset.nr='1'});const n=Math.max(...R.map(r=>r.cells.length));
     for(let c=0;c<n;c++){let num=0,all=0;for(const r of R){const x=r.cells[c];if(!x)continue;const tx=(x.innerText||'').replace(/\s+/g,' ').trim();if(!tx)continue;all++;const first=tx.split(' ')[0];if(NUM.test(tx)||(x.children.length<=2&&NUM.test(first)&&/^\d/.test(first)&&!/[a-z]{4,}/i.test(tx.replace(/(sets?|games?|wins?)/ig,''))))num++}
-      if(all&&num/all>=.8){for(const r of R){const x=r.cells[c];if(x)x.classList.add('nr')}const h=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(h&&h.cells[c]&&h.cells.length===n)h.cells[c].classList.add('nr')}}}};
+      if(all&&num/all>=.8)W.push(()=>{for(const r of R){const x=r.cells[c];if(x)x.classList.add('nr')}const h=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(h&&h.cells[c]&&h.cells.length===n)h.cells[c].classList.add('nr')})}}
+    W.forEach(f=>f())};
   const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(run)}});const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tshare]');if(b)tsShare(b.dataset.tshare)});
 // rev307: search: teams, players, brawlers and maps; type / anywhere to open it
@@ -9471,7 +9476,7 @@ function tsPair(){const A=ddBuild(sel.a,'a','A',false),B=ddBuild(sel.b,'b','B',f
   let body='';
   if(k==='overview'){
     const two=f=>`<div class="u-grid2">${DD.map((D,i)=>f(D,CC[i])).join('')}</div>`;
-    body=nxTop(DD.map(D=>D.team),t=>(DD.find(D=>D.team===t)||{}).items0)+two(D=>dwChart(D.items0,D.team,1))+two((D,C)=>`<section class="u-panel"><header><span class="u-hd">${logo(D.team,'l20')} Most picked · ${esc(D.team)}</span> <button type="button" class="u-lnk" data-tss="brawlers">See all →</button></header>${tsBrRows(C,both,8,SHOWKD?kdIndex(D.items0,true):null)}</section>`)
+    body=nxTop(DD.map(D=>D.team),t=>(DD.find(D=>D.team===t)||{}).items0)+two((D,C)=>{const its=(D.items0||[]).filter(x=>!x.s&&x.win!==.5),L=logo(D.team,'l20')+esc(D.team);return `<div class="kx-pcol">${kxLine(D.items0,D.team,L)}${kxRadar(D.team,D,its,C,{lbl:L})}</div>`})+two((D,C)=>`<section class="u-panel"><header><span class="u-hd">${logo(D.team,'l20')} Most picked · ${esc(D.team)}</span> <button type="button" class="u-lnk" data-tss="brawlers">See all →</button></header>${tsBrRows(C,both,8,SHOWKD?kdIndex(D.items0,true):null)}</section>`)
       +`<p class="u-note" style="margin:-6px 0 0"><span class="hlb-k">Gold frame</span> = brawler picked by both teams</p>`
       +two((D,C)=>`<section class="u-panel"><header><span class="u-hd">${logo(D.team,'l20')} Best duos · ${esc(D.team)}</span></header>${tsDuoRows(C,6,SHOWKD?kdIndex(D.items0,true):null)}</section>`)
       +`<section class="u-panel"><header>All maps <small>by mode · win rate of each team · pick maps in the side panel to filter the page</small></header>${tsMaps(CC,names)}</section>`
@@ -9487,8 +9492,8 @@ function tsPair(){const A=ddBuild(sel.a,'a','A',false),B=ddBuild(sel.b,'b','B',f
       <div class="u-grid2">${DD.map(D=>`<div>${D.types}</div>`).join('')}</div>`}
   else if(k==='bans')body=bnToggles('Bans of each team','Bans against each team')+`<div class="u-grid6">${DD.map(D=>`<div class="u-g6h">${tsHead(D.team)}</div>`).join('')}${DD.map(D=>bansHTML(D.team,D.cls,D,3)).join('')}</div>`;
   else if(k==='players')body=DD.map(D=>tsHead(D.team)+plCards(D.team,D.key)).join('');
-  else if(k==='comps')body=`<div class="u-tg">${resSeg()}${A.nSingles+B.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${A.nSingles+B.nSingles})</label>`:''}</div>`
-    +DD.map(D=>`<section class="u-panel"><header><span class="u-hd">${logo(D.team,'l20')} ${esc(D.team)}</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header><div class="u-cf"><div class="u-cfg2">${D.selects('Our brawlers','Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div><div class="u-cfb"><span class="u-cfs">${D.summary}</span></div></div>${compRows(D.log,D.team)}</section>`).join('');
+  else if(k==='comps')body=kxCompsPair(DD)+kxEveryTabs(DD)+`<div class="u-tg">${resSeg()}${A.nSingles+B.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${A.nSingles+B.nSingles})</label>`:''}</div>`
+    +[DD[KXET]||A].map(D=>`<section class="u-panel"><header><span class="u-hd">${logo(D.team,'l20')} ${esc(D.team)}</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header><div class="u-cf"><div class="u-cfg2">${D.selects('Our brawlers','Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div><div class="u-cfb"><span class="u-cfs">${D.summary}</span></div></div>${compRows(D.log,D.team)}</section>`).join('');
   else if(k==='results')body=`<div class="u-blk uxres">${groupTab()}</div>`;
   else body=`<div class="u-blk uxdr">${draftsTab()}</div>`;
   return `<div class="u-ts">${rivBanner()}${hero}${sub}${body}<p class="foot">Picks and wins count sets (single games and draws excluded). Win rate = wins / picks. With few sets the percentages swing a lot.</p></div>`}
@@ -9505,7 +9510,7 @@ function tsPool(pt,label,cls,D,o){const C=tsAgg(D.items0),{pc,col,bar,top,row,no
   if(k==='overview'){
     const tm=top(C.TM).sort((a,b)=>b.w/b.n-a.w/a.n).map((e,i)=>row(i+1,logo(e.k,'u-lg'),esc(e.k),e.n,e.w,bar(e.w,e.n))).join('')||none;
     const BS=bnSum(true,false);
-    body=nxPoolNote(pt,D.items0)+nxTop(pt,t=>(D.items0||[]).filter(x=>(x.team||x.myTeam)===t))+dwChart(D.items0,'')+`<div class="u-grid3"><section class="u-panel"><header>Most picked brawlers <button type="button" class="u-lnk" data-tss="brawlers">See all ${Object.keys(C.B).length} →</button></header>${tsBrRows(C,null,8,SHOWKD?kdIndex(D.items0,true):null)}</section>
+    body=nxPoolNote(pt,D.items0)+nxTop(pt,t=>(D.items0||[]).filter(x=>(x.team||x.myTeam)===t))+(()=>{const its=(D.items0||[]).filter(x=>!x.s&&x.win!==.5);return `<div class="kx-mid">${kxLine(D.items0,'')}${kxRadar('',D,its,C,{bc:bnSum(false,false)})}</div>${kxMaps(its,C)}`})()+`<div class="u-grid3"><section class="u-panel"><header>Most picked brawlers <button type="button" class="u-lnk" data-tss="brawlers">See all ${Object.keys(C.B).length} →</button></header>${tsBrRows(C,null,8,SHOWKD?kdIndex(D.items0,true):null)}</section>
       <section class="u-panel"><header>Best duos <button type="button" class="u-lnk" data-tss="brawlers">See all →</button></header>${tsDuoRows(C,8,SHOWKD?kdIndex(D.items0,true):null)}</section>
       <section class="u-panel"><header>Teams <small>win rate in the period</small></header>${tm}</section></div>
       <section class="u-panel"><header>All maps <small>by mode · the selected teams together · pick maps in the side panel to filter the page</small></header>${tsMaps([C],[label])}</section>
@@ -9519,7 +9524,7 @@ function tsPool(pt,label,cls,D,o){const C=tsAgg(D.items0),{pc,col,bar,top,row,no
       <div class="scroll pds u-pds">${brRows(D.combos,SHOWKD?kdIndex(D.items0,o.own):null)}</div></div><div class="pdcol u-tycol"><div class="scroll pds">${D.types}</div></div></div>${D.np}`;
   else if(k==='bans')body=bnToggles('Bans of the selected teams','Bans against them')+bansHTML(label,cls,D,2,bnSum(bnSubj==='own',bnKind==='trio'));
   else if(k==='players')body=pt.map(t=>tsHead(t)+plCards(t,'pl:'+t,D.LU)).join(''); // the lineup filter of the selected teams (hero) decides which sets each team counts
-  else if(k==='comps')body=`<section class="u-panel"><header><span class="u-hd">Comps</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header>
+  else if(k==='comps')body=kxComps('',D.items0)+`<section class="u-panel"><header><span class="u-hd">Comps</span><small>${esc(D.logTitle.replace(/^Comps · /,''))}</small></header>
     <div class="u-cf"><div class="u-cfg2">${D.selects('Their brawlers'.replace('Their','Our'),'Their brawlers')}</div><div class="u-cfg2">${D.tsel('Our types','Their types')}</div>
       <div class="u-cfb">${resSeg()}${D.nSingles||!showSingles?`<label class="chk"><input type="checkbox" data-sgl="1"${showSingles?' checked':''}> Show single games (${D.nSingles})</label>`:''}<span class="u-cfs">${D.summary}</span></div></div>${compRows(D.log,null)}</section>`;
   else if(k==='results')body=`<div class="u-blk uxres">${groupTab()}</div>`;
@@ -11228,7 +11233,7 @@ function kxHero(team,D,isOv){const C=tsAgg(D.items0),RK=tsRank(team),reg=REGION[
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kxsum]');if(!b)return;KXSUM=b.dataset.kxsum;try{localStorage.setItem('tvt:tssum',KXSUM)}catch(er){}renderDetail()});
 
 // Overview: sets + games win rate by day / week (click a point = open that day in Match Selector, like the bars)
-function kxLine(items,team){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),wk=DWM==='week',DD={};
+function kxLine(items,team,lbl){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),wk=DWM==='week',DD={};
   for(const x of its){const k=wk?dwMon(x.d):x.d;const e=DD[k]||(DD[k]={d:k,f:x.d,n:0,w:0,gw:0,gl:0});e.n++;if(x.win===1)e.w++;if(x.d<e.f)e.f=x.d;const g=String(x.sc||'').split('-').map(Number);if(g.length===2&&!isNaN(g[0])&&!isNaN(g[1])){e.gw+=g[0];e.gl+=g[1]}}
   const L=Object.values(DD).sort((a,b)=>a.d<b.d?-1:1);if(!L.length)return '';
   const W=1040,H=300,pl=44,pr=30,pt=26,pb=44,cw=(W-pl-pr)/Math.max(1,L.length-1),X=i=>L.length===1?(pl+W-pr)/2:pl+cw*i,Y=p=>pt+(1-p)*(H-pt-pb);
@@ -11246,30 +11251,35 @@ function kxLine(items,team){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),wk
       <title>${wk?'Week of ':''}${fmtDate(e.d)} · sets ${e.w}W ${e.n-e.w}L (${p}%) · games ${e.gw}W ${e.gl}L (${gp}%) · click to open ${wk?'its first day':'this day'} in Match Selector</title></g>`});
   const ok=L.filter(e=>e.n>=3),best=ok.slice().sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n)[0],worst=ok.slice().sort((a,b)=>a.w/a.n-b.w/b.n||b.n-a.n)[0],u=wk?'week':'day';
   const fd=e=>e?`${fmtDate(e.d).replace(/ \d{4}$/,'')} (${kxPc(e.w,e.n)}%, ${plural(e.n,'set')})`:'–';
-  return `<section class="kx-box kx-chart"><header class="kx-h">Win rate by ${u}<span class="kx-leg"><span><i class="kx-la"></i>Sets win rate</span><span><i style="background:#4ade80"></i>Games win rate</span><span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></span></header>
+  return `<section class="kx-box kx-chart"><header class="kx-h">${lbl?`<span class="kx-tl">${lbl}</span>`:''}Win rate by ${u}<span class="kx-leg"><span><i class="kx-la"></i>Sets win rate</span><span><i style="background:#4ade80"></i>Games win rate</span><span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></span></header>
     <svg class="kx-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg>
     <div class="kx-foot"><div>Best ${u}: <b>${fd(best)}</b></div><div>Worst ${u}: <b>${fd(worst)}</b></div><div>Sets per ${u} played: <b>${(its.length/L.length).toFixed(1)}</b></div></div></section>`}
 // Draft win-conditions & counters: only numbers we really have, each with where it comes from
-function kxRadar(team,D,its,C){const MD={};for(const x of its){const m=modeOfMap(x.map);if(!m)continue;const e=MD[m]||(MD[m]={n:0,w:0});e.n++;if(x.win===1)e.w++}
+function kxRadar(team,D,its,C,o){o=o||{};const MD={};for(const x of its){const m=modeOfMap(x.map);if(!m)continue;const e=MD[m]||(MD[m]={n:0,w:0});e.n++;if(x.win===1)e.w++}
   const modes=Object.entries(MD).filter(([,e])=>e.n>=3).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n);
   const lab=p=>p>=55?['Strong','#4ade80']:p>=45?['Average','#a8a4c8']:['Weak','#f87171'];
   const mbox=modes.map(([m,e])=>{const p=kxPc(e.w,e.n),[l,c]=lab(p),mi=IMGS['mode'+mkey(m)];return `<div class="kx-rm"><div class="kx-rmt">${mi?`<img src="${mi}" alt="">`:''}${esc(m)}</div><b style="color:${c}">${p}%</b><small>${l} · ${e.w}W ${e.n-e.w}L</small></div>`}).join('');
-  let BC={T:{},tot:0};try{BC=bnCalc(team,D,false,false)}catch(e){}const bn=Object.entries(BC.T).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  let BC={T:{},tot:0};try{BC=o.bc||bnCalc(team,D,false,false)}catch(e){}const bn=Object.entries(BC.T).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const VS={};for(const x of its)for(const b of (x.theirs||[]).filter(Boolean)){const e=VS[b]||(VS[b]={k:b,n:0,w:0});e.n++;if(x.win===1)e.w++}
   const hard=Object.values(VS).filter(e=>e.n>=5).sort((a,b)=>a.w/a.n-b.w/b.n||b.n-a.n).slice(0,3);
   const weak=Object.values(C.MP).filter(e=>e.n>=4).sort((a,b)=>a.w/a.n-b.w/b.n||b.n-a.n)[0];let wl=0;if(weak)try{wl=p3Level(p3Get(P3K(weak.k,'')))}catch(e){}
-  const lvT=['not prepared','half done','prepared'],ban=hard.find(h=>!bn.some(([k])=>k===h.k))||hard[0];
+  const MY={};for(const x of its)for(const b of (x.mine||[]).filter(Boolean)){const e=MY[b]||(MY[b]={k:b,n:0,w:0});e.n++;if(x.win===1)e.w++}
+  // Dec 2026 (Hugo's pick): read as the rival -> their strongest brawlers (played a lot and won a lot), 10+ sets
+  const strong=Object.values(MY).filter(e=>e.n>=10&&e.w/e.n>.5).sort((a,b)=>(b.w+2)/(b.n+4)-(a.w+2)/(a.n+4)||b.n-a.n).slice(0,3);
+  const lvT=['not prepared','half done','prepared'],ban=strong[0];
   const tile=(img,name,sub)=>`<div class="kx-rb">${img}<div><b>${esc(name)}</b>${sub}</div></div>`;
   const rec=[weak?`<b>${esc(weak.k)}</b> is the weakest map: ${kxPc(weak.w,weak.n)}% in ${weak.n} sets · Draft prep: <b>${lvT[wl]}</b> <button type="button" class="kx-lnk" data-wsprep="${esc(weak.k)}">Open in Draft prep →</button>`:'',
-    ban?`Ban to consider: <b>${esc(ban.k)}</b> (they win ${kxPc(ban.w,ban.n)}% of ${ban.n} sets against it)`:'',
+    ban?`Ban against them: <b>${esc(ban.k)}</b> (they win ${kxPc(ban.w,ban.n)}% of the ${ban.n} sets they pick it)`:'',
     modes.length>1?`Strongest mode: <b>${esc(modes[0][0])}</b> (${kxPc(modes[0][1].w,modes[0][1].n)}%) · weakest: <b>${esc(modes[modes.length-1][0])}</b> (${kxPc(modes[modes.length-1][1].w,modes[modes.length-1][1].n)}%)`:''].filter(Boolean);
-  return `<section class="kx-box kx-radar"><header class="kx-h">Draft win-conditions &amp; counters</header>
+  return `<section class="kx-box kx-radar"><header class="kx-h">${o.lbl?`<span class="kx-tl">${o.lbl}</span>`:''}Draft win-conditions &amp; counters</header>
     <span class="kx-lab">Set win rate by mode</span>${mbox?`<div class="kx-rms">${mbox}</div>`:'<p class="kx-src">No mode with 3+ sets.</p>'}
     <p class="kx-src">From <b>${plural(its.length,'set')}</b> of the period · Strong = 55%+, Weak = under 45% · modes with 3+ sets</p>
     <span class="kx-lab">What rivals ban against them</span>${bn.length?`<div class="kx-rr">${bn.map(([k,n])=>tile(bimg(k,'kx-ri'),k,`${n}× · ${kxPc(n,BC.tot)}% of drafts`)).join('')}</div>`:'<p class="kx-src">No bans known for these sets.</p>'}
     <p class="kx-src">Bans of the rivals in <b>${BC.tot}</b> sets / saved drafts with known bans</p>
     <span class="kx-lab">Hardest brawlers to face</span>${hard.length?`<div class="kx-rr">${hard.map(e=>tile(bimg(e.k,'kx-ri'),e.k,`<span style="color:${kxCol(kxPc(e.w,e.n))};font-weight:700">${kxPc(e.w,e.n)}% WR</span> · ${plural(e.n,'set')}`)).join('')}</div>`:'<p class="kx-src">No rival brawler with 5+ sets yet.</p>'}
     <p class="kx-src">Their set win rate when the rival picked it · 5+ sets</p>
+    <span class="kx-lab">What to ban against them</span>${strong.length?`<div class="kx-rr">${strong.map(e=>tile(bimg(e.k,'kx-ri'),e.k,`<span style="color:${kxCol(kxPc(e.w,e.n))};font-weight:700">${kxPc(e.w,e.n)}% WR</span> · picked in ${plural(e.n,'set')}`)).join('')}</div>`:'<p class="kx-src">None of their picks wins more than half of 10+ sets.</p>'}
+    <p class="kx-src">Their own picks that win the most · 10+ sets and over 50%</p>
     ${rec.length?`<div class="kx-rec"><span class="kx-lab">Quick recommendations</span>${rec.map(r=>`<div>• ${r}</div>`).join('')}</div>`:''}</section>`}
 function kxMaps(its,C){const lvT=['NOT PREPARED','HALF DONE','PREPARED'];
   const L=Object.values(C.MP).filter(e=>e.n>=3).sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,6);if(!L.length)return '';
@@ -11338,8 +11348,8 @@ function kxComps(team,items){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),G
     return `<div class="kx-crow"><span class="kx-crk${i===0?' r1':''}">#${i+1}</span><div class="kx-cbr">${e.br.map((b,j)=>{const pn=top(e.pl[j]);return `<div>${bimg(b,'')}<b>${esc(b)}</b><small>${esc(pn?pn[0]:'')}</small></div>`}).join('')}</div>
       <div class="kx-cmap">${mimg(pm[0],'')}<div><span class="kx-lab">Most played map</span><b>${esc(pm[0])}</b><small>${esc(modeOfMap(pm[0])||'')} · ${pm[1]} of ${plural(e.n,'set')}${nm>1?` · ${nm} maps`:''}</small></div></div>
       <div class="kx-cst"><span class="kx-lab">Stats</span><div><b style="color:${kxCol(p)}">${p}%</b> win rate (${e.w}W · ${e.n-e.w}L)</div><small>${plural(e.n,'set')} played</small></div>
-      <div class="kx-cst"><span class="kx-lab">Types</span><small>${e.br.map(b=>esc(kxTy(typeOf(b)))).join(' · ')}</small></div>
-      <div class="kx-cact"><button type="button" class="kx-load" data-kxload="${esc(e.br.join('|'))}" data-kxmap="${esc(pm[0])}" data-kxteam="${esc(team)}">⚡ Load in Draft</button><button type="button" class="kx-tg" data-kxco="${esc(e.k)}">${op?'Hide sets ▴':'View sets ▾'}</button></div></div>
+      <div class="kx-cst"><span class="kx-lab">Types</span><small>${e.br.map(b=>esc(kxTy(typeOf(b)))).join(' · ')}</small>${team?'':(()=>{const T={};e.items.forEach(x=>{const t=x.team||x.myTeam;if(t)T[t]=(T[t]||0)+1});const tl=Object.entries(T).sort((a,b)=>b[1]-a[1]);e.tt=tl.length?tl[0][0]:'';return `<div class="kx-ctm" title="Played by">${tl.map(([t,n])=>`<span title="${esc(t)} · ${plural(n,'set')}">${logo(t,'l20')}</span>`).join('')}</div>`})()}</div>
+      <div class="kx-cact"><button type="button" class="kx-load" data-kxload="${esc(e.br.join('|'))}" data-kxmap="${esc(pm[0])}" data-kxteam="${esc(team||e.tt||'')}">⚡ Load in Draft</button><button type="button" class="kx-tg" data-kxco="${esc(e.k)}">${op?'Hide sets ▴':'View sets ▾'}</button></div></div>
       ${op?`<div class="kx-copen"><span class="kx-lab">The ${plural(e.n,'set')} with this comp</span>${compRows(e.items,team,true)}</div>`:''}`}).join('');
   return `<div class="kx-k4"><div class="kx-box"><span class="kx-lab">Different comps</span><b class="kx-big">${all.length}</b><span class="kx-src">in ${plural(its.length,'set')} · the same 3 brawlers rarely repeat</span></div>
     <div class="kx-box"><span class="kx-lab">Comps played 2+ times</span><b class="kx-big">${rep.length}</b><span class="kx-src">${plural(rep.reduce((a,e)=>a+e.n,0),'set')} with a repeated comp</span></div>
@@ -11411,6 +11421,22 @@ function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(
     <div class="kx-cbar"><input type="search" class="dr-input" data-dsq value="${esc(DS.q||'')}" placeholder="Search brawler…" autocomplete="off"><span class="kx-chips"><button type="button" class="kx-chip${DS.ty?'':' on'}" data-kxty="">All</button>${TY.map(t=>`<button type="button" class="kx-chip${DS.ty===t?' on':''}" data-kxty="${t}">${esc(kxTy(t))}</button>`).join('')}</span></div>
     <div class="kx-pool">${pool||'<p class="msg">No brawler matches.</p>'}</div></div>
    <details class="dz-log"${DS.phase==='done'?' open':''}><summary>What happened (${DS.log.length})</summary>${DS.log.map(x=>`<p>${x}</p>`).join('')}</details></section>`}
+
+// ===== 14 Dec list, step 3: Comps with 2 teams = "Comps played 2+ times" of each team side by side; the set list of one team at a time (tabs) =====
+let KXET=0;
+function kxCompsCol(team,items){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),G={};
+  for(const x of its){const L=(x.mine||[]).filter(Boolean);if(L.length<3)continue;const br=L.slice().sort(),k=br.join(' + ');const e=G[k]||(G[k]={k,br,n:0,w:0,maps:{}});e.n++;if(x.win===1)e.w++;e.maps[x.map]=(e.maps[x.map]||0)+1}
+  const L=Object.values(G).filter(e=>e.n>=2).sort(KXCS==='wr'?(a,b)=>b.w/b.n-a.w/a.n||b.n-a.n:(a,b)=>b.n-a.n||b.w/b.n-a.w/a.n),shown=KXCN?L:L.slice(0,6);
+  const rows=shown.map((e,i)=>{const pm=Object.entries(e.maps).sort((a,b)=>b[1]-a[1])[0][0],p=kxPc(e.w,e.n);
+    return `<div class="kx2-r"><b class="kx2-rk">#${i+1}</b><span class="kx2-br">${e.br.map(b=>`<span title="${esc(b)}">${bimg(b,'')}</span>`).join('')}</span><span class="kx2-m">${mimg(pm,'')}<span><b>${esc(pm)}</b><small>${esc(modeOfMap(pm)||'')}</small></span></span><span class="kx2-s"><b style="color:${kxCol(p)}">${p}%</b><small>${e.w}W ${e.n-e.w}L · ${plural(e.n,'set')}</small></span><button type="button" class="kx-load" data-kxload="${esc(e.br.join('|'))}" data-kxmap="${esc(pm)}" data-kxteam="${esc(team)}">⚡ Load in Draft</button></div>`}).join('');
+  return {n:L.length,its:its.length,h:`<div class="kx2-col"><div class="kx2-th">${logo(team,'l28')}<b>${esc(team)}</b><small>${plural(L.length,'comp')} · ${plural(its.length,'set')}</small></div>${rows||'<p class="msg u-none">No comp played 2+ times.</p>'}</div>`}}
+function kxCompsPair(DD){const C=DD.map(D=>kxCompsCol(D.team,D.items0)),mx=Math.max(...C.map(c=>c.n));
+  return `<section class="kx-box kx-cps kx2"><header class="kx-h">Comps played 2+ times · compared</header>
+    <div class="kx-cbar"><span class="kx-chips kx-sort"><span class="kx-lab">Sort</span><button type="button" class="kx-chip${KXCS==='sets'?' on':''}" data-kxcs="sets">Sets played</button><button type="button" class="kx-chip${KXCS==='wr'?' on':''}" data-kxcs="wr">Win rate</button></span></div>
+    <div class="kx2-g">${C[0].h}<div class="kx2-vs">VS</div>${C[1].h}</div>
+    ${mx>6?`<div class="kx-more"><button type="button" class="kx-tg" data-kxcn>${KXCN?'▴ Show the top 6':'▾ Show all'}</button></div>`:''}</section>`}
+function kxEveryTabs(DD){if(KXET>=DD.length)KXET=0;return `<div class="kx2-tabs" role="tablist"><span class="kx-lab">Every set</span>${DD.map((D,i)=>`<button type="button" role="tab" aria-selected="${i===KXET}" class="${i===KXET?'on':''}" data-kxet="${i}">${logo(D.team,'l20')}${esc(D.team)}</button>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kxet]');if(!b)return;KXET=+b.dataset.kxet;renderDetail()});
 // ===== 14 Dec list, step 1 (Hugo, 16 Dec 2026): team dropdowns =====
 // One dropdown for choosing a team: Next match (Team, Rival) and Draft prep (Rival).
 // The list opens under the button, with a search box; Esc or a click outside closes it.
@@ -17463,4 +17489,28 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-b.on{bo
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-gap{opacity:.5;font-size:12px}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-t{font-size:12px;opacity:.6;margin-left:8px}
 html body #detail .mxb-h .mxb-tt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* step 3: 2 teams in Team Stats Overview = the one-team chart and win-conditions, one column per team */
+.kx-pcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+.kx-pcol .kx-chart,.kx-pcol .kx-radar{margin:0}
+.kx-h .kx-tl{display:inline-flex;align-items:center;gap:6px;margin-right:10px;padding-right:10px;border-right:1px solid rgba(255,255,255,.16)}
+.kx-h .kx-tl img{width:20px;height:20px;object-fit:contain}
+/* Comps with 2 teams */
+.kx2-g{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:12px}
+.kx2-vs{align-self:center;text-align:center;font-weight:700;color:#77738a;letter-spacing:.14em}
+.kx2-th{display:flex;align-items:center;gap:10px;padding:6px 0 10px;border-bottom:2px solid #f4aa0b;margin-bottom:6px}
+.kx2-th b{font-size:17px}.kx2-th small{margin-left:auto;color:#9a96ad}
+.kx2-r{display:flex;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
+.kx2-rk{width:30px;color:#f4aa0b;flex:none}
+.kx2-br{display:flex;gap:4px;flex:none}.kx2-br img{width:40px;height:40px}
+.kx2-m{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.kx2-m img{width:26px;height:38px;object-fit:cover}
+.kx2-m>span{display:flex;flex-direction:column;min-width:0}.kx2-m b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kx2-m small{font-size:11px;color:#9a96ad}
+.kx2-s{display:flex;flex-direction:column;align-items:center;width:110px;flex:none}.kx2-s b{font-size:18px}.kx2-s small{font-size:11px;color:#9a96ad}
+.kx2 .kx-load{flex:none}
+.kx2-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.kx2-tabs .kx-lab{margin-right:6px}
+.kx2-tabs button{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid rgba(255,255,255,.16);border-radius:0;color:#ece8f4;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;cursor:pointer}
+.kx2-tabs button:hover{border-color:rgba(255,255,255,.4)}
+.kx2-tabs button.on{border-color:#f4aa0b;color:#f4aa0b;background:rgba(244,170,11,.1)}
+.kx-ctm{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 </style>
