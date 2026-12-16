@@ -11397,7 +11397,9 @@ function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(
   const side=me=>{const ns=(me?pos[0]:pos[1]).slice().sort((a,b)=>a-b);return `<div class="kx-side ${me?'b':'r'}"><div class="kx-bans">${bans(me)}</div><div class="kx-pks">${ns.map(n=>card(n,me)).join('')}</div></div>`};
   const steps=[['BANS',null],['PICK 1',[1]],['PICK 2-3',[2,3]],['PICK 4-5',[4,5]],['PICK 6',[6]]].map(([l,ns])=>{const on=ns?(DS.phase==='picks'&&nx&&ns.includes(nx.n)):DS.phase==='bans',done=ns?ns.every(n=>d.picks[n-1]):DS.phase!=='bans';return `<span class="${on?'on':done?'dn':''}">${l}</span>`}).join('<i>→</i>');
   const turn=DS.phase==='bans'?`<b class="b">YOUR BANS</b> · choose 3 below (${DS.myBans.length}/3)${DS.myBans.length===3?' <button type="button" class="kx-load" data-dslock>Lock bans</button>':''}`:DS.phase==='done'||!nx?'<b>DRAFT FINISHED</b>':DS.busy||nx.who==='bot'?`<b class="r">${tn(DS.opp).toUpperCase()}</b> is picking #${nx.n}…`:`<b class="b">YOUR TURN · PICK ${nx.n}</b>`;
-  const tm=(t,me)=>`<div class="kx-dtm${me?'':' r'}">${me?dsLogo(t):''}<div><b>${t?esc(t):me?'You':'Meta bot'}</b><small>${me?'YOU · BLUE':'BOT · '+esc(DS.diff.toUpperCase())+' · RED'}${(meFirst===me)?' · 1ST PICK':''}</small></div>${me?'':dsLogo(t)}</div>`;
+  // 14 Dec list, Hugo's pick B: the settings live in the draft header (team names and map are dropdowns, bot level and 1st pick here too)
+  const seg=(at,L,cur)=>`<span class="kx-seg">${L.map(([k,l])=>`<button type="button" ${at}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</span>`;
+  const tm=(t,me)=>`<div class="kx-dtm${me?'':' r'}">${me?dsLogo(t):''}<div><button type="button" class="kx-dd" data-tdd="${me?'dsme':'dsopp'}" title="${me?'Your team':'The team the bot drafts like'}"><b>${t?esc(t):me?'You':'Meta bot'}</b><i>▾</i></button><small>${me?'YOU · BLUE':'BOT · RED'}${(meFirst===me)?' · 1ST PICK':''}${me?'':seg('data-dsdiff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],DS.diff)}</small></div>${me?'':dsLogo(t)}</div>`;
   const tq=t=>{const o=t?MS.T[t]:null;return `<div><span class="kx-lab">${t?esc(t):'Meta'} here</span><strong style="color:${o&&o.n?kxCol(kxPc(o.w,o.n)):'#77738a'}">${o&&o.n?kxPc(o.w,o.n)+'%':'–'}</strong>${o&&o.n?`${o.w}W ${o.n-o.w}L · ${plural(o.n,'set')}`:t?'no sets on this map':''}</div>`};
   const sq=(DS.myBans.length||d.picks.some(Boolean))?(()=>{const q1=dsQuality('me'),q2=dsQuality('bot');return `<div class="kx-why"><span class="kx-lab">Why the % moves</span>${dsSide('me').length?`<div><i style="color:#4ade80">▲</i>Your picks: ${dsSide('me').map(esc).join(' + ')}${q1!=null?` (pick score ${Math.round(100*q1)})`:''}</div>`:''}${dsSide('bot').length?`<div><i style="color:#f87171">▼</i>Bot picks: ${dsSide('bot').map(esc).join(' + ')}${q2!=null?` (pick score ${Math.round(100*q2)})`:''}</div>`:''}</div>`})():'';
   const sgH=!DS.sug?'':!myTurn?`<p class="kx-src">${DS.phase==='done'?'Draft finished · open <b>What happened</b> below to see why the bot picked each brawler.':'Suggestions appear on your turn.'}</p>`:`<div class="kx-sg3">${sug.map(x=>`<button type="button" class="kx-sg" data-dsb="${esc(x.name)}"><span class="kx-sgt">${kxBig(x.name,'')}<span><b>${esc(x.name)}</b>${x.p!=null?`<span class="kx-sgp" style="color:${x.p>=pa?'#4ade80':'#f87171'}">${x.p}%</span> <small>if picked</small>`:''}</span></span><small>${(x.info||[]).slice(0,2).map(c=>esc(c[0])+' '+esc(c[1])).join('<br>')}</small></button>`).join('')}</div>`;
@@ -11405,10 +11407,14 @@ function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(
   const pool=drNames().filter(n=>(!q||n.toLowerCase().includes(q))&&(!DS.ty||typeOf(n)===DS.ty)).map(n=>({n,c:MS.B[mkey(n)]||{n:0,w:0}}))
     .sort((a,b)=>(plan.has(mkey(b.n))-plan.has(mkey(a.n)))||(rec.has(b.n)-rec.has(a.n))||b.c.n-a.c.n||(a.n<b.n?-1:1))
     .map(({n,c})=>{const u=used[mkey(n)]&&!(DS.phase==='bans'&&DS.myBans.includes(n)),mb=DS.phase==='bans'&&DS.myBans.includes(n),p=c.n?kxPc(c.w,c.n):null;
-      return `<button type="button" class="kx-pb${u?' x':mb?' mb':plan.has(mkey(n))?' plan':rec.has(n)?' rec':''}" data-dsb="${esc(n)}" title="${esc(n)}"${u?' disabled':''}>${kxBig(n,'')}<b>${esc(n)}</b><small style="color:${p==null?'#77738a':kxCol(p)}">${p==null?'–':p+'%'}<span> · ${c.n}</span></small></button>`}).join('');
+      return `<button type="button" class="kx-pb${u?' x':mb?' mb':plan.has(mkey(n))?' plan':rec.has(n)?' rec':''}" data-dsb="${esc(n)}" title="${esc(n)}"${u?' disabled':''}>${bimg(n,'')}<b>${esc(n)}</b><small style="color:${p==null?'#77738a':kxCol(p)}">${p==null?'–':p+'%'}<span> · ${c.n}</span></small></button>`}).join('');
   const pl=DS.plan&&DS.plan.length?`<div class="kx-plan"><b>PRACTISING A COMP FROM TEAM STATS</b>${DS.plan.map(b=>bimg(b,'')).join('')}<span>${DS.plan.map(esc).join(' + ')}${DS.planT?' · '+esc(DS.planT)+'\'s comp':''}${DS.planM?' · '+esc(DS.planM):''}</span><span class="kx-mut">marked in green below · the bot does not know your plan</span><button type="button" class="kx-tg" data-kxplanx>✕</button></div>`:'';
-  return `<section class="panel kx-sim">${drSubHTML()}<div class="kx-box kx-set"><div class="ds-setup">${setupIn}</div></div>${pl}
-   <div class="kx-dban">${tm(DS.me,true)}<div class="kx-dc"><div class="kx-dmp">${mi?`<img src="${mi}" alt="">`:''}${esc(DS.map).toUpperCase()}${md?' · '+esc(md).toUpperCase():''}</div><div class="kx-steps">${steps}</div><div class="kx-turn">${turn}</div></div>${tm(DS.opp,false)}</div>
+  // top 10 next to the draft (Hugo: see more than 3 suggestions without scrolling)
+  let s10=[];if(DS.sug&&myTurn){if(DS.phase==='bans')s10=dsScores('ban',DS.me,DS.opp,[],[]).filter(x=>!DS.myBans.includes(x.name)).slice(0,10);
+    else{s10=dsScores('pick',DS.me,DS.opp,dsSide('me'),dsSide('bot')).filter(x=>!used[mkey(x.name)]).slice(0,10);const k=nx.n-1;for(const x of s10){const o=sug.find(y=>y.name===x.name);if(o&&o.p!=null){x.p=o.p;continue}d.picks[k]=x.name;x.p=Math.round(100*dsProb().p);d.picks[k]=''}}}
+  const s10H=`<aside class="kx-box kx-s10"><header class="kx-h kx-h2">${DS.phase==='bans'?'Top 10 bans':'Top 10 picks'}</header><small class="kx-s10s">${DS.phase==='bans'?'best bans now':'win chance if picked'}</small>${!DS.sug?'<p class="kx-src">Suggestions off</p>':!myTurn?`<p class="kx-src">${DS.phase==='done'?'Draft finished':'On your turn'}</p>`:s10.map((x,i)=>`<button type="button" class="kx-s1" data-dsb="${esc(x.name)}" title="${esc(x.name)}"><i>${i+1}</i>${bimg(x.name,'')}<span><b>${esc(x.name)}</b>${x.p!=null?`<em style="color:${x.p>=pa?'#4ade80':'#f87171'}">${x.p}%</em>`:''}</span></button>`).join('')}</aside>`;
+  return `<section class="panel kx-sim">${drSubHTML()}${pl}
+   <div class="kx-dban">${tm(DS.me,true)}<div class="kx-dc"><button type="button" class="kx-dmp kx-dd" data-tdd="dsmap" title="Map">${mi?`<img src="${mi}" alt="">`:''}${esc(DS.map).toUpperCase()}${md?' · '+esc(md).toUpperCase():''}<i>▾</i></button><div class="kx-steps">${steps}</div><div class="kx-turn">${turn}</div><div class="kx-hset"><span class="kx-lab">1st pick</span>${seg('data-dsfirst',[['me','You'],['bot','Bot'],['rand','Coin toss']],DS.first)}<button type="button" class="kx-load" data-dsstart>↺ New draft</button></div></div>${tm(DS.opp,false)}</div>
    <div class="kx-dg">${side(true)}
     <div class="kx-box kx-an"><div class="kx-mapb">${mimg(DS.map,'kx-mpi')}<div class="kx-mt"><span class="kx-lab">Map</span><b class="kx-mnm">${esc(DS.map)}</b><div>${mi?`<img src="${mi}" alt="" class="kx-mdi">`:''}${esc(md||'')}</div>${tq(DS.me)}${tq(DS.opp)}</div></div>
      <header class="kx-h kx-h2">Win probability</header><div class="kx-pp"><span class="b">${pa}%</span><span class="r">${100-pa}%</span></div><div class="kx-pbar"><i style="width:${pa}%"></i><i></i></div>
@@ -11416,7 +11422,7 @@ function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(
      <p class="kx-src">Teams' results on this map + how good each side's picks are (same model as before).</p>
      <div class="kx-sgh"><span class="kx-lab">${DS.phase==='bans'?'Suggested bans':'Suggested next picks'}</span><label class="ds-tg"><input type="checkbox" data-dssug${DS.sug?' checked':''}> Show</label></div>${sgH}${sq}
      <div class="kx-acts"><button type="button" class="btn quiet" data-dsundo${DS.hist.length&&!DS.busy?'':' disabled'}>↶ Undo</button><button type="button" class="btn quiet" data-dsstart>↺ Restart</button></div></div>
-    ${side(false)}</div>
+    ${side(false)}${s10H}</div>
    <div class="kx-box kx-poolw"><header class="kx-h kx-h2">${DS.phase==='bans'?'Choose 3 bans':'Brawlers'}<small>number = win rate of the brawler on ${esc(DS.map)} · sets (all teams in the period)</small></header>
     <div class="kx-cbar"><input type="search" class="dr-input" data-dsq value="${esc(DS.q||'')}" placeholder="Search brawler…" autocomplete="off"><span class="kx-chips"><button type="button" class="kx-chip${DS.ty?'':' on'}" data-kxty="">All</button>${TY.map(t=>`<button type="button" class="kx-chip${DS.ty===t?' on':''}" data-kxty="${t}">${esc(kxTy(t))}</button>`).join('')}</span></div>
     <div class="kx-pool">${pool||'<p class="msg">No brawler matches.</p>'}</div></div>
@@ -11446,16 +11452,20 @@ function tddReg(t){try{return rsRegShort(mxRegOf(t,null))||''}catch(e){return ''
 function tddOpts(k){const off=(M&&M.D&&M.D.off)||[],us=p3Our(),one=t=>({v:t,sub:tddReg(t)});
   if(k==='nmus')return off.map(t=>Object.assign(one(t),{on:t===us}));
   if(k==='nmriv')return off.filter(t=>t!==us).map(t=>Object.assign(one(t),{on:t===NM.riv}));
+  if(k==='dsme')return [{v:'',n:'No team (meta)',on:!DS.me},...dsTeams().map(t=>Object.assign(one(t),{on:t===DS.me}))];
+  if(k==='dsopp')return [{v:'',n:'The meta (all teams)',on:!DS.opp},...dsTeams().filter(t=>t!==DS.me).map(t=>Object.assign(one(t),{on:t===DS.opp}))];
+  if(k==='dsmap')return dsMaps().map(m=>({v:m,n:m,sub:modeOfMap(m)||'',on:m===DS.map,map:1}));
   if(k==='p3riv'){const has=t=>{try{return !!p3Get(P3K(P3.map,t))}catch(e){return false}};
     return [{v:'',n:'General',sub:'all teams',on:!P3.riv},...off.filter(t=>t!==us).map(t=>({v:t,on:t===P3.riv,sub:has(t)?'page started':tddReg(t)}))]}
   return []}
 function tddClose(){TDD.k='';const p=document.getElementById('tddpop');if(p)p.remove();document.querySelectorAll('[data-tdd][aria-expanded="true"]').forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('on')})}
 function tddOpen(b){const k=b.dataset.tdd;if(TDD.k===k){tddClose();return}tddClose();TDD.k=k;b.setAttribute('aria-expanded','true');b.classList.add('on');
   const L=tddOpts(k),r=b.getBoundingClientRect(),p=document.createElement('div');p.id='tddpop';p.setAttribute('role','listbox');
-  p.innerHTML=(L.length>8?`<input class="tdd-q" placeholder="Search a team…" aria-label="Search a team">`:'')+`<div class="tdd-list">${L.map(o=>`<button type="button" role="option" class="tdd-o${o.on?' on':''}" data-tddv="${esc(o.v)}" data-q="${esc((o.n||o.v).toLowerCase())}" aria-selected="${!!o.on}">${o.v?logo(o.v,'l20'):'<span class="tdd-nl"></span>'}<b>${esc(o.n||o.v)}</b>${o.sub?`<small>${esc(o.sub)}</small>`:''}</button>`).join('')||'<p class="tdd-none">No teams</p>'}</div>`;
+  p.innerHTML=(L.length>8?`<input class="tdd-q" placeholder="${k==='dsmap'?'Search a map…':'Search a team…'}" aria-label="Search">`:'')+`<div class="tdd-list">${L.map(o=>`<button type="button" role="option" class="tdd-o${o.on?' on':''}" data-tddv="${esc(o.v)}" data-q="${esc((o.n||o.v).toLowerCase())}" aria-selected="${!!o.on}">${o.map?(mimg(o.v,'tdd-mi')||'<span class="tdd-nl"></span>'):o.v?logo(o.v,'l20'):'<span class="tdd-nl"></span>'}<b>${esc(o.n||o.v)}</b>${o.sub?`<small>${esc(o.sub)}</small>`:''}</button>`).join('')||'<p class="tdd-none">No teams</p>'}</div>`;
   p.style.left=(r.left+scrollX)+'px';p.style.top=(r.bottom+scrollY+4)+'px';p.style.minWidth=Math.max(280,r.width)+'px';document.body.appendChild(p);
   const q=p.querySelector('.tdd-q');if(q)q.focus({preventScroll:true});const on=p.querySelector('.tdd-o.on');if(on)on.scrollIntoView({block:'nearest'})}
 function tddPick(k,v){tddClose();
+  if(k==='dsme'||k==='dsopp'||k==='dsmap'){DS[k.slice(2)==='me'?'me':k.slice(2)==='opp'?'opp':'map']=v;dsSave();drRender();return}
   if(k==='nmus'){store.set('tvt:nmus',v);if(NM.riv===v)NM.riv=''}
   else if(k==='nmriv'){NM.riv=v;nmSave()}
   else if(k==='p3riv'){P3.riv=v;P3.newPage=false;p3Close();p3SaveUI();tddPrepPill()}
@@ -17513,4 +17523,38 @@ html body #detail .mxb-h .mxb-tt{min-width:0;white-space:nowrap;overflow:hidden;
 .kx2-tabs button:hover{border-color:rgba(255,255,255,.4)}
 .kx2-tabs button.on{border-color:#f4aa0b;color:#f4aa0b;background:rgba(244,170,11,.1)}
 .kx-ctm{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+
+/* step 4: Draft. The Save Draft / Suggestion / Practice / Live bar repeats the top menu: hidden (still there for the top menu to use) */
+html body #draftview .dr-sub{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;margin:0!important;padding:0!important;border:0!important}
+/* Practice vs bot, option B: settings in the header */
+.kx-sim .kx-dd{display:inline-flex;align-items:center;gap:8px;background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.35);border-radius:0;padding:0 0 2px;color:inherit;font:inherit;cursor:pointer}
+.kx-sim .kx-dd:hover{border-bottom-color:#f4aa0b}
+.kx-sim .kx-dd i{font-style:normal;color:#f4aa0b;font-size:.6em}
+.kx-sim .kx-dtm .kx-dd{display:flex;margin-bottom:6px}
+.kx-sim .kx-dtm .kx-dd b{font-size:26px;font-weight:700;line-height:1}
+.kx-sim .kx-dtm.r .kx-dd{margin-left:auto}
+.kx-sim .kx-dtm small{display:flex;align-items:center;flex-wrap:wrap}
+.kx-sim .kx-dtm.r>div{display:flex;flex-direction:column;align-items:flex-end}
+html body .kx-sim button.kx-dmp{font-size:22px;font-weight:700;letter-spacing:.04em}
+.kx-sim .kx-seg{display:inline-flex;border:1px solid rgba(255,255,255,.16);margin-left:8px;vertical-align:middle}
+.kx-sim .kx-seg button{background:transparent;border:0;border-radius:0;color:#cfcbe0;font:inherit;font-size:11px;font-weight:700;padding:3px 9px;letter-spacing:.04em;cursor:pointer}
+.kx-sim .kx-seg button[aria-pressed="true"]{background:#f4aa0b;color:#111}
+.kx-sim .kx-hset{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px}
+.kx-sim .kx-hset .kx-seg{margin-left:0}
+/* top 10 column + smaller brawlers below */
+html body .kx-sim .kx-dg{grid-template-columns:minmax(0,1fr) 400px minmax(0,1fr) 178px!important}
+.kx-s10{padding:12px 10px!important;display:flex;flex-direction:column;gap:2px}
+.kx-s10 .kx-h{margin-bottom:0}.kx-s10s{font-size:11px;color:#77738a;margin-bottom:6px}
+.kx-s1{display:flex;align-items:center;gap:8px;width:100%;padding:5px 4px;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.07);border-radius:0;color:#ece8f4;cursor:pointer;text-align:left;font:inherit}
+.kx-s1:hover{background:rgba(255,255,255,.05)}
+.kx-s1 i{font-style:normal;font-size:11px;color:#77738a;width:16px;text-align:right;flex:none}
+.kx-s1 img{width:38px;height:38px;object-fit:cover;flex:none}
+.kx-s1 span{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.kx-s1 b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kx-s1 em{font-style:normal;font-weight:700;font-size:14px}
+html body .kx-sim .kx-pool{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))!important;gap:6px!important}
+html body .kx-sim .kx-pb{padding:5px 4px 6px!important;min-height:0!important;height:auto!important}
+html body .kx-sim .kx-pb img{width:58px!important;height:58px!important}
+html body .kx-sim .kx-pb b{font-size:10.5px!important}
+html body .kx-sim .kx-pb small{font-size:10px!important}
+#tddpop .tdd-mi{width:20px;height:28px;object-fit:cover}
 </style>
