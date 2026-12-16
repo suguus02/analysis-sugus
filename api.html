@@ -2449,7 +2449,7 @@ let msTeam=_msSv.t||null,msTeamLbl=_msSv.l||'',_msK='',_msV=null;
 const MXS=(()=>{let o={};try{o=JSON.parse(store.get('tvt:mxs')||'{}')||{}}catch(e){}return Object.assign({reg:'*',all:false},o)})();
 // rev257: pages of 10 (‹ ›) for long lists; going back to page 1 when the list changes (filters, sort)
 const PG={};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pg]');if(!b||b.disabled)return;const st=PG[b.dataset.pg];if(!st)return;st.p+=+b.dataset.pgd;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pg]');if(!b||b.disabled)return;const st=PG[b.dataset.pg];if(!st)return;if(b.dataset.pgp!=null)st.p=+b.dataset.pgp;else st.p+=+b.dataset.pgd;
   const box=b.closest('.rs-box,.mxd-wrap');renderDetail();if(box){const id=b.dataset.pg,nb=document.querySelector(`[data-pg="${id}"]`);const bx=nb&&nb.closest('.rs-box,.mxd-wrap');if(bx&&bx.getBoundingClientRect().top<0)bx.scrollIntoView({block:'start'})}});
 const mxStBtn=(i,s)=>`<button type="button" class="mx-st" data-mxst="${i}|${s}" title="Open Team Stats for this team or trio">SEE STATS</button>`;
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-mxst]');if(!b)return;ev.stopImmediatePropagation();ev.preventDefault();
@@ -5924,10 +5924,10 @@ function datesTab(){
           return `<button type="button" class="msx-m msf-r msf-${V}${i===si?' on':''}${f.tour?' tour':''}" data-mxpick="${i}"><span class="msx-tm">${mxHM(f.t0)}${f.tour?'<em class="tb">T</em>':''}</span><span class="msf-sd msf-a"><span class="msx-n">${sideH(f.a,pA(f),'Trio')}</span>${logo(f.a||'','l20',f.a?'':mxSideReg(f,'a'))}</span><span class="msf-mid"><span class="msx-sc"><b class="${sc(f.w,f.l)}">${f.w}</b><i>–</i><b class="${sc(f.l,f.w)}">${f.l}</b></span>${V==='b'?sqH:''}</span><span class="msf-sd msf-b">${logo(f.b||'','l20',f.b?'':mxSideReg(f,'b'))}<span class="msx-n">${sideH(f.b,pB(f),'Rival')}</span></span>${V==='a'?sqH:''}${V==='c'?`<span class="msf-bar">${sq0}</span>`:''}</button>`};
         const by=store.get('tvt:mxmsort')==='sets'?'sets':'time',dir=store.get('tvt:mxmdir')||(by==='time'?'asc':'desc'),g=dir==='asc'?1:-1,nS=e=>e.sets.filter(x=>!x.m.s).length;
         const IX=L.map((e,i)=>({e,i,k:mk(e)})).sort((p,q)=>g*(by==='sets'?nS(p.e)-nS(q.e)||p.e.t0-q.e.t0:p.e.t0-q.e.t0));
-        const PG_=pgSlice('mxm:'+dateSel+':'+team+':'+MXS.all+':'+MXS.reg+':'+by+dir,IX,10);
+        const PG_=pgSlice('mxm:'+dateSel+':'+team+':'+MXS.all+':'+MXS.reg+':'+by+dir,IX,10,true);
         const sb=(k,t)=>`<button type="button" class="msf-so${by===k?' on':''}" data-mxmsort="${k}" aria-sort="${by===k?(dir==='asc'?'ascending':'descending'):'none'}">${t}<span>${by===k?(dir==='asc'?' ▲':' ▼'):' ⇅'}</span></button>`;
         return `<section class="mse-col msx-r msf"><div class="msx-lh msf-h"><span class="msf-tt">${team?'Matches of '+(isTr?'the trio':esc(team)):'All matches'} · ${L.length}</span>${dayTeam}<span class="msf-sort"><small>Sort</small>${sb('time','Start time')}${sb('sets','Sets played')}</span></div><div class="msx-ml">${PG_.items.map(x=>mk2(x.e,x.i)).join('')||'<p class="msg">No matches this day.</p>'}</div>${PG_.ctl}</section>`})()
-      :`<section class="mse-col msx-r"><div class="msx-lh">${team?'Matches of '+(isTr?'the trio':esc(team)):'All matches'} · ${L.length}</div><div class="msx-ml">${L.map((e,i)=>mrowB(e,i)).join('')||'<p class="msg">No matches this day.</p>'}</div></section>`}${ov}</div>
+      :`<section class="mse-col msx-r"><div class="msx-lh">${team?'Matches of '+(isTr?'the trio':esc(team)):'All matches'} · ${L.length}</div><div class="msx-ml">${L.map((e,i)=>mrowB(e,i)).join('')||'<p class="msg">No matches this day.</p>'}</div></section>`}${!C?mxBrTable(L,team,dateSel):''}${ov}</div>
       <div class="msx-after">${team&&!isTr?`<div class="mtop" style="margin-top:18px">${recentHTML(team,null)}</div>`:''}</div>`}
     if(!C){const mblk=S?`<div class="msd-mt in">${hd}<div class="gm cdw msm${S.tour?' tour':''}"><div class="mgb" id="mgbBox"></div>${body}</div></div>`:'';
       const dt=mxDayTable(dateSel,team).replace('class="mxd-body" hidden','class="mxd-body"').replace('<span class="mxd-ar">▸</span>','<span class="mxd-ar">▾</span>');
@@ -6588,7 +6588,7 @@ function mxDayTable(d,team){let AL=[];try{AL=mxMatches(d,'')}catch(e){return ''}
   const R=Object.values(T).sort(F_?(a,b)=>sg*(by==='team'?tnm(a).localeCompare(tnm(b)):by==='time'?tk(a)-tk(b):by==='sets'?nS(a)-nS(b):by==='wl'?(a.w-b.w)||(b.l-a.l):by==='tour'?(a.tw+a.tl)-(b.tw+b.tl)||a.tw-b.tw:sc(a)-sc(b))||sc(b)-sc(a)||nS(b)-nS(a):by==='time'?(a,b)=>a.f-b.f||a.z-b.z||sc(b)-sc(a):by==='sets'?(a,b)=>nS(b)-nS(a)||sc(b)-sc(a):(a,b)=>sc(b)-sc(a)||nS(b)-nS(a));
   const sh=(k,t)=>F_?`<th class="${k==='team'?'':'num '}mxd-s${by===k?' on':''}" data-mxdsort="${k}" aria-sort="${by===k?(dir==='asc'?'ascending':'descending'):'none'}" title="Sort by ${t.toLowerCase()} (click again: ${by===k&&dir==='desc'?'ascending':'descending'})">${t}<span class="mxd-ar2">${by===k?(dir==='asc'?' ▲':' ▼'):' ⇅'}</span></th>`:`<th class="num mxd-s${by===k?' on':''}" data-mxdsort="${k}" title="Sort by ${k==='sets'?'sets played':k==='time'?'time played (first match)':'win rate'}">${t}${by===k?' ↓':''}</th>`;if(!R.length)return '';
   const TMd=e=>{if(!isFinite(e.f))return '<small>–</small>';const a=mxHM(e.f),b=mxHM(e.z);if(F_)return FT==='matches'?String(e.m):`<span title="${a===b?a:a+'–'+b}">${a}</span>`;return a===b?a:a+'–'+b},TC=true;const pc=(w,n)=>n?Math.round(100*w/n)+'%':'–',cl=(w,n)=>{const v=n?w/n:.5;return v>=.6?'#4ade80':v>=.53?'#86efac':v>.47?'#a8a4c8':v>.4?'#fca5a5':'#f87171'};
-  const open=store.get('tvt:mxd')==='1',PGd=pgSlice('mxd:'+d+':'+(MXS.all?1:0)+':'+MXS.reg+':'+(store.get('tvt:mxdsort')||''),R);
+  const open=store.get('tvt:mxd')==='1',PGd=pgSlice('mxd:'+d+':'+(MXS.all?1:0)+':'+MXS.reg+':'+(store.get('tvt:mxdsort')||''),R,10,F_);
   const nT=R.filter(e=>e.t).length,nR=R.length-nT,cnt=plural(nT,'team')+(nR?' · '+plural(nR,'trio'):'');
   return `<div class="mxd-wrap"><button type="button" class="mxd-tg${open?' on':''}" data-mxdtg><span class="mxd-ar">${open?'▾':'▸'}</span> Win rate on ${fmtDate(d)} · ${cnt}</button><div class="mxd-body"${open?'':' hidden'}><table class="mxd"><thead><tr><th></th>${F_?sh('team','Team'):'<th>Team</th>'}${TC?sh('time',F_?(FT==='matches'?'Matches':'Start'):'Time'):''}${sh('sets','Sets')}${F_?sh('wl','W–L'):'<th class="num">W–L</th>'}${sh('wr','Win rate')}${F_?sh('tour','Tournament'):'<th class="num">Tournament</th>'}<th>Played against</th></tr></thead><tbody>${PGd.items.map((e,i0)=>{const i=PGd.off+i0,n=e.w+e.l,tn=e.tw+e.tl;
     if(!e.t)return `<tr class="mxd-trio${e.k===team?' on':''}${n<3?' lo':''}" data-mt="${e.k===team?'':esc(e.k)}" data-mtl="${esc(e.pp.join(' · ')||'Trio')}" title="${e.k===team?'Show all the matches again':'Show only the matches of this trio'}"><td class="rk">${i+1}</td><td><span class="mxd-t"><span class="mx-pp">${e.pp.length?ppH(e.pp):'Trio'}</span>${F_?'':'<small class="mxd-tag">TRIO</small>'}</span></td>${TC?`<td class="num mxd-tm">${TMd(e)}</td>`:''}<td class="num">${n}</td><td class="num">${e.w}–${e.l}</td><td class="num"><b style="color:${cl(e.w,n)}">${pc(e.w,n)}</b></td><td class="num">${tn?`${e.tw}–${e.tl}`:'<small>–</small>'}</td><td class="mxd-r">${[...e.riv].map(r=>off.includes(r)?logo(r,'l20'):'').join('')}${e.tr?`<small>${e.riv.size?'+ ':''}${plural(e.tr,'trio')}</small>`:''}${!e.riv.size&&!e.tr?'<small>other rivals</small>':''}</td></tr>`;
@@ -7014,9 +7014,14 @@ function mheadHTML(r,team){
   const rv=r.named?`${logo(r.name,'l28')}<span>${esc(r.name)}</span>`:`<span class="stack">${r.players.map(p=>`<span>${esc(p)}</span>`).join('')}</span>`;
   return `<div class="mhead"><span class="mdate">${fmtDate(dateSel)}</span><span class="tbox ${c}">${logo(team,'l28')}<span>${esc(team)}</span></span><span class="sc">${r.w}</span><span class="sc dash">-</span><span class="sc">${r.l}</span><span class="tbox ${c2}">${rv}</span></div>`;
 }
-function pgSlice(id,arr,n){n=n||10;const f=arr[0]||{},sig=arr.length+'|'+(f.k||f.g||f.t||'');const st=PG[id]||(PG[id]={p:0,sig});if(st.sig!==sig){st.p=0;st.sig=sig}
+function pgSlice(id,arr,n,num){n=n||10;const f=arr[0]||{},sig=arr.length+'|'+(f.k||f.g||f.t||'');const st=PG[id]||(PG[id]={p:0,sig});if(st.sig!==sig){st.p=0;st.sig=sig}
   const pages=Math.max(1,Math.ceil(arr.length/n));if(st.p>=pages)st.p=pages-1;if(st.p<0)st.p=0;const o=st.p*n;
+  if(num)return{items:arr.slice(o,o+n),off:o,ctl:arr.length>n?pgNums(id,st.p,pages,o,n,arr.length):''};
   return{items:arr.slice(o,o+n),off:o,ctl:arr.length>n?`<div class="pgr"><button type="button" data-pg="${id}" data-pgd="-1"${st.p?'':' disabled'} title="Previous ${n}">‹</button><span>${o+1}–${Math.min(arr.length,o+n)} <small>of ${arr.length}</small></span><button type="button" data-pg="${id}" data-pgd="1"${st.p<pages-1?'':' disabled'} title="Next ${n}">›</button></div>`:''}}
+// 14 Dec list (Match Selector): one numbered box per page (1 2 3 …); with many pages: 1 … 4 5 6 … 12
+function pgNums(id,p,pages,o,n,len){const S=new Set([0,pages-1,p-1,p,p+1].filter(x=>x>=0&&x<pages));if(pages<=7)for(let i=0;i<pages;i++)S.add(i);
+  const L=[...S].sort((a,b)=>a-b);let h='',prev=-1;for(const i of L){if(i>prev+1)h+='<span class="pgn-gap">…</span>';h+=`<button type="button" class="pgn-b${i===p?' on':''}" data-pg="${id}" data-pgp="${i}"${i===p?' aria-current="page"':''} title="${i*n+1}–${Math.min(len,(i+1)*n)}">${i+1}</button>`;prev=i}
+  return `<div class="pgr pgn">${h}<span class="pgn-t">${o+1}–${Math.min(len,o+n)} <small>of ${len}</small></span></div>`}
 function regOrd(a,b){const k=r=>{const u=String(r||'').toUpperCase();const i=/EMEA|EUROPE/.test(u)?0:/NORTH|^NA$/.test(u)?1:/SOUTH|^SA$|LATAM/.test(u)?2:/APAC|ASIA/.test(u)?3:/CHINA|^CN$/.test(u)?4:9;return i};return k(a)-k(b)||String(a).localeCompare(String(b))}
 // rev206: who picked the map of a set (kept in the set's draft, field "Map picked by"): 'a' | 'b' | '-' (decider) | ''
 function mpkSide(m){let d=null;try{d=setDraft(m)}catch(e){}if(!d||!d.mp)return '';if(d.mp==='-')return '-';const u=String(d.mp).toUpperCase();
@@ -11442,6 +11447,30 @@ document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('#
 document.addEventListener('keydown',e=>{if(!TDD.k)return;if(e.key==='Escape'){tddClose();return}
   if(e.key==='Enter'&&e.target.matches&&e.target.matches('#tddpop .tdd-q')){const f=[...document.querySelectorAll('#tddpop .tdd-o')].find(x=>!x.hidden);if(f)f.click()}});
 window.addEventListener('resize',()=>{if(TDD.k)tddClose()});
+
+// ===== 14 Dec list, step 2 (Hugo, 16 Dec 2026): Match Selector third column = brawlers of the day =====
+// Picks or Bans of the sides on screen (the chosen team only, when one is chosen), counted in sets: singles and draws never count.
+function mxBrTable(L,team,d){const K=store.get('tvt:mxbk')==='ban'?'ban':'pick',B={};let nS=0;
+  for(const e of L||[])for(const x of e.sets){const m=x.m;if(m.s||(m.y!==0&&m.y!==1))continue;nS++;
+    const sides=[[x.L?'a':'b',1],[x.L?'b':'a',0]];
+    for(const [sd,left] of sides){if(team&&!left)continue;if(!team&&!MXS.all&&!(left?e.a:e.b))continue;
+      const won=(sd==='a'?m.y:1-m.y)===1,list=K==='ban'?(sd==='a'?m.ba:m.bb):(sd==='a'?m.na:m.nb);
+      for(const b of new Set((list||[]).filter(Boolean))){const o=B[b]||(B[b]={k:b,n:0,w:0});o.n++;if(won)o.w++}}}
+  const by0=store.get('tvt:mxbsort'),by=['br','n','wl','wr'].includes(by0)?by0:'n',dir=store.get('tvt:mxbdir')||(by==='br'?'asc':'desc'),g=dir==='asc'?1:-1;
+  const sc=o=>(o.w+1)/(o.n+2);   // a 1–0 does not jump above a 9–3
+  const R=Object.values(B).sort((a,b)=>g*(by==='br'?a.k.localeCompare(b.k):by==='wl'?(a.w-b.w)||(b.n-b.w)-(a.n-a.w):by==='wr'?sc(a)-sc(b):a.n-b.n)||b.n-a.n||sc(b)-sc(a)||a.k.localeCompare(b.k));
+  const cl=(w,n)=>{const v=n?w/n:.5;return v>=.6?'#4ade80':v>=.53?'#86efac':v>.47?'#a8a4c8':v>.4?'#fca5a5':'#f87171'};
+  const PGb=pgSlice('mxb:'+d+':'+team+':'+(MXS.all?1:0)+':'+MXS.reg+':'+K+':'+by+dir,R,10,true);
+  const sh=(k,t,num)=>`<th class="${num?'num ':''}mxd-s${by===k?' on':''}" data-mxbsort="${k}" aria-sort="${by===k?(dir==='asc'?'ascending':'descending'):'none'}" title="Sort by ${t.toLowerCase()}">${t}<span class="mxd-ar2">${by===k?(dir==='asc'?' ▲':' ▼'):' ⇅'}</span></th>`;
+  const tl=team?(String(team).startsWith('trio:')?esc(msTeamLbl||'the trio'):esc(team)):'all teams';
+  const seg=`<span class="mxb-seg" role="group" aria-label="Picks or bans"><button type="button" data-mxbk="pick" aria-pressed="${K==='pick'}">Picks</button><button type="button" data-mxbk="ban" aria-pressed="${K==='ban'}">Bans</button></span>`;
+  const body=R.length?`<table class="mxd mxb"><thead><tr><th></th>${sh('br','Brawler')}${sh('n',K==='ban'?'Bans':'Picks',1)}${sh('wl','W–L',1)}${sh('wr','Win rate',1)}</tr></thead><tbody>${PGb.items.map((o,i)=>`<tr><td class="rk">${PGb.off+i+1}</td><td><span class="mxd-t">${bimg(o.k,'l28')}<b>${esc(o.k)}</b></span></td><td class="num">${o.n}</td><td class="num">${o.w}–${o.n-o.w}</td><td class="num"><b style="color:${cl(o.w,o.n)}">${Math.round(100*o.w/o.n)}%</b></td></tr>`).join('')}</tbody></table>${PGb.ctl}`
+    :`<p class="msg">${K==='ban'?'No bans saved':'No picks'} this day.</p>`;
+  return `<section class="mse-col mse-wr mxb-col"><div class="mxd-wrap"><div class="mxd-tg mxb-h"><span class="mxb-tt" title="Brawlers on ${fmtDate(d)}">Brawlers · ${tl}</span>${seg}</div><div class="mxd-body">${body}</div></div></section>`}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest||typeof tab==='undefined'||tab!=='match')return;
+  const k=t.closest('[data-mxbk]');if(k){store.set('tvt:mxbk',k.dataset.mxbk);renderDetail();return}
+  const s=t.closest('[data-mxbsort]');if(s){const c=store.get('tvt:mxbsort')||'n',n=s.dataset.mxbsort,d0=n==='br'?'asc':'desc',cd=store.get('tvt:mxbdir')||(c==='br'?'asc':'desc');
+    store.set('tvt:mxbdir',c===n?(cd==='asc'?'desc':'asc'):d0);store.set('tvt:mxbsort',n);renderDetail()}});
 })();
 </script>
 
@@ -17416,4 +17445,22 @@ html:not(#_c1):not(#_c2):not(#_c3):not(#_c4):not(#_c5) body table:not(.mu) :is(t
 /* Plex Sans is wider than the old title font: keep long names whole */
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .nmt h2{font-size:30px;white-space:normal;overflow:visible;text-overflow:clip}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .p3pb span[data-fz]{font-size:10.5px!important;letter-spacing:-.01em}
+
+/* step 2: Match Selector = day table | matches | brawlers of the day */
+@media (min-width:901px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .msx.mse{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,.78fr)}}
+html body #detail .mxb-h{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;cursor:default}
+html body #detail .mxb-seg{display:inline-flex}
+html body #detail .mxb-seg button{height:26px;padding:0 12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cfcbe0;font:inherit;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-radius:0}
+html body #detail .mxb-seg button+button{border-left:0}
+html body #detail .mxb-seg button[aria-pressed="true"]{border-color:#f4aa0b;color:#f4aa0b;background:rgba(244,170,11,.10)}
+html body #detail .mxb-seg button[aria-pressed="true"]+button{border-left:1px solid #f4aa0b}
+html body #detail .mxb-col .msg{padding:18px;text-align:center;opacity:.7}
+/* numbered page boxes (all three tables) */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgr.pgn{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 0 6px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-b{min-width:30px;height:28px;padding:0 6px;border:1px solid rgba(255,255,255,.14);background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer;border-radius:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-b:hover{border-color:rgba(255,255,255,.4)}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-b.on{border-color:#f4aa0b;color:#f4aa0b}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-gap{opacity:.5;font-size:12px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e) .pgn .pgn-t{font-size:12px;opacity:.6;margin-left:8px}
+html body #detail .mxb-h .mxb-tt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
