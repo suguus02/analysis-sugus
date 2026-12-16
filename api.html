@@ -9734,12 +9734,16 @@ function tlDetail(b){const {C,k,e,rank,P,TM,TS,DU,EN,MP,PO,BN,n}=tlAgg(b);
     let lo=Math.min(...ok),hi=Math.max(...ok);const pad=(hi-lo)*.2||(key==='r'?1:key==='wr'?.03:.005);lo-=pad;hi+=pad;if(key==='r')lo=Math.max(.5,lo);if(key!=='r')lo=Math.max(0,lo);
     const px=i=>l+i*(W-l-r)/29,py=v=>inv?t+(Hh-t-bt)*(v-lo)/(hi-lo):t+(Hh-t-bt)*(hi-v)/(hi-lo);
     let path='';V.forEach((v,i)=>{if(v==null)return;path+=(path?'L':'M')+px(i).toFixed(1)+' '+py(v).toFixed(1)});
+    // Dec 2026: shaded area under the line, like the Overview chart (one piece per run of days with data)
+    let area='',seg=[];const yb=(Hh-bt).toFixed(1),flush=()=>{if(seg.length>1)area+='M'+seg[0][0]+' '+yb+seg.map(q=>'L'+q[0]+' '+q[1]).join('')+'L'+seg[seg.length-1][0]+' '+yb+'Z';seg=[]};
+    V.forEach((v,i)=>{if(v==null){flush();return}seg.push([px(i).toFixed(1),py(v).toFixed(1)])});flush();
     const gr=[0,.5,1].map(f=>lo+(hi-lo)*f);
     const hd=H.map((x,i)=>({x:px(i),y:V[i]!=null?py(V[i]):null,d:fmtDate(x.d),lab:title,v:V[i]!=null?fmt(V[i]):null,sub:x.ns?plural(x.ns,'set'):''}));
     const lastI=V.length-1-[...V].reverse().findIndex(v=>v!=null);
     return `<div class="tls"><div class="tls-h"><span>${title}</span><b style="color:${col}">${fmt(last)}</b></div><div class="tld-chart" data-tlh='${esc(JSON.stringify(hd))}' data-w="${W}" data-h="${Hh}"><svg viewBox="0 0 ${W} ${Hh}" class="tld-svg">
       ${gr.map(v=>`<line x1="${l}" x2="${W-r}" y1="${py(v).toFixed(1)}" y2="${py(v).toFixed(1)}" stroke="#24222f"/><text x="${l-6}" y="${(py(v)+4).toFixed(1)}" text-anchor="end" fill="#6e6a85" font-size="11">${fmt(v)}</text>`).join('')}
       ${ref!=null&&ref>lo&&ref<hi?`<line x1="${l}" x2="${W-r}" y1="${py(ref).toFixed(1)}" y2="${py(ref).toFixed(1)}" stroke="#a8a3b8" stroke-opacity=".45" stroke-dasharray="3 4"/>`:''}
+      <defs><linearGradient id="tlg-${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${area}" fill="url(#tlg-${key})"/>
       <path d="${path}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>
       <circle cx="${px(lastI)}" cy="${py(V[lastI])}" r="4" fill="${col}"/>
       <text x="${l}" y="${Hh-6}" fill="#6e6a85" font-size="11">${esc(fmtDate(H[0].d).replace(/ 20\d\d$/,''))}</text><text x="${W-r}" y="${Hh-6}" fill="#6e6a85" font-size="11" text-anchor="end">${esc(fmtDate(H[29].d).replace(/ 20\d\d$/,''))}</text>
