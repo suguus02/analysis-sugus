@@ -135,7 +135,7 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
   window.__sbHead=function(extra){return window.__sbTok().then(function(t){var h={apikey:SBK,Authorization:'Bearer '+(t||SBK)},e=window.__esp();if(e)h['x-espacio']=e;return Object.assign(h,extra||{})})};
   // Accounts screen (admins): list and role in SQL (cuentas_lista, cuenta_rol); create / new password / delete in the Supabase function "cuentas"
   window.__accCall=function(action,o){o=o||{};
-    var go=function(path,body){return window.__sbHead({'Content-Type':'application/json'}).then(function(h){return fetch(SBU+path,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'})})
+    var go=function(path,body){return window.__sbHead({'Content-Type':'application/json'}).then(function(h){if(/^\/functions\//.test(path))delete h['x-espacio'];/* the "cuentas" function only accepts its own headers (CORS): without this, creating an account said "No connection" */return fetch(SBU+path,{method:'POST',headers:h,body:JSON.stringify(body||{}),cache:'no-store'})})
       .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}return {s:r.status,ok:r.ok,j:j}})})};
     var bad=function(x){return {ok:false,error:x.s===404?'nofn':(x.j&&(x.j.message||x.j.error))||('error '+x.s)}};
     if(action==='acc_list')return go('/rest/v1/rpc/cuentas_lista').then(function(x){return x.ok&&x.j?{ok:true,users:x.j.users||[],me:x.j.me,old:x.j.old||[]}:bad(x)});
