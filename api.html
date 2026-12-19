@@ -2221,7 +2221,17 @@ const mcs=m=>MODE_COL[mkey(m)]?` style="border-color:${MODE_COL[mkey(m)]};border
 // rev309: teams / trios without a logo get the default logo in the colour of their region
 const LGREG={'EMEA':'EMEA','North America':'NA','South America':'SA','APAC':'APAC','CHINA':'CHINA'};
 const LGC={};let LGN=null,LGNk='';
-const logo=(t,cls,rg)=>IMGS[mkey(t)]?`<img class="${cls}" src="${IMGS[mkey(t)]}" alt="">`:(()=>{const r=LGREG[rg||lgRegOf(t)||''];return r?`<img class="${cls}" src="${encodeURI('LOGOS EQUIPOS/PREDETERMINED LOGO '+r+'.png')}" alt="">`:''})()||(IMGS.predeterminedlogo?`<img class="${cls}" src="${IMGS.predeterminedlogo}" alt="">`:`<span class="ph ${cls}">${esc(String(t).replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase())}</span>`);
+// Dec 2026: teams without a logo get a square with their initials, border and letters in the colour of their region (grey when the region is unknown)
+const LGDC={dark:{EMEA:'19a1e9',NA:'96c753',SA:'f43826',APAC:'fc01b6',CHINA:'fcbb1f','':'8a8a99'},light:{EMEA:'0f7fc0',NA:'5d8f22',SA:'d42a18',APAC:'c4008c',CHINA:'a87400','':'6b6875'}};
+const LGDROP=new Set(['TEAM','ESPORTS','ESPORT','GAMING','FA','EX','THE','CLUB']);
+const lgIni=n=>{const W=String(n||'').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean),w=W.filter(x=>!LGDROP.has(x));const u=w.length?w:W;return !u.length?'?':u.length===1?u[0].slice(0,2):u.slice(0,3).map(x=>x[0]).join('')};
+const LGDU={};
+const lgR=x=>{x=String(x||'').trim();if(LGREG[x])return LGREG[x];const u=x.toUpperCase(),M={'NORTH AMERICA':'NA','SOUTH AMERICA':'SA','NA':'NA','SA':'SA','EMEA':'EMEA','APAC':'APAC','CHINA':'CHINA'};if(M[u])return M[u];const sr=typeof SUBREG!=='undefined'&&SUBREG[u];return sr?(LGREG[sr[0]]||''):''};
+const lgDef=(t,r)=>{const th=(window.__THEMES&&window.__THEMES[window.__THEME]||{}).lt?'light':'dark',i=lgIni(t),k=th+'|'+r+'|'+i;if(LGDU[k])return LGDU[k];
+  const c=LGDC[th][r]||LGDC[th][''],fs=i.length>2?34:44;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" fill="none" stroke="#${c}" stroke-width="8"/><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="Inter,'IBM Plex Sans',Arial,sans-serif" font-weight="800" font-size="${fs}" fill="#${c}">${i}</text></svg>`;
+  return LGDU[k]='data:image/svg+xml;base64,'+btoa(svg)};
+const logo=(t,cls,rg)=>IMGS[mkey(t)]?`<img class="${cls}" src="${IMGS[mkey(t)]}" alt="">`:`<img class="${cls} lgdef" src="${lgDef(t,lgR(rg||lgRegOf(t)))}" alt="">`;
 // maps without their own picture get the default picture of their mode (MAPAS BRAWL/PREDETERMINED MAP <MODE>.png), else PREDETERMINED MAP.png
 const mapDef=n=>{if(!n)return '';let md='';try{md=modeOfMap(n)}catch(e){}return (md&&IMGS['predeterminedmap'+mkey(md)])||IMGS.predeterminedmap||''};
 const mapU=n=>IMGS['bg'+mkey(n)]||IMGS[mkey(n)]||mapDef(n);
@@ -6968,7 +6978,7 @@ function wrSoft(p,n){p=Math.max(0,Math.min(1,+p||0));const c=p>=.6?'#4ade80':p>=
 function tcolL(t){const hh=logoHue(t);return hh==null?(tcol(t)==='inherit'?'#6d6a85':tcol(t)):`hsl(${hh},58%,46%)`}
 function logoHue(t){
   if(t in LHUE)return LHUE[t];
-  const src=IMGS[mkey(t)]||IMGS.predeterminedlogo,fb=REGC[REGION[t]]?hexHue(REGC[REGION[t]]):230;
+  const src=IMGS[mkey(t)],fb=REGC[REGION[t]]?hexHue(REGC[REGION[t]]):230;
   if(!src){return LHUE[t]=fb}
   LHUE[t]=null;const im=new Image();
   im.onload=()=>{let h=fb;try{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(im,0,0,32,32);const d=x.getImageData(0,0,32,32).data,bins=new Array(36).fill(0);let tot=0;
