@@ -4096,10 +4096,11 @@ function poolModes(a,b){if(!POOL)return null;const out=MODE_ORDER.map(md=>[md,[]
   for(const x of POOL){if((x.t&&a&&x.t<a)||(x.f&&b&&x.f>b))continue;let e=out.find(o=>o[0].toLowerCase()===String(x.md).toLowerCase());if(!e){e=[x.md||'Other',[]];out.push(e)}if(!e[1].some(n=>mkey(n)===mkey(x.n)))e[1].push(x.n)}
   return out.filter(o=>o[1].length)}
 function poolOld(){if(!POOL)return [];const cur=new Set((MODELIST||[]).flatMap(x=>x[1]).map(mkey));return [...new Set(POOL.filter(x=>!cur.has(mkey(x.n))).map(x=>x.n))]}
-async function poolLoad(){try{const MP=await dtGet('mapas');const P=[];   // rev413: the mapas table (map, mode, from, until); the sheet only as a fallback
+async function poolLoad(){try{const MP=await dtGet('mapas');let P=[];   // rev413: the mapas table (map, mode, from, until); the sheet only as a fallback
     const MM={};if(MP){for(const m of MP){const n=String(m.mapa||'').trim();if(n&&String(m.modo||'').trim())MM[mkey(n)]=String(m.modo).trim();if(m.hasta&&String(m.hasta)<'2000')continue;if(n)P.push({n,md:String(m.modo||'').trim(),f:balND(m.desde)||'',t:balND(m.hasta)||''})}}
     else{const rows=await gviz('sheet=MAPAS&headers=1&tq='+encodeURIComponent('select *'));
       for(const r of rows.slice(1)){const n=String(r[0]||'').trim();if(!n)continue;if(String(r[1]||'').trim())MM[mkey(n)]=String(r[1]).trim();P.push({n,md:String(r[1]||'').trim(),f:balND(r[2])||'',t:balND(r[3])||''})}}
+    P=await rotApply(P,MM);   // rev443: the rotations of the team's competition (SQL step 33) from their first day
     if(!P.length)return;const sig=JSON.stringify(P),mms=JSON.stringify(MM),mmNew=mms!==JSON.stringify(MAPMODE);if(mmNew){MAPMODE=MM;store.set('tvt:mapmode',mms)}if(sig===JSON.stringify(POOL)&&!mmNew)return;store.set('tvt:pool',sig);poolSet(P);
     if(typeof FULL!=='undefined'&&FULL&&!busy){build(Object.assign({},FULL,{matches:(FULL._all||FULL.matches).filter(m=>!m.sh),_m18:0}),custom)}}catch(e){}}
 function poolTableHTML(pt,its){
@@ -11682,6 +11683,103 @@ function pl7Sim(C,me){const stat=(v,l)=>`<div><b>${v}</b><small>${l}</small></di
     ${R.length?`<div class="tablewrap"><table class="pl7-tb"><thead><tr><th>MATCH</th><th>PLAYER</th><th>TOP BRAWLERS</th><th>CLASSES</th><th>SETS · WR</th><th>WHY</th><th>ACTIONS</th></tr></thead><tbody>${rows}</tbody></table></div>${PG_.ctl}`:'<p class="pl-mut" style="padding:16px">No player with these filters.</p>'}</section>`;
   return `<div class="pl7">${left}${right}</div>`}
 document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-plssort]');if(!s)return;PLS.ssort=s.value;if(PG.pl1)PG.pl1.p=0;plSave();renderDetail()});
+// rev443 (rulebooks 2027, step 1): map rotations per competition (SQL step 33).
+// From 2027 the BSC and Challengers rulebooks fix the maps of each period. Each rotation = a period (from – until) with its modes and maps,
+// of one competition. Each workspace says which competition its team plays (espacio_ajustes); the pool of a day comes from that competition's
+// rotation of that day. Days before the first rotation keep the maps marked "Rotation" in the map list (2026 stays as it was).
+// A rotation keeps counting until the next one starts (the official "until" is shown, but a gap or the days after the last one are not left empty).
+const ROT_COMPS=['BSC','Challengers'];
+let ROTD=null;   // {comp, rows:[{competicion,desde,hasta,nombre,modo,mapa,pos}]} as read from Supabase, or null if it cannot be read (no step 33 yet)
+function rotDayBefore(s){const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}
+// both tables, without touching the other lists' reader (a missing table must not switch the others off)
+async function rotLoad(){if(window.SEASON_RO||typeof SB==='undefined'||!SB.on||SB.failed)return null;
+  try{const [a,b]=await Promise.all([sbGet('rotaciones?select=competicion,desde,hasta,nombre,modo,mapa,pos&order=competicion.asc,desde.asc,pos.asc'),sbGet('espacio_ajustes?select=espacio,competicion')]);
+    const rows=await a.json(),aj=await b.json();if(!Array.isArray(rows)||!Array.isArray(aj))return null;
+    const c=(aj[0]&&aj[0].competicion)||'Challengers';ROTD={comp:ROT_COMPS.includes(c)?c:'Challengers',rows};return ROTD}
+  catch(e){return null}}
+// the rotations of one competition, grouped: [{f, t, nombre, modos:[[modo,[maps]]]}] sorted by start
+function rotGroups(rows,comp){const G=[],by={};
+  for(const r of rows||[]){if(r.competicion!==comp||!r.desde)continue;let g=by[r.desde];if(!g){g=by[r.desde]={f:r.desde,t:r.hasta||'',nombre:r.nombre||'',modos:[]};G.push(g)}
+    let m=g.modos.find(x=>x[0]===r.modo);if(!m){m=[r.modo,[]];g.modos.push(m)}m[1].push(r.mapa)}
+  return G.sort((a,b)=>a.f<b.f?-1:1)}
+// the pool of the old list (P) cut where the first rotation starts, plus the rotations of the team's competition
+async function rotApply(P,MM){const R=await rotLoad();if(!R)return P;const G=rotGroups(R.rows,R.comp);
+  for(const r of R.rows)if(r.mapa&&r.modo&&!MM[mkey(r.mapa)])MM[mkey(r.mapa)]=r.modo;
+  if(!G.length)return P;const cut=rotDayBefore(G[0].f),out=[];
+  for(const x of P){if(x.f&&x.f>cut)continue;out.push(x.t&&x.t<=cut?x:Object.assign({},x,{t:cut}))}
+  G.forEach((g,i)=>{const t=G[i+1]?rotDayBefore(G[i+1].f):'';for(const [md,ms] of g.modos)for(const n of ms)out.push({n,md,f:g.f,t})});
+  return out}
+
+// ---------------------------------------------------------------- Data > Maps > Rotations (admins)
+const RT={mv:store.get('tvt:dxmapv')==='rot'?'rot':'list',comp:'',L:null,base:'',ld:false,busy:false,err:'',msg:''};
+async function rtLoad(){RT.ld=true;RT.err='';const R=await rotLoad();
+  if(!R){RT.L=null;RT.err='Run SQL step 33 in Supabase first.';renderDatos();return}
+  const L={};for(const c of ROT_COMPS)L[c]=rotGroups(R.rows,c).map(g=>({f:g.f,t:g.t,nombre:g.nombre,modos:g.modos.map(([md,ms])=>({modo:md,mapas:ms.concat(['','','']).slice(0,Math.max(3,ms.length))}))}));
+  RT.L=L;RT.base=JSON.stringify(L);RT.my=R.comp;if(!RT.comp)RT.comp=R.comp;renderDatos()}
+const rtDirty=c=>RT.L&&JSON.stringify(c?RT.L[c]:RT.L)!==(c?JSON.stringify(JSON.parse(RT.base)[c]):RT.base);
+function rtFmt(s){return s?fmtDate(s):''}
+// the problems that stop saving, by competition
+function rtCheck(c){const E=[];const L=(RT.L&&RT.L[c])||[];const fs=L.map(r=>r.f).filter(Boolean).sort();
+  L.forEach((r,i)=>{const n='Rotation '+(i+1);if(!r.f)E.push(n+': no start date');else if(r.t&&r.t<r.f)E.push(n+': the end is before the start');
+    for(const m of r.modos)if(!m.modo&&m.mapas.some(Boolean))E.push(n+': a row has maps but no mode');
+    if(!r.modos.some(m=>m.modo&&m.mapas.some(Boolean)))E.push(n+': no maps');
+    const seen={};for(const m of r.modos)for(const x of m.mapas){if(!x)continue;const k=mkey(x);if(seen[k])E.push(n+': '+x+' is twice');seen[k]=1}});
+  for(let i=1;i<fs.length;i++)if(fs[i]===fs[i-1])E.push('Two rotations start on '+rtFmt(fs[i]));
+  const S=L.filter(r=>r.f).slice().sort((a,b)=>a.f<b.f?-1:1);for(let i=1;i<S.length;i++)if(S[i-1].t&&S[i-1].t>=S[i].f)E.push('The rotation of '+rtFmt(S[i].f)+' overlaps the one before');
+  return E}
+function rtMapList(){const S=new Set();for(const r of ((DX.L||{}).mapas||{}).rows||[])if(r.mapa)S.add(r.mapa);for(const c of ROT_COMPS)for(const r of (RT.L||{})[c]||[])for(const m of r.modos)for(const x of m.mapas)if(x)S.add(x);
+  return [...S].sort((a,b)=>a.localeCompare(b))}
+function rtSeg(attr,list,on,lbl){return `<span class="rt-seg" role="group" aria-label="${esc(lbl)}">${list.map(([k,n])=>`<button type="button" ${attr}="${k}" aria-pressed="${k===on}" class="${k===on?'on':''}">${esc(n)}</button>`).join('')}</span>`}
+function rtTop(){return `<div class="rt-top">${rtSeg('data-rtmv',[['list','Map list'],['rot','Rotations']],RT.mv,'View')}${RT.mv==='rot'&&RT.L?`<span class="rt-lbl">Competition</span>${rtSeg('data-rtcomp',ROT_COMPS.map(c=>[c,c+(rtDirty(c)?' ●':'')]),RT.comp,'Competition')}<span class="rt-sp"></span><span class="rt-lbl">This team plays</span>${rtSeg('data-rtmy',ROT_COMPS.map(c=>[c,c]),RT.my,'This team plays')}`:''}</div>`}
+function rtCard(r,i,n){const mi=md=>{const u=IMGS['mode'+mkey(md)];return u?`<img class="rt-mi" src="${u}" alt="">`:''};
+  const w=Math.max(3,...r.modos.map(m=>m.mapas.length));
+  const row=(m,j)=>`<tr><td class="rt-md" style="text-align:left!important">${mi(m.modo)}<select class="rt-in" data-rtk="m|${i}|${j}" aria-label="Mode">${['',...MODE_ORDER].concat(MODE_ORDER.includes(m.modo)||!m.modo?[]:[m.modo]).map(o=>`<option${o===m.modo?' selected':''} value="${esc(o)}">${o?esc(o):'Mode…'}</option>`).join('')}</select></td>${
+    Array.from({length:w},(_,k)=>{const x=m.mapas[k]||'';return `<td style="text-align:left!important"><span class="rt-m" style="display:flex;width:100%;justify-content:flex-start!important;align-items:center;gap:8px"><span class="rt-ib" style="width:32px;height:32px;flex:none;display:inline-flex">${x?mimg(x,'rt-img')||'':''}</span><input class="rt-in rt-map" data-rtk="x|${i}|${j}|${k}" value="${esc(x)}" list="rtmaps" placeholder="Map" spellcheck="false" autocomplete="off"${x?mapCol(x):''} aria-label="Map ${k+1}"></span></td>`}).join('')}<td class="rt-x"><button type="button" class="dx-b rt-del" data-rtdelm="${i}|${j}" title="Remove this mode" aria-label="Remove this mode">✕</button></td></tr>`;
+  const now=dxToday(),on=r.f&&r.f<=now&&(!r.t||r.t>=now);
+  return `<div class="rt-card"><div class="rt-ch"><span class="rt-dt"><input type="date" class="rt-in rt-date" data-rtk="f|${i}" value="${esc(r.f)}" aria-label="From"><span>–</span><input type="date" class="rt-in rt-date" data-rtk="t|${i}" value="${esc(r.t)}" aria-label="Until"></span>${on?'<em class="rt-now">NOW</em>':''}<input class="rt-in rt-nm" data-rtk="n|${i}" value="${esc(r.nombre)}" placeholder="Name (optional)" spellcheck="false" autocomplete="off" aria-label="Name"><span class="rt-sp"></span><button type="button" class="dx-b" data-rtaddm="${i}">+ Mode</button><button type="button" class="dx-b" data-rtdup="${i}">Duplicate</button><button type="button" class="dx-b rt-del" data-rtdel="${i}" title="Delete this rotation" aria-label="Delete this rotation">✕</button></div>
+  <table class="rt-t"><thead><tr><th style="text-align:left!important">Mode</th>${Array.from({length:w},(_,k)=>`<th style="text-align:left!important;padding-left:56px!important">Map ${k+1}</th>`).join('')}<th class="rt-x"></th></tr></thead><tbody>${r.modos.map(row).join('')}</tbody></table></div>`}
+function rtBody(){if(!RT.ld){rtLoad();return '<p class="msg">Loading…</p>'}
+  if(!RT.L)return `<p class="dx-err">${esc(RT.err||'Loading…')}</p>`;
+  const c=RT.comp,o=ROT_COMPS.find(x=>x!==c),L=RT.L[c],E=rtCheck(c),dirty=rtDirty();
+  const first=(RT.L[c].filter(r=>r.f).map(r=>r.f).sort()[0])||'';
+  const head=L.length?`<div class="rt-bar"><span>${L.length===1?'1 rotation':L.length+' rotations'}${c===RT.my?' · the page uses these':''}</span><span class="rt-sp"></span><button type="button" class="dx-b" data-rtcopy="${o}">Copy to ${o}</button><button type="button" class="dx-b rt-pr" data-rtnew>+ New rotation</button></div>`:'';
+  const cards=L.length?L.map((r,i)=>rtCard(r,i,L.length)).join(''):`<div class="rt-empty"><b>No ${esc(c)} rotation yet</b><div>${RT.L[o].length?`<button type="button" class="dx-b rt-pr" data-rtfrom="${o}">Copy from ${o}</button>`:''}<button type="button" class="dx-b" data-rtnew>+ New rotation</button></div></div>`;
+  const ft=first?`<p class="rt-ft">Before ${esc(rtFmt(first))} the page uses the maps marked "Rotation" in the map list. A rotation keeps counting until the next one starts.</p>`:'';
+  const bar=`<div class="dx-ft rt-foot${rtDirty()?' on':''}"><span class="${RT.err||E.length?'dx-err':RT.msg?'dx-ok':''}">${esc(RT.err||(E.length?E[0]+(E.length>1?' (+'+(E.length-1)+' more)':''):RT.msg||(dirty?'Not saved yet':'')))}</span><span class="dx-sp"></span><button type="button" class="dx-b" data-rtdiscard${dirty&&!RT.busy?'':' disabled'}>Discard changes</button><button type="button" class="dx-b p" data-rtsave${dirty&&!RT.busy&&!ROT_COMPS.some(x=>rtCheck(x).length)?'':' disabled'}>${RT.busy?'Saving…':'Save changes'}</button></div>`;
+  return `<datalist id="rtmaps">${rtMapList().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>${head}<div class="rt-ed">${cards}</div>${ft}${bar}`}
+// Data > Maps: the switch on top, and the rotations instead of the grid when chosen
+function rtDecorate(){const b=document.querySelector('#datosview .dx-body');if(!b)return;
+  if(RT.mv==='rot')b.innerHTML=rtTop()+`<div class="rt-ed">${rtBody()}</div>`;else b.insertAdjacentHTML('afterbegin',rtTop())}
+{const _rd=renderDatos;renderDatos=function(){_rd();try{if(typeof view!=='undefined'&&view==='datos'&&DX.sec==='mapas'&&DX.ld&&DX.st&&window.__ROLE==='Admin')rtDecorate()}catch(e){console.error(e)}}}
+function rtEdit(fn){if(!RT.L)return;fn(RT.L[RT.comp]);RT.msg='';RT.err='';renderDatos()}
+function rtNewFrom(L){const last=L.filter(r=>r.f).sort((a,b)=>a.f<b.f?-1:1).pop();
+  const f=last?(last.t?(d=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10)})(last.t):''):'';
+  return {f,t:'',nombre:'',modos:(last?last.modos.map(m=>({modo:m.modo,mapas:['','','']})):MODE_ORDER.slice(0,5).map(m=>({modo:m,mapas:['','','']})))}}
+async function rtSave(){if(RT.busy)return;RT.busy=true;RT.err='';RT.msg='';renderDatos();
+  try{const base=JSON.parse(RT.base);let n=0;
+    for(const c of ROT_COMPS){if(JSON.stringify(RT.L[c])===JSON.stringify(base[c]))continue;
+      await dxRpc('rotaciones_guardar',{p_comp:c,p_rots:RT.L[c].map(r=>({desde:r.f,hasta:r.t||null,nombre:r.nombre,modos:r.modos.map(m=>({modo:m.modo,mapas:m.mapas.filter(Boolean)}))}))});n++}
+    RT.busy=false;RT.ld=false;await rtLoad();RT.msg='Saved';rotRefresh()}
+  catch(e){RT.busy=false;RT.err=String(e&&e.message||e)}renderDatos()}
+function rotRefresh(){POOL=null;try{poolLoad()}catch(e){}}
+document.addEventListener('keydown',e=>{const t=e.target;if(t&&t.closest&&t.closest('#datosview .rt-ed'))e.stopImmediatePropagation()},true);
+document.addEventListener('paste',e=>{const t=e.target;if(t&&t.closest&&t.closest('#datosview .rt-ed'))e.stopImmediatePropagation()},true);
+document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('#datosview [data-rtk]');if(!i)return;const p=i.dataset.rtk.split('|'),v=i.value.trim();
+  rtEdit(L=>{const r=L[+p[1]];if(!r)return;if(p[0]==='f')r.f=v;else if(p[0]==='t')r.t=v;else if(p[0]==='n')r.nombre=v;else if(p[0]==='m')r.modos[+p[2]].modo=v;
+    else if(p[0]==='x'){const m=r.modos[+p[2]];const k=rtMapList().find(x=>mkey(x)===mkey(v));m.mapas[+p[3]]=k||v;if(!m.modo&&(k||v)&&MAPMODE[mkey(k||v)])m.modo=MAPMODE[mkey(k||v)]}})});
+document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest||!t.closest('#datosview'))return;let b;
+  if(b=t.closest('[data-rtmv]')){RT.mv=b.dataset.rtmv;store.set('tvt:dxmapv',RT.mv);RT.msg='';renderDatos();return}
+  if(b=t.closest('[data-rtcomp]')){RT.comp=b.dataset.rtcomp;RT.msg='';renderDatos();return}
+  if(b=t.closest('[data-rtmy]')){const c=b.dataset.rtmy;if(c===RT.my)return;try{await dxRpc('competicion_poner',{p_comp:c});RT.my=c;RT.msg='This team now plays '+c;rotRefresh()}catch(er){RT.err=String(er&&er.message||er)}renderDatos();return}
+  if(t.closest('[data-rtnew]')){rtEdit(L=>L.push(rtNewFrom(L)));return}
+  if(b=t.closest('[data-rtdup]')){rtEdit(L=>{const r=JSON.parse(JSON.stringify(L[+b.dataset.rtdup]));const n=rtNewFrom(L);r.f=n.f;r.t='';r.nombre='';L.push(r)});return}
+  if(b=t.closest('[data-rtdel]')){rtEdit(L=>L.splice(+b.dataset.rtdel,1));return}
+  if(b=t.closest('[data-rtaddm]')){rtEdit(L=>L[+b.dataset.rtaddm].modos.push({modo:'',mapas:['','','']}));return}
+  if(b=t.closest('[data-rtdelm]')){const [i,j]=b.dataset.rtdelm.split('|').map(Number);rtEdit(L=>L[i].modos.splice(j,1));return}
+  if(b=t.closest('[data-rtcopy]')){const o=b.dataset.rtcopy;RT.L[o]=JSON.parse(JSON.stringify(RT.L[RT.comp]));RT.comp=o;RT.msg='Copied: check it and press Save changes';renderDatos();return}
+  if(b=t.closest('[data-rtfrom]')){const o=b.dataset.rtfrom;RT.L[RT.comp]=JSON.parse(JSON.stringify(RT.L[o]));RT.msg='Copied: check it and press Save changes';renderDatos();return}
+  if(t.closest('[data-rtdiscard]')){RT.L=JSON.parse(RT.base);RT.msg='';RT.err='';renderDatos();return}
+  if(t.closest('[data-rtsave]')){rtSave();return}});
 })();
 </script>
 
@@ -17932,4 +18030,48 @@ html body #detail:not(#_a):not(#_b):not(#_c) .pl7-mini{width:120px;height:8px;di
 html body #detail:not(#_a):not(#_b):not(#_c) .pl7-why{font-size:12px;color:#a8a4c8;max-width:220px}
 html body #detail:not(#_a):not(#_b):not(#_c) .pl7-pf{background:#13121b;border:1px solid #2c2a3a;padding:10px 12px}
 html body #detail:not(#_a):not(#_b):not(#_c) .pl7-l .pl-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#a8a4c8}
+</style><style id="rotaciones">/* rev443: Data > Maps > Rotations (map pool of each competition, 2027 rulebooks) */
+html body #datosview:not(#_a):not(#_b) .rt-top,html body #datosview:not(#_a):not(#_b) .rt-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+html body #datosview:not(#_a):not(#_b) .rt-sp{flex:1}
+html body #datosview:not(#_a):not(#_b) .rt-lbl{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dxm)}
+html body #datosview:not(#_a):not(#_b) .rt-seg{display:inline-flex;border:1px solid #3a3850}
+html body #datosview:not(#_a):not(#_b) .rt-seg button{all:unset;cursor:pointer;padding:7px 14px;font-size:13px;font-weight:600;color:#cfcce0}
+html body #datosview:not(#_a):not(#_b) .rt-seg button+button{border-left:1px solid #3a3850}
+html body #datosview:not(#_a):not(#_b) .rt-seg button:hover{color:var(--dxt);background:#1c1b27}
+html body #datosview:not(#_a):not(#_b) .rt-seg button:focus-visible{outline:2px solid var(--dxa);outline-offset:-2px}
+html body #datosview:not(#_a):not(#_b) .rt-seg button.on{background:var(--dxa);color:#fff}
+html body #datosview:not(#_a):not(#_b) .rt-bar>span:first-child{font-size:13px;color:var(--dxm)}
+html body #datosview:not(#_a):not(#_b) .rt-ed{display:flex;flex-direction:column;gap:14px}
+html body #datosview:not(#_a):not(#_b) .rt-card{border:1px solid var(--dxb);background:var(--dxbg)}
+html body #datosview:not(#_a):not(#_b) .rt-ch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--dxb);background:#1c1b27}
+html body #datosview:not(#_a):not(#_b) .rt-dt{display:inline-flex;align-items:center;gap:6px;color:var(--dxm)}
+html body #datosview:not(#_a):not(#_b) .rt-in{background:var(--dxbg);border:1px solid #3a3850;color:var(--dxt);font:inherit;font-size:13px;padding:6px 8px;text-align:center}
+html body #datosview:not(#_a):not(#_b) .rt-in:focus{outline:none;border-color:var(--dxa)}
+html body #datosview:not(#_a):not(#_b) .rt-date{font-size:15px;font-weight:700;color-scheme:dark;width:150px}
+html body #datosview:not(#_a):not(#_b) .rt-nm{width:220px}
+html body #datosview:not(#_a):not(#_b) .rt-now{font-style:normal;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;background:#4ade80;color:#111;padding:2px 6px}
+html body #datosview:not(#_a):not(#_b) table.rt-t{width:100%;border-collapse:collapse;font-size:13px}
+html body #datosview:not(#_a):not(#_b) .rt-t th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dxm);padding:7px;text-align:center;border-bottom:1px solid var(--dxb)}
+html body #datosview:not(#_a):not(#_b) .rt-t td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--dxb)}
+html body #datosview:not(#_a):not(#_b) .rt-t td+td,html body #datosview:not(#_a):not(#_b) .rt-t th+th{border-left:1px solid var(--dxb)}
+html body #datosview:not(#_a):not(#_b) .rt-t tbody tr:last-child td{border-bottom:0}
+html body #datosview:not(#_a):not(#_b) .rt-md{white-space:nowrap}
+html body #datosview:not(#_a):not(#_b) .rt-md select{width:170px!important;min-width:0;max-width:170px;font-weight:600;text-align:left}
+html body #datosview:not(#_a):not(#_b) .rt-mi{width:22px;height:22px;vertical-align:middle;margin-right:8px;object-fit:contain}
+html body #datosview:not(#_a):not(#_b) .rt-m{display:inline-flex;align-items:center;gap:8px}
+html body #datosview:not(#_a):not(#_b) .rt-img{width:32px;height:32px;object-fit:cover;flex:none}
+html body #datosview:not(#_a):not(#_b) .rt-noimg{display:inline-block;border:1px dashed #3a3850}
+html body #datosview:not(#_a):not(#_b) .rt-map{width:170px;font-weight:600}
+html body #datosview:not(#_a):not(#_b) .rt-x{width:44px}
+html body #datosview:not(#_a):not(#_b) .rt-del{padding:5px 9px}
+html body #datosview:not(#_a):not(#_b) .rt-empty{border:1px dashed #3a3850;padding:50px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--dxt)}
+html body #datosview:not(#_a):not(#_b) .rt-empty div{display:flex;gap:10px}
+html body #datosview:not(#_a):not(#_b) .rt-ft{font-size:12px;color:var(--dxm);text-align:center;margin:0}
+/* Hugo 19 Dec: maps start at the same place in every row (left), image box always the same size */
+html body #datosview:not(#_a):not(#_b) .rt-t td:not(.rt-x){text-align:left;padding-left:14px}
+html body #datosview:not(#_a):not(#_b) .rt-t th:not(.rt-x){text-align:left;padding-left:14px}
+html body #datosview:not(#_a):not(#_b) .rt-m{display:flex;justify-content:flex-start}
+html body #datosview:not(#_a):not(#_b) .rt-m>.rt-img,html body #datosview:not(#_a):not(#_b) .rt-m>img,html body #datosview:not(#_a):not(#_b) .rt-m>:first-child:not(input){width:32px!important;height:32px!important;min-width:32px;flex:none;display:inline-block}
+html body #datosview:not(#_a):not(#_b) .rt-map{text-align:left}
+html body #datosview:not(#_a):not(#_b) .rt-md select{text-align:left}
 </style>
