@@ -2251,7 +2251,13 @@ const WORLDS=['TRIBE GAMING','TEAM ELEKTROS','FUT ESPORTS','HMBLE','REPLY TOTEM'
 const TOUR={};let SELECTED=null;
 const EXTRA_COL=['#f0a53a','#2ec4b6','#b388ff','#ff7eb6','#8bc34a','#4dd0e1','#ffd54f','#a1887f'];
 const REG_ALIAS={'NORTH AMERICA':'North America','NA':'North America','SOUTH AMERICA':'South America','SA':'South America','LATAM':'South America','CHINA':'CHINA','EMEA':'EMEA','EU':'EMEA','EUROPE':'EMEA','APAC':'APAC','ASIA':'APAC'};
-const SUBREG={'INDIA':['APAC','India'],'JAPAN':['APAC','Japan'],'KOREA':['APAC','Korea'],'EAST ASIA':['APAC','East Asia'],'SEA':['APAC','SEA'],'OCEANIA':['APAC','Oceania'],'DACH':['EMEA','DACH'],'FRANCE':['EMEA','France'],'SOUTH EUROPE':['EMEA','South Europe'],'NORTH EUROPE':['EMEA','North Europe'],'MENA':['EMEA','MENA'],'NA EAST':['North America','NA East'],'NA WEST':['North America','NA West'],'BRASIL':['South America','Brasil'],'BRAZIL':['South America','Brasil'],'SA WEST':['South America','SA West']};
+// Dec 2026: official subregions of the BSC 2027 rulebook (4.1); old names land on them ("APAC"/"EMEA" there = the rest of the region)
+const SUBREG={'JAPAN':['APAC','Japan'],'KOREA':['APAC','Korea'],'REST OF APAC':['APAC','Rest of APAC'],'INDIA':['APAC','Rest of APAC'],'EAST ASIA':['APAC','Rest of APAC'],'SEA':['APAC','Rest of APAC'],'OCEANIA':['APAC','Rest of APAC'],
+  'FRANCE':['EMEA','France'],'DACH':['EMEA','DACH'],'SOUTHERN EUROPE':['EMEA','Southern Europe'],'SOUTH EUROPE':['EMEA','Southern Europe'],'REST OF EMEA':['EMEA','Rest of EMEA'],'NORTH EUROPE':['EMEA','Rest of EMEA'],'MENA':['EMEA','Rest of EMEA'],
+  'NA EAST':['North America',''],'NA WEST':['North America',''],'BRAZIL':['South America','Brazil'],'BRASIL':['South America','Brazil'],'SOUTH AMERICA WEST':['South America','South America West'],'SA WEST':['South America','South America West']};
+const SUBL={'APAC':['Japan','Korea','Rest of APAC'],'EMEA':['France','DACH','Southern Europe','Rest of EMEA'],'South America':['Brazil','South America West']};
+// the subregion only (never the region): '' when the text is not a subregion, or is one of another region than reg
+const subOnly=(r,reg)=>{const x=SUBREG[String(r||'').trim().toUpperCase()];return x&&x[1]&&(!reg||x[0]===reg)?x[1]:''};
 const normReg=r=>{r=String(r||'').trim();if(!r)return '';const u=r.toUpperCase();if(SUBREG[u])return SUBREG[u][0];return REG_ALIAS[u]||r};
 const subReg=r=>{r=String(r||'').trim();const u=r.toUpperCase();return SUBREG[u]?SUBREG[u][1]:(REG_ALIAS[u]||r)};
 const SUBR={};
@@ -2892,9 +2898,9 @@ document.addEventListener('input',e=>{if(typeof tab==='undefined'||tab!=='scout'
 let _tcSrc=null,_tcMap={},_tcAll={};
 // ===== rev231: Rosters — who plays with whom (trios of 3 players), tryouts and roster changes, by region.
 // Built from the games already loaded (scrims = friendly games where the same 3 play the same 3 rivals 3+ times in a day).
-const RS=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('tvt:rs')||'{}')||{}}catch(e){}return Object.assign({reg:'',days:14,ty:'scrim',show:'all',min:5,grp:'all',open:'',form:'',sort:'games',dir:-1},s)})();
+const RS=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('tvt:rs')||'{}')||{}}catch(e){}return Object.assign({reg:'',sub:'*',days:14,ty:'scrim',show:'all',min:5,grp:'all',open:'',form:'',sort:'games',dir:-1},s)})();
 if(![2,5,10].includes(RS.min))RS.min=5;
-var RSEG=null,RSEGt=0,RSTREG={};
+var RSEG=null,RSEGt=0,RSTREG={},RSTSUB={};   // RSTSUB: subregion of a team (from its region cell, e.g. 'Brazil'), '' if none
 const rsRegShort=r=>({'North America':'NA','South America':'SA','EMEA':'EMEA','APAC':'APAC','CHINA':'CHINA','East Asia':'East Asia','Unknown':'?'}[r]||r);
 let _rsK='',_rsC=null;
 const rsD=d=>{const p=String(d||'').split('-');return p.length===3?(+p[2])+' '+MON[+p[1]-1]:''};
@@ -2954,7 +2960,8 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||typeof
   if((x=t.closest('[data-plpick]'))){PLS.pick=x.dataset.plpick;PLS.q='';go();const i=document.querySelector(`[data-plq="${PLS.pick}"]`);if(i)i.focus();return}
   if((x=t.closest('[data-plset]'))){PLS[x.dataset.plset]=x.dataset.g;PLS.pick='';PLS.q='';return go()}
   if((x=t.closest('[data-plflt]'))){PLS.flt=x.dataset.plflt;return go()}
-  if((x=t.closest('[data-plreg]'))){PLS.flt='reg';PLS.reg=x.dataset.plreg;return go()}
+  if((x=t.closest('[data-plreg]'))){PLS.flt='reg';PLS.reg=x.dataset.plreg;PLS.sub='*';return go()}
+  if((x=t.closest('[data-plsub]'))){PLS.sub=x.dataset.plsub;return go()}
   if((x=t.closest('[data-plmin]'))){PLS.min=+x.dataset.plmin;return go()}
   if((x=t.closest('[data-plgo]'))){PLS.mode='sim';PLS.p=x.dataset.plgo;PLS.pick='';window.scrollTo({top:0,behavior:'smooth'});return go()}});
 document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('[data-plq]');if(!i)return;PLS.q=i.value;PLS.pick=i.dataset.plq;const pos=i.selectionStart;renderDetail();const j=document.querySelector(`[data-plq="${i.dataset.plq}"]`);if(j){j.focus();try{j.setSelectionRange(pos,pos)}catch(er){}}});
@@ -4117,7 +4124,8 @@ async function rsSegLoad(){if(RSEG||RSEGt)return;RSEGt=1;
   const SG=await dtGet('seguimiento');
   if(SG&&SG.length){const o={};window.RSEGNEW=true;
     for(const r of SG){const tg=(r.tags||[]).map(g=>String(g).toUpperCase()).filter(g=>/^#[0-9A-Z]{3,}$/.test(g));if(!tg.length)continue;const raw=String(r.region||'').trim(),name=String(r.nombre||'').trim();
-      for(const g of tg)o[g]={name,raw,reg:normReg(raw),grp:tg}}
+      const rg=normReg(raw),sub=subOnly(r.subregion,rg)||subOnly(raw,rg);
+      for(const g of tg)o[g]={name,raw,reg:rg,sub,grp:tg}}
     RSEG=o;_tcSrc=undefined;try{_plK=""}catch(e){}try{if(FULL&&FULL.names){nmApply(FULL);renderDetail()}}catch(e){}}
   else try{const rows=await gviz('sheet=SEGUIMIENTO&range=A1:F5000&headers=0');const o={};
     // rev335: new layout NOMBRE | TAG 1 | TAG 2 | TAG 3 | REGIÓN | NOTA (one row per player, up to 3 accounts); the old TAG | NOMBRE | REGIÓN still works
@@ -4130,7 +4138,7 @@ async function rsSegLoad(){if(RSEG||RSEGt)return;RSEGt=1;
     RSEG=o;_tcSrc=undefined;try{_plK=""}catch(e){}try{if(FULL&&FULL.names){nmApply(FULL);renderDetail()}}catch(e){}}
   catch(e){RSEG={}}
   const EQ=await dtGet('equipos');
-  if(EQ&&EQ.length){for(const e of EQ){const n=String(e.nombre||'').trim().toUpperCase(),r=String(e.region||'').trim();if(n&&r)RSTREG[n]=normReg(r)}}
+  if(EQ&&EQ.length){for(const e of EQ){const n=String(e.nombre||'').trim().toUpperCase(),r=String(e.region||'').trim();if(n&&r){RSTREG[n]=normReg(r);RSTSUB[n]=subOnly(r)}}}
   else try{const rows=await gviz('sheet=Picks&range=B2:AD400&headers=0');const U=x=>String(x||'').trim().toUpperCase();let h=-1;for(let i=0;i<rows.length&&h<0;i++)if((rows[i]||[]).some(x=>U(x)==='TEAMS'))h=i;
     if(h>=0){const cab=rows[h].map(U),cT=cab.indexOf('TEAMS'),cR=cab.indexOf('REGION',cT+1);if(cT>=0&&cR>cT)for(let i=h+1;i<rows.length;i++){const n=U(rows[i][cT]),r=String(rows[i][cR]||'').trim();if(n&&r)RSTREG[n]=normReg(r)}}}catch(e){}
   _rsK='';const ae=document.activeElement;if(typeof view!=='undefined'&&view==='stats'&&['roster','stats','players','scout'].includes(tab)&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))){renderDetail();try{ppSbPaint()}catch(e){}}}
@@ -4225,7 +4233,7 @@ async function gvizHj(params){const P=new URLSearchParams(params);if(P.get('_id'
 const DT_Q={equipos:'equipos?select=id,nombre,torneo,region,estado,orden,sel_orden&order=orden.asc',
   jugadores:'equipo_jugadores?select=equipo_id,posicion,nombre,tags&order=equipo_id.asc,posicion.asc',
   brawlers:'brawlers?select=nombre,clase,rareza&order=orden.asc',
-  seguimiento:'seguimiento?select=nombre,tags,region&order=orden.asc',
+  seguimiento:'seguimiento?select=nombre,tags,region,subregion&order=orden.asc',
   nombres:'nombres?select=tag,nombre&order=orden.asc',
   mapas:'mapas?select=mapa,modo,desde,hasta&order=orden.asc',
   balance:'balance?select=fecha,precision,parche,brawler,tipo,area,cambio,direccion,tamano,impacto,nota_dev&order=orden.asc',
@@ -8072,6 +8080,8 @@ function plCompute(){
   const seg=(typeof RSEG!=='undefined'&&RSEG)||{};
   for(const g in P){const e=P[g];e.name=rsVis(sheetName(g,NM[g]||g)||NM[g],g);e.team=t2t[g]||'';e.tracked=!!(t2t[g]||seg[g]);
     e.reg=(e.team&&(REGION[e.team]||(typeof RSTREG!=='undefined'&&RSTREG[String(e.team).toUpperCase()])))||(seg[g]&&seg[g].reg)||Object.entries(e.opR).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'';
+    // Dec 2026: subregion: the player's own (Tracked players), else the team's
+    e.sub=subOnly(seg[g]&&seg[g].sub,e.reg)||(e.team&&typeof RSTSUB!=='undefined'?subOnly(RSTSUB[String(e.team).toUpperCase()],e.reg):'');
     const nb=Object.values(e.br).reduce((a,x)=>a+x.n,0)||1;e.vb={};for(const b in e.br)e.vb[b]=e.br[b].n/nb;
     const nc=Object.values(e.cl).reduce((a,x)=>a+x,0)||1;e.vc={};for(const c in e.cl)e.vc[c]=e.cl[c]/nc;
     const n=e.st.n||0;e.sv=n?{k:e.st.k/n,d:e.st.d/n,dm:e.st.dm/n,h:e.st.h/n,tk:e.st.tk/n}:null}
@@ -8080,14 +8090,15 @@ function plCompute(){
   _plK=key;_plC={P,pair,sd,t2t};return _plC}
 function plStyle(C,a,b){if(!a.sv||!b.sv)return .5;let s=0;for(const f in C.sd){const z=(a.sv[f]-b.sv[f])/C.sd[f].sd;s+=z*z}return 1/(1+Math.sqrt(s)/2)}
 function plSim(C,a,b){return 100*(.6*plCos(a.vb,b.vb)+.25*plCos(a.vc,b.vc)+.15*plStyle(C,a,b))}
-function plOk(C,e){if(PLS.flt==='free')return !e.team;if(PLS.flt==='tracked')return e.tracked;if(PLS.flt==='reg')return e.reg&&e.reg===PLS.reg;return true}
+function plOk(C,e){if(PLS.flt==='free')return !e.team;if(PLS.flt==='tracked')return e.tracked;if(PLS.flt==='reg')return e.reg&&e.reg===PLS.reg&&plSubOk(e);return true}
+function plSubOk(e){const sl=SUBL[PLS.reg],v=PLS.sub||'*';if(!sl||v==='*'||(v!=='-'&&!sl.includes(v)))return true;return v==='-'?!e.sub:e.sub===v}
 function plClassBar(e,cls){const v=PL_CL.map(c=>[c,e.vc[c[0]]||0]).filter(x=>x[1]>0);return `<div class="${cls||'pl-bar'}">${v.map(([c,x])=>`<i style="width:${(100*x).toFixed(1)}%;background:${c[2]}" title="${c[1]} ${Math.round(100*x)}%"></i>`).join('')}</div>`}
 function plTop(e,k){return Object.entries(e.br).sort((a,b)=>b[1].n-a[1].n).slice(0,k||3)}
 function plLabel(e){return `<b>${esc(e.name)}</b><div class="pl-mut">${e.team?logo(e.team,'pl-lg')+' '+esc(e.team):'<span class="rs-q pl-lg">?</span> '+(e.tracked?'SEGUIMIENTO':'not tracked')}${e.reg?' · '+esc(rsRegShort(e.reg)):''}</div>`}
 function plPicker(C,slot,label){const cur=C.P[PLS[slot]];
   if(cur&&PLS.pick!==slot)return `<button type="button" class="pl-pick" data-plpick="${slot}"><span>${cur.team?logo(cur.team,'pl-lg'):'<span class="rs-q pl-lg">?</span>'}</span><div>${esc(cur.name)}<small>${cur.team?esc(cur.team)+' · ':''}${esc(rsRegShort(cur.reg||'?'))} · ${cur.n} sets</small></div><em>change</em></button>`;
   const q=(PLS.pick===slot?PLS.q||'':'').toLowerCase(),L=Object.values(C.P).filter(e=>e.n>=Math.min(PLS.min,10)&&(!q||e.name.toLowerCase().includes(q)||String(e.team).toLowerCase().includes(q)||e.g.toLowerCase().includes(q))).sort((a,b)=>(b.tracked-a.tracked)||b.n-a.n).slice(0,14);
-  return `<div class="pl-srch"><input data-plq="${slot}" placeholder="${esc(label)} · type a name, team or tag" value="${esc(PLS.pick===slot?PLS.q||'':'')}"><div class="pl-res">${L.map(e=>`<button type="button" data-plset="${slot}" data-g="${esc(e.g)}">${e.team?logo(e.team,'pl-lg'):'<span class="rs-q pl-lg">?</span>'}<span>${esc(e.name)}<small>${e.team?esc(e.team)+' · ':''}${e.n} sets</small></span></button>`).join('')||'<p class="pl-mut">No player found.</p>'}</div></div>`}
+  return `<div class="pl-srch"><input data-plq="${slot}" placeholder="${esc(label)} · type a name, team or tag" value="${esc(PLS.pick===slot?PLS.q||'':'')}"><div class="pl-res">${L.map(e=>`<button type="button" data-plset="${slot}" data-g="${esc(e.g)}">${e.team?logo(e.team,'pl-lg'):'<span class="rs-q pl-lg">?</span>'}<span>${esc(e.name)}<small>${e.team?esc(e.team)+' · ':''}${e.sub?esc(e.sub)+' · ':''}${e.n} sets</small></span></button>`).join('')||'<p class="pl-mut">No player found.</p>'}</div></div>`}
 function plFilters(C){const regs=[...new Set(Object.values(C.P).map(e=>e.reg).filter(Boolean))].sort(regOrd);
   const b=(v,l)=>`<button type="button" data-plflt="${v}" aria-pressed="${PLS.flt===v&&(v!=='reg'||true)}">${l}</button>`;
   return `<div class="rs-t">CANDIDATES</div><div class="rs-seg">${b('all','All')}${b('free','Free agents')}${b('tracked','Tracked')}</div>
@@ -8698,7 +8709,7 @@ function renderBrawl(){
 }
 
 
-function rsSave(){try{localStorage.setItem('tvt:rs',JSON.stringify({reg:RS.reg,days:RS.days,ty:RS.ty,show:RS.show,min:RS.min,grp:RS.grp,sort:RS.sort,dir:RS.dir}))}catch(e){}}
+function rsSave(){try{localStorage.setItem('tvt:rs',JSON.stringify({reg:RS.reg,sub:RS.sub,days:RS.days,ty:RS.ty,show:RS.show,min:RS.min,grp:RS.grp,sort:RS.sort,dir:RS.dir}))}catch(e){}}
 function rsCompute(){
   const F=(typeof FULL!=='undefined'&&FULL&&FULL.matches)?FULL:ds;if(!F||!F.matches||!F.matches.length)return null;
   const key=F.matches.length+'|'+RS.days+'|'+RS.ty+'|'+(RSEG?Object.keys(RSEG).length:-1)+'|'+Object.keys(REGION).length+'|'+Object.keys(F.knownTags||{}).length+'|'+Object.keys(RSTREG).length+'|'+Object.keys(F.official||{}).length+'|'+Object.keys((FULL&&FULL.pickPlayers)||{}).length;if(key===_rsK&&_rsC)return _rsC;
@@ -8739,6 +8750,9 @@ function rsCompute(){
   const vote=(o,r,w)=>{if(r)o[r]=(o[r]||0)+w};const top=o=>{const x=Object.entries(o).sort((a,b)=>b[1]-a[1])[0];return x?x[0]:''};
   for(const e of E)if(!e.reg){const o={};for(const g of e.tags){if(seg[g])vote(o,seg[g].reg,2);for(const t of t2t[g]||[])vote(o,REGION[t]||RSTREG[String(t).toUpperCase()],1)}e.reg=top(o)}
   for(let p=0;p<3;p++)for(const e of E)if(!e.reg){const o={};for(const k in e.vs){const r=TR[k]&&TR[k].reg;vote(o,r,e.vs[k].n)}e.reg=top(o)}
+  // Dec 2026: subregion (only regions that have them): the team's own; else what most of its 3 players have in Tracked players
+  for(const e of E){e.sub='';if(!SUBL[e.reg])continue;if(e.team)e.sub=subOnly(RSTSUB[String(e.team).toUpperCase()],e.reg);
+    if(!e.sub){const o={};for(const g of e.tags){const x=seg[g]&&seg[g].sub;if(x&&subOnly(x,e.reg))vote(o,x,1)}e.sub=top(o)}}
   // the players of each team that did play in the period (to say who is out)
   const playedBy={};for(const e of E)if(e.team){const s=playedBy[e.team]||(playedBy[e.team]={});for(const g of e.tags)s[g]=(s[g]||0)+e.n}
   for(const e of E)if(e.st==='chg'){const pb=playedBy[e.team]||{};e.outT=e.ot.filter(g=>!e.tags.includes(g)&&!(pb[g]>e.n*0.25))}
@@ -8752,13 +8766,14 @@ function rsVisible(C){
   for(const e of C.E)if(!e.reg)e.reg='Unknown';
   const regs=[...new Set(C.E.map(e=>e.reg).filter(Boolean))].sort(regOrd);
   if(!RS.reg||!regs.includes(RS.reg))RS.reg=regs.includes('South America')?'South America':(regs[0]||'');
+  const sl=SUBL[RS.reg]||[],sb=sl.includes(RS.sub)||RS.sub==='-'&&sl.length?RS.sub:'*',subOk=e=>sb==='*'||(sb==='-'?!e.sub:e.sub===sb);
   const gOf=e=>{if(!e.team)return 'unk';const v=String(TOUR[e.team]||'').toUpperCase();return /CHALL/.test(v)?'chall':/LEAG|LIGA/.test(v)?'league':'other'};
   // rev272: player search: every trio with that player (name or tag), in any region and status; period and min. sets still apply
   const q=String(RSQ||'').trim().toLowerCase(),hit=e=>(e.names||[]).some(n=>String(n).toLowerCase().includes(q))||e.tags.some(g=>g.toLowerCase().includes(q.replace(/^#?/,'#'))||g.toLowerCase().includes(q))||String(e.team||e.vt||'').toLowerCase().includes(q);
-  const L=C.E.filter(e=>q?(e.s>=Math.min(RS.min,2)&&hit(e)):(e.reg===RS.reg&&e.s>=RS.min&&(RS.show==='all'||RS.show==='disc'||e.st===RS.show)&&(RS.grp==='all'||gOf(e)===RS.grp))).sort((a,b)=>b.n-a.n);
+  const L=C.E.filter(e=>q?(e.s>=Math.min(RS.min,2)&&hit(e)):(e.reg===RS.reg&&subOk(e)&&e.s>=RS.min&&(RS.show==='all'||RS.show==='disc'||e.st===RS.show)&&(RS.grp==='all'||gOf(e)===RS.grp))).sort((a,b)=>b.n-a.n);
   const sv={games:e=>e.s*1e4+e.n,last:e=>e.last,first:e=>e.first,wr:e=>e.s?e.sw/e.s:-1}[RS.sort]||(e=>e.n);
   L.sort((a,b)=>{const x=sv(a),y=sv(b);return (x<y?-1:x>y?1:0)*(RS.dir||-1)||b.n-a.n});
-  return {regs,L}}
+  return {regs,L,subOk,sb}}
 function rsSbPaint(box){rsSegLoad();const C=rsCompute();const regs=C?rsVisible(C).regs:[];
   const seg=(k,opts)=>`<div class="rs-seg">${opts.map(([v,l])=>`<button type="button" data-rs="${k}" data-v="${esc(String(v))}" aria-pressed="${String(RS[k])===String(v)}">${l}</button>`).join('')}</div>`;
   box.innerHTML=`<div class="rs-sb"><div class="pr-h"><span class="lbl">Rosters</span></div>
@@ -8773,12 +8788,12 @@ function rsSbPaint(box){rsSegLoad();const C=rsCompute();const regs=C?rsVisible(C
   <p class="rs-hint">The period counts back from the last day with games. Region of a trio without team: its players (SEGUIMIENTO) or the rivals it plays.</p></div>`}
 function rsHTML(){rsSegLoad();const C=rsCompute();
   if(!C)return '<div class="nodata">NO DATA<small>The games are still loading.</small></div>';
-  const {L}=rsVisible(C),all=C.E.filter(e=>e.reg===RS.reg&&e.s>=RS.min);
+  const {L,subOk,sb}=rsVisible(C),all=C.E.filter(e=>e.reg===RS.reg&&subOk(e)&&e.s>=RS.min),regTx=rsRegShort(RS.reg)+(sb==='*'?'':' · '+(sb==='-'?'no subregion':sb));
   const tyTxt={scrim:'scrims',tour:'tournament games',all:'scrims + tournament'}[RS.ty];
   // discovered players: in the trios of this region, not in Picks nor SEGUIMIENTO
   const disc={};for(const e of all)e.tags.forEach((g,i)=>{if(e.tracked[i])return;const d=disc[g]||(disc[g]={g,name:e.names[i],n:0,w:{}});d.n+=e.n;e.names.forEach((n,j)=>{if(j!==i)d.w[n]=1})});
   const D=Object.values(disc).sort((a,b)=>b.n-a.n);
-  const kp=`<div class="rs-kp"><div class="rs-k"><s>TRIOS PLAYING</s><div>${all.length}<em>in ${esc(rsRegShort(RS.reg))} · last ${RS.days} days</em></div></div>
+  const kp=`<div class="rs-kp"><div class="rs-k"><s>TRIOS PLAYING</s><div>${all.length}<em>in ${esc(regTx)} · last ${RS.days} days</em></div></div>
     <div class="rs-k"><s>NEW TRIOS</s><div style="color:#c9a6ff">${all.filter(e=>e.st==='new').length}<em>never seen before</em></div></div>
     <div class="rs-k"><s>ROSTER CHANGES</s><div style="color:#facc15">${all.filter(e=>e.st==='chg').length}<em>known team, new player</em></div></div>
     <div class="rs-k"><s>PLAYERS DISCOVERED</s><div>${D.length}<em>not tracked yet</em></div></div></div>`;
@@ -8790,7 +8805,7 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
   const nmT=g=>esc(rsVis(sheetName(g,C.NM[g]||g)||C.NM[g],g));
   const teamC=e=>{const sub=e.team?(e.st==='chg'?`${e.newT.map(nmT).join(', ')} in${e.outT&&e.outT.length?' · '+e.outT.map(nmT).join(', ')+' out':''}`:esc(TOUR[e.team]||'Picks team')):(e.guess?esc(e.guess)+' tag on 2+ players':(e.st==='new'?'first seen '+rsD(e.first):'seen before'));
     if(e.vt)return `<div class="rs-tm">${rsLogo('','')}<div>${esc(e.vt)}<small>${tagB[e.st]} temporary trio · only in this browser</small></div></div>`;
-    return `<div class="rs-tm">${rsLogo(e.team,'')}<div>${e.team?esc(e.team):e.guess?esc(e.guess)+' <span class="rs-mut">(guess)</span>':'Unknown trio'}<small>${tagB[e.st]} ${sub}</small></div></div>`};
+    return `<div class="rs-tm">${rsLogo(e.team,'')}<div>${e.team?esc(e.team):e.guess?esc(e.guess)+' <span class="rs-mut">(guess)</span>':'Unknown trio'}<small>${tagB[e.st]} ${sub}${e.sub?' · '+esc(e.sub):''}</small></div></div>`};
   const det=e=>{const V=Object.entries(e.vs).sort((a,b)=>b[1].n-a[1].n),Mp=Object.entries(e.maps).sort((a,b)=>b[1].s-a[1].s||b[1].n-a[1].n);
     return `<tr class="rs-det"><td colspan="7"><div class="rs-dg"><div><div class="rs-t">SCRIMMED VS</div>${V.slice(0,12).map(([k,v])=>{const o=C.TR[k];return `<div class="rs-dl">${rsLogo(o&&o.team,'')}<span>${o?(o.team?esc(o.team):o.names.map(esc).join(' · ')):''}</span><b>${v.s} sets · ${v.n} games</b>${rsWr(v.s,v.sw)}</div>`}).join('')}</div>
       <div><div class="rs-t">MAPS</div>${Mp.slice(0,10).map(([m,v])=>`<div class="rs-dl"><span>${esc(m)}</span><b>${v.s} sets · ${v.n} games</b>${rsWr(v.s,v.sw)}</div>`).join('')}<button type="button" class="rs-btn" style="margin:10px 0 4px" data-rsstats="${esc(e.k)}">SEE ALL STATS IN TEAM STATS ›</button><p class="rs-hint">Win rates count sets; a loose single game is not a set. Tags: ${e.tags.map((g,i)=>esc(e.names[i])+' '+esc(g)).join(' · ')}</p></div></div></td></tr>`};
@@ -8809,7 +8824,7 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
     // Hugo picked option B (Dec 2026, without the VS column): the four numbers are the tabs (all, new, changes, discovered); the changes on top; one wide table with the days each trio played
     const sh=RS.show||'all',nNew=all.filter(e=>e.st==='new').length,nChg=all.filter(e=>e.st==='chg').length;
     const kb=(v,l,n,sub,c)=>`<button type="button" class="rsb-k${sh===v?' on':''}" data-rs="show" data-v="${v}"${c?` style="--k:${c}"`:''}><span>${l}</span><b>${n}</b><small>${sub}</small></button>`;
-    const kpB=`<div class="rsb-kp">${kb('all','Trios playing',all.length,'in '+esc(rsRegShort(RS.reg))+' · last '+RS.days+' days')}${kb('new','New trios',nNew,'never seen before','#c9a6ff')}${kb('chg','Roster changes',nChg,'known team, new player','#facc15')}${kb('disc','Players discovered',D.length,'not tracked yet')}</div>`;
+    const kpB=`<div class="rsb-kp">${kb('all','Trios playing',all.length,'in '+esc(regTx)+' · last '+RS.days+' days')}${kb('new','New trios',nNew,'never seen before','#c9a6ff')}${kb('chg','Roster changes',nChg,'known team, new player','#facc15')}${kb('disc','Players discovered',D.length,'not tracked yet')}</div>`;
     const chg=all.filter(e=>e.st==='chg').sort((a,b)=>a.first<b.first?1:-1).slice(0,6);
     const chS=chg.length?`<div class="rsb-chs">${chg.map(e=>`<div class="rsb-ch">${rsLogo(e.team,'l40')}<div><b>${esc(e.team)}</b><small>${rsD(e.first)} · ${e.n} games together</small></div><div class="rsb-io">${(e.outT||[]).map(g=>`<span class="o">− ${nmT(g)}</span>`).join('')}${e.newT.map(g=>`<span class="n">+ ${nmT(g)}</span>`).join('')}</div></div>`).join('')}</div>`:'';
     const rowsB=PGr.items.map(e=>`<tr class="rs-row${RS.open===e.k?' op':''}" data-rsopen="${esc(e.k)}"><td>${teamC(e)}</td><td>${pls(e)}</td><td class="rs-num">${e.s}<small>${e.n} games</small></td><td>${act(e)}</td><td class="rs-dt"><b>${rsD(e.last)}</b><small>since ${rsD(e.first)}</small></td><td>${rsWr(e.s,e.sw)}</td><td class="rs-bt"><button type="button" class="rs-btn" data-rsstats="${esc(e.k)}" title="Open Team Stats for this ${e.team?'team':'trio'}">See stats</button>${e.team||!rsAdmin()?'':`<button type="button" class="rs-btn ghost" data-rspicks="${esc(e.k)}" title="Add this roster as a team in the Picks sheet">+ Picks</button>`}</td></tr>${RS.form===e.k&&rsAdmin()?rsForm(e,C):RS.open===e.k?det(e):''}`).join('');
@@ -8817,21 +8832,21 @@ function rsHTML(){rsSegLoad();const C=rsCompute();
     const tblB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Trios playing together</b><small>${esc(tyTxt)} · click a column to sort · click a trio to see who it played and its maps</small></div>${srch}
       ${L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb"><thead><tr><th>TEAM</th><th>PLAYERS</th>${rsTh('SETS','games')}<th>DAYS PLAYED</th><th>${rsTh('LAST PLAYED','last',1)} · ${rsTh('SINCE','first',1)}</th>${rsTh('SET WR','wr')}<th></th></tr></thead><tbody>${rowsB}</tbody></table></div>${PGr.ctl}`:'<p class="rs-hint">No trio with these filters. Try a longer period, fewer minimum sets or “Both”.</p>'}
       <div class="rs-leg"><span><i></i>tracked player (Picks or SEGUIMIENTO)</span><span><i class="no"></i>not tracked (seen as teammate or rival)</span></div></div>`;
-    const dcB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Players discovered</b><small>players we don't track, seen in the trios of ${esc(rsRegShort(RS.reg))}</small></div><div class="rsb-dg">${(PGdc=pgSlice('rsdc',D,12,true)).items.map(d=>`<div class="rsb-dc"><div><b>${esc(d.name)}</b><small>${esc(d.g)}</small></div><span class="rs-num">${d.n}<small>games</small></span><p>plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</p>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:''}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}</div>${PGdc.ctl}</div>`;
+    const dcB=`<div class="rs-box rsb-box"><div class="rsb-h"><b>Players discovered</b><small>players we don't track, seen in the trios of ${esc(regTx)}</small></div><div class="rsb-dg">${(PGdc=pgSlice('rsdc',D,12,true)).items.map(d=>`<div class="rsb-dc"><div><b>${esc(d.name)}</b><small>${esc(d.g)}</small></div><span class="rs-num">${d.n}<small>games</small></span><p>plays with ${Object.keys(d.w).slice(0,3).map(esc).join(', ')}</p>${rsAdmin()?`<button type="button" class="rs-btn" data-rsseg="1" data-rscopy="${esc(d.g+'\t'+d.name+'\t'+rawReg)}">+ SEGUIMIENTO</button>`:''}</div>`).join('')||'<p class="rs-hint">Everyone here is tracked already.</p>'}</div>${PGdc.ctl}</div>`;
     // Dec 2026 step 6 (Hugo's picture): one filter row (search + show + dropdowns), compact rows, thicker activity, warning sign on unknown trios, + Picks next to See stats
     if(window.RS6!==0){try{document.body.dataset.rs6='1'}catch(x){}
       const regs=rsVisible(C).regs||[];
       const sel=(k,lab,opts)=>`<label class="rs6-sel"><span>${lab}</span><select data-rs6="${k}">${opts.map(([v,l])=>`<option value="${esc(String(v))}"${String(RS[k])===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
       const shB=(v,l,n)=>`<button type="button" data-rs="show" data-v="${v}" aria-pressed="${sh===v}">${l}<b>${n}</b></button>`;
       const bar=`<div class="rs6-bar"><label class="rs6-q"><input type="search" id="rsQ" value="${esc(RSQ)}" placeholder="Search a player (name or tag)…" autocomplete="off"></label>
-        ${regs.length?sel('reg','Region',regs.map(r=>[r,rsRegShort(r)])):''}${sel('days','Activity',[[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days']])}${sel('ty','Games',[['scrim','Scrims'],['tour','Tournament'],['all','Both']])}${sel('min','Min. sets',[[2,'2+'],[5,'5+'],[10,'10+']])}${sel('grp','Teams',[['all','All'],['league','League'],['chall','Challengers'],['unk','Unregistered']])}</div>`;
+        ${regs.length?sel('reg','Region',regs.map(r=>[r,rsRegShort(r)])):''}${SUBL[RS.reg]?sel('sub','Subregion',[['*','All'],...SUBL[RS.reg].map(x=>[x,x]),['-','Not set']]):''}${sel('days','Activity',[[7,'Last 7 days'],[14,'Last 14 days'],[30,'Last 30 days']])}${sel('ty','Games',[['scrim','Scrims'],['tour','Tournament'],['all','Both']])}${sel('min','Min. sets',[[2,'2+'],[5,'5+'],[10,'10+']])}${sel('grp','Teams',[['all','All'],['league','League'],['chall','Challengers'],['unk','Unregistered']])}</div>`;
       const warn='<span class="rs6-unk" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3 2 21h20L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v5M12 17.6v.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>';
       const teamC6=e=>{if(e.team||e.vt)return teamC(e);const sub=e.st==='new'?'new trio · first seen '+rsD(e.first):'seen before';
-        return `<div class="rs-tm rs6-tm">${warn}<div>${e.guess?esc(e.guess)+' <span class="rs-mut">(guess)</span>':'Unknown trio'} <em class="rs6-badge">Unregistered</em><small>${sub}</small></div></div>`};
+        return `<div class="rs-tm rs6-tm">${warn}<div>${e.guess?esc(e.guess)+' <span class="rs-mut">(guess)</span>':'Unknown trio'} <em class="rs6-badge">Unregistered</em><small>${sub}${e.sub?' · '+esc(e.sub):''}</small></div></div>`};
       const wr6=e=>{if(!e.s)return '<span class="rs-mut">–</span>';const v=Math.round(100*e.sw/e.s);return `<b class="rs6-wr" style="color:${v>=55?'#4ade80':v<45?'#f87171':'#a8a4c8'}">${v}% <small>WR</small></b>`};
       const rows6=PGr.items.map(e=>`<tr class="rs-row${RS.open===e.k?' op':''}${e.team||e.vt?'':' rs6-u'}" data-rsopen="${esc(e.k)}"><td>${teamC6(e)}</td><td>${pls(e)}</td><td class="rs-num">${e.s} sets<small>${e.n} games</small></td><td>${act(e)}</td><td class="rs-dt"><b>${rsD(e.last)}</b><small>since ${rsD(e.first)}</small></td><td>${wr6(e)}</td><td class="rs6-bt"><button type="button" class="rs-btn" data-rsstats="${esc(e.k)}" title="Open Team Stats for this ${e.team?'team':'trio'}">See stats</button>${e.team||!rsAdmin()?'':`<button type="button" class="rs-btn rs6-pk" data-rspicks="${esc(e.k)}" title="Add this roster as a team in Picks">+ Picks</button>`}</td></tr>${RS.form===e.k&&rsAdmin()?rsForm(e,C):RS.open===e.k?det(e):''}`).join('');
       const V=rsVT(),vtl=V.length?`<div class="rs6-vt"><span>Trios added to Team Stats (this browser):</span>${V.map(v=>`<span class="rs6-vti">${esc(v.name)}<button type="button" data-rsvtdel="${esc(v.name)}" title="Remove">✕</button></span>`).join('')}<button type="button" class="rs-btn" data-rsvtclear="1">Remove all</button></div>`:'';
-      const tbl6=`<div class="rs-box rsb-box rs6-box"><div class="rs6-h"><b>${sh==='new'?'New trios':sh==='chg'?'Roster changes':'Trios playing together'}</b><small>${plural(L.length,'trio')} · ${esc(tyTxt)} · ${esc(rsRegShort(RS.reg))}</small>${RSQ?`<button type="button" class="chip" data-rsq="1">Clear search “${esc(RSQ)}”</button>`:''}</div>
+      const tbl6=`<div class="rs-box rsb-box rs6-box"><div class="rs6-h"><b>${sh==='new'?'New trios':sh==='chg'?'Roster changes':'Trios playing together'}</b><small>${plural(L.length,'trio')} · ${esc(tyTxt)} · ${esc(regTx)}</small>${RSQ?`<button type="button" class="chip" data-rsq="1">Clear search “${esc(RSQ)}”</button>`:''}</div>
         ${L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb rs6-tb"><thead><tr><th>TEAM</th><th>PLAYERS</th>${rsTh('SETS','games')}<th>ACTIVITY (DAYS PLAYED)</th><th>${rsTh('LAST PLAYED','last',1)} · ${rsTh('SINCE','first',1)}</th>${rsTh('SET WR','wr')}<th>ACTIONS</th></tr></thead><tbody>${rows6}</tbody></table></div>${PGr.ctl}`:'<p class="rs-hint">No trio with these filters.</p>'}${vtl}</div>`;
       return `<div class="rs rsb rs6">${kpB}${bar}${sh==='disc'?dcB:tbl6}</div>`}
     return `<div class="rs rsb">${kpB}${sh!=='disc'?chS:''}${sh==='disc'?dcB:tblB}</div>`}
@@ -11022,7 +11037,7 @@ function dxCols(){if(DX.sec==='brawlers')return [{k:'nombre',h:'Brawler'},{k:'cl
   if(DX.sec==='nombres')return [{k:'tag',h:'Tag',tg:1},{k:'nombre',h:'Name'},{k:'origen',h:'Where from'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1}];
   if(DX.sec==='mapas')return [{k:'mapa',h:'Map'},{k:'modo',h:'Mode',dl:1},{k:'rot',h:'Rotation'},{k:'hist',h:'Dates in the rotation',ro:1},{k:'nota',h:'Note'}];
   if(DX.sec==='viajes')return [{k:'quien',h:'Team or tag',dl:'dxteams'},{k:'region',h:'Region',reg:1},{k:'desde',h:'From',dt:1},{k:'hasta',h:'To (empty = not back yet)',dt:1},{k:'nota',h:'Note'}];
-  if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion'},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
+  if(DX.sec==='seguimiento')return [{k:'nombre',h:'Name'},{k:'tags',h:'Accounts',tg:1},{k:'region',h:'Region',reg:1},{k:'subregion',h:'Subregion',sub:1},{k:'nota',h:'Note'},{k:'ign',h:'In-game name',ro:1},{k:'last',h:'Last game',ro:1}];
   const R=(DX.L.equipos||{}).rows||[];const P=Math.max(3,...R.map(r=>r.pl.filter(p=>p.n||p.t).length))+1;const c=[{k:'sel',h:'In lists',num:1},{k:'nombre',h:'Team'}];
   for(let i=0;i<P;i++)c.push({k:'pn'+i,h:'Player '+(i+1)},{k:'pt'+i,h:'Accounts',tg:1});
   return c.concat([{k:'torneo',h:'Tournament'},{k:'region',h:'Region',reg:1},{k:'estado',h:'Status',opt:['Team','Tryout','Old']}])}
@@ -11066,8 +11081,12 @@ function dxCheck(){const B={},R=dxRows(),put=(r,k,m)=>{B[r+'|'+k]=m};
       if(!r.desde)put(i,'desde','No start date');for(const k of ['desde','hasta'])if(r[k]&&!dxDateOk(r[k]))put(i,k,'Not a date: '+r[k]+' (write 10/12/2026)');if(dxDateOk(r.desde)&&dxDateOk(r.hasta)&&r.hasta<r.desde)put(i,'hasta','It ends before it starts');
       if(r.quien&&!dxTagV(r.quien)&&!T.has(r.quien.toUpperCase()))DX.warn.push(r.quien+' is not a team in the list (nor a tag)')})}
   else{const seen={};R.forEach((r,i)=>{const T=dxTags(r.tags);if(T.some(t=>!dxTagOk(t)))put(i,'tags','Not a valid tag: '+T.filter(t=>!dxTagOk(t)).join(' '));else if(T.length>4)put(i,'tags','4 accounts at most');else if(r.nombre&&!T.length)put(i,'tags','No account');
-      for(const t of T){if(seen[t]!=null&&seen[t]!==i)put(i,'tags',t+' is also in row '+(seen[t]+1));else seen[t]=i}});DX.warn=[]}
+      for(const t of T){if(seen[t]!=null&&seen[t]!==i)put(i,'tags',t+' is also in row '+(seen[t]+1));else seen[t]=i}
+      if(DX.sec==='seguimiento'&&r.subregion){const rg=normReg(r.region);if(!subOnly(r.subregion,rg))put(i,'subregion',SUBL[rg]?'Not a subregion of '+rsRegShort(rg)+': '+r.subregion:(rg?rsRegShort(rg)+' has no subregions':'Choose the region first'))}});DX.warn=[]}
   DX.bad=B;return Object.keys(B).length}
+// Dec 2026: subregion of a tracked player = one of the official ones of its region (rulebook 2027), chosen from a list; '' = not set
+function dxSubSel(r){const reg=normReg(r.region),L=(SUBL[reg]||[]).map(x=>x.toUpperCase()),v=String(DX.ed.v||'');if(v&&!L.includes(v.toUpperCase()))L.push(v);
+  return `<select class="dx-in" data-dxin><option value=""${v?'':' selected'}>–</option>${L.map(o=>`<option value="${esc(o)}"${o.toUpperCase()===v.toUpperCase()?' selected':''}>${esc(o)}</option>`).join('')}</select>`}
 // ---- drawing
 // suggestions while typing: the values already in that column (teams and brawlers from their lists)
 function dxLists(){let h='';for(const c of dxCols()){if(!c.dl)continue;const id=c.dl===1?'dxl-'+c.k:c.dl;
@@ -11083,7 +11102,7 @@ function renderDatos(){const el=$('datosview');if(!el)return;
   const q=DX.q.trim().toUpperCase(),show=R.map((r,i)=>i).filter(i=>!q||JSON.stringify(R[i]).toUpperCase().includes(q));
   const head='<tr><th class="dx-rn"></th>'+cols.map(c=>`<th>${esc(c.h)}</th>`).join('')+(ed?'<th class="dx-x"></th>':'')+'</tr>';
   const cell=(r,i,c,j)=>{const v=dxGet(r,c.k),cur=DX.cur.r===i&&DX.cur.c===j,bad=DX.bad[i+'|'+c.k];
-    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl===1?'dxl-'+c.k:c.dl}"`:'';inner=c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
+    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl===1?'dxl-'+c.k:c.dl}"`:'';inner=c.sub?dxSubSel(r):c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
     else if(c.tg)inner=v?dxTags(v).map(t=>`<span class="dx-tag${dxTagOk(t)?'':' bad'}">${esc(t)}</span>`).join(''):'';
     else if(c.dt)inner=v&&dxDateOk(v)?esc(fmtDate(v)):esc(v);
     else if(c.k==='rot')inner=v?'<span class="dx-sel"><i></i>Yes</span>':'<span class="dx-sel off"><i></i>–</span>';
@@ -11224,7 +11243,7 @@ document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='da
   if(k==='Tab'){dxMove(0,e.shiftKey?-1:1);renderDatos();e.preventDefault();return}
   if(k==='Enter'||k==='F2'){dxStart(null);e.preventDefault();return}
   if(k==='Delete'||k==='Backspace'){const c=dxCols()[DX.cur.c];if(c){dxPut(DX.cur.r,c.k,'');renderDatos()}e.preventDefault();return}
-  if(k.length===1&&!mod&&!e.altKey){const c=dxCols()[DX.cur.c];if(c&&c.opt){dxPut(DX.cur.r,c.k,k);renderDatos()}else dxStart(k);e.preventDefault()}});
+  if(k.length===1&&!mod&&!e.altKey){const c=dxCols()[DX.cur.c];if(c&&c.opt){dxPut(DX.cur.r,c.k,k);renderDatos()}else if(c&&c.sub)dxStart(null);else dxStart(k);e.preventDefault()}});
 document.addEventListener('paste',e=>{if(typeof view==='undefined'||view!=='datos'||DX.ed||!dxEditable())return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))return;
   const t=e.clipboardData&&e.clipboardData.getData('text/plain');if(t){dxPaste(t);e.preventDefault()}});
 addEventListener('beforeunload',e=>{if(DX_SECS.some(x=>dxDirty(x[0]))){e.preventDefault();e.returnValue=''}});
@@ -11600,12 +11619,15 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   TCAL.from=from;TCAL.to=to;if(from&&to){TCAL.pending=false;tlbSet(from,to)}else{TCAL.pending=true;tlbCalPaint()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const c=document.querySelector('.tlb-cal');if(c&&!c.hidden){e.stopPropagation();tlbCalOpen(false)}}},true);
 // ===== Dec 2026 step 6: Rosters filters as dropdowns in one row =====
-document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('select[data-rs6]');if(!s)return;const k=s.dataset.rs6,v=s.value;RS[k]=(k==='days'||k==='min')?+v:v;RS.open='';rsSave();renderDetail();try{ppSbPaint()}catch(er){}});
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('select[data-rs6]');if(!s)return;const k=s.dataset.rs6,v=s.value;RS[k]=(k==='days'||k==='min')?+v:v;if(k==='reg')RS.sub='*';RS.open='';rsSave();renderDetail();try{ppSbPaint()}catch(er){}});
 // ===== Dec 2026 step 7 (Hugo's picture "Best 3rd for a duo"): duo card on the left, candidates table with fit, brawlers, role, overlap bar, Compare / Shortlist =====
 const PLSL=(()=>{try{return new Set(JSON.parse(localStorage.getItem('tvt:plsl')||'[]'))}catch(e){return new Set()}})();
 const plslSave=()=>{try{localStorage.setItem('tvt:plsl',JSON.stringify([...PLSL]))}catch(e){}};
 const pl7Ico=e=>e&&e.team?logo(e.team,'pl7-lg'):`<span class="pl7-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>${e&&e.tracked?'':'<path d="M19 8v6M16 11h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'}</svg></span>`;
-const pl7Sub=e=>(e.team?esc(e.team):e.tracked?'Tracked':'not tracked')+(e.reg?' · '+esc(rsRegShort(e.reg)):'');
+const pl7Sub=e=>(e.team?esc(e.team):e.tracked?'Tracked':'not tracked')+(e.reg?' · '+esc(rsRegShort(e.reg)):'')+(e.sub?' · '+esc(e.sub):'');
+// Dec 2026: subregion buttons, under Region, only when the chosen region has subregions (rulebook 2027)
+const pl7SubRow=()=>{const sl=PLS.flt==='reg'&&SUBL[PLS.reg];if(!sl)return '';const v=PLS.sub&&(PLS.sub==='-'||sl.includes(PLS.sub))?PLS.sub:'*';
+  return `<div class="pl7-f"><span>Subregion</span><div>${[['*','All'],...sl.map(x=>[x,x]),['-','Not set']].map(([k,l])=>`<button type="button" data-plsub="${esc(k)}" aria-pressed="${v===k}">${esc(l)}</button>`).join('')}</div></div>`};
 function pl7Pick(C,slot,label){const cur=C.P[PLS[slot]];
   if(cur&&PLS.pick!==slot)return `<div class="pl7-pc">${pl7Ico(cur)}<div><b>${esc(cur.name)}</b><small>${pl7Sub(cur)} · ${cur.n} sets</small></div><button type="button" class="pl7-chg" data-plpick="${slot}">change ▾</button></div>`;
   return plPicker(C,slot,label)}
@@ -11620,7 +11642,7 @@ function pl7Duo(C,a,b,D,BR,CLS,L,role){const cn=c=>(PL_CL.find(x=>x[0]===c)||[0,
   const regs=[...new Set(Object.values(C.P).map(e=>e.reg).filter(Boolean))].sort(regOrd);
   const fb=(v,l)=>`<button type="button" data-plflt="${v}" aria-pressed="${PLS.flt===v}">${l}</button>`;
   const filt=`<h4 class="pl7-t">Candidate filters</h4><div class="pl7-f"><span>Status</span><div>${fb('all','All')}${fb('free','Free agents')}${fb('tracked','Tracked')}${fb('sl','Shortlist')}</div></div>
-    <div class="pl7-f"><span>Region</span><div>${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div></div>
+    <div class="pl7-f"><span>Region</span><div>${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div></div>${pl7SubRow()}
     <div class="pl7-f"><span>Min. sets</span><div>${[10,20,40].map(n=>`<button type="button" data-plmin="${n}" aria-pressed="${PLS.min===n}">${n}</button>`).join('')}</div></div>`;
   const left=`<aside class="pl7-l"><h3>The duo</h3>${pl7Pick(C,'d1','Player 1')}${pl7Pick(C,'d2','Player 2')}${mid}${filt}</aside>`;
   if(!(a&&b))return `<div class="pl7">${left}<section class="pl7-r"><div class="pl7-rh"><h3>Best 3rd player for this duo</h3></div><p class="pl-mut" style="padding:16px">Choose the two players of the duo.</p></section></div>`;
@@ -11661,7 +11683,7 @@ function pl7Sim(C,me){const stat=(v,l)=>`<div><b>${v}</b><small>${l}</small></di
   const regs=[...new Set(Object.values(C.P).map(e=>e.reg).filter(Boolean))].sort(regOrd);
   const fb=(v,l)=>`<button type="button" data-plflt="${v}" aria-pressed="${PLS.flt===v}">${l}</button>`;
   const filt=`<h4 class="pl7-t">Filters</h4><div class="pl7-f"><span>Status</span><div>${fb('all','All')}${fb('free','Free agents')}${fb('tracked','Tracked')}${fb('sl','Shortlist')}</div></div>
-    <div class="pl7-f"><span>Region</span><div>${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div></div>
+    <div class="pl7-f"><span>Region</span><div>${regs.map(r=>`<button type="button" data-plreg="${esc(r)}" aria-pressed="${PLS.flt==='reg'&&PLS.reg===r}">${esc(rsRegShort(r))}</button>`).join('')}</div></div>${pl7SubRow()}
     <div class="pl7-f"><span>Min. sets</span><div>${[10,20,40].map(n=>`<button type="button" data-plmin="${n}" aria-pressed="${PLS.min===n}">${n}</button>`).join('')}</div></div>`;
   const left=`<aside class="pl7-l"><h3>The player</h3>${pl7Pick(C,'p','Choose a player')}${mid}${filt}</aside>`;
   if(!me)return `<div class="pl7">${left}<section class="pl7-r"><div class="pl7-rh"><h3>Most similar players</h3></div><p class="pl-mut" style="padding:16px">Choose a player.</p></section></div>`;
