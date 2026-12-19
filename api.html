@@ -6500,7 +6500,7 @@ function mxSet(m,L,open){const key=mxKey(m);MXM[key]={m,L};const nm=g=>sheetName
   return `<div class="mx-s${open?' open':''}${m.ty==='tournament'?' tour':''}" data-mxk="${esc(key)}"><div class="mx-r bz-r" data-mxs>${mi?`<img class="mx-md" src="${mi}" alt="" title="${esc(md)}">`:'<span class="mx-md"></span>'}
     ${bmini(a.bn)}<span class="mx-bs">${a.b.map(n=>bimg(n,'mx-b')).join('')}</span><b class="mx-g${ya===1?' w':''}">${a.g??''}</b>${mk(ya)}
     <span class="mx-mid"><span class="bz-mn">${esc(m.m)}</span>${lf===true?'<small class="bz-1">◀ 1st</small>':lf===false?'<small class="bz-1">1st ▶</small>':''}</span>${mk(ya===.5?.5:1-ya)}<b class="mx-g${ya===0?' w':''}">${b.g??''}</b><span class="mx-bs">${b.b.map(n=>bimg(n,'mx-b')).join('')}</span>${bmini(b.bn)}<span class="mx-ch">⌄</span></div>
-    <div class="bz-ctls">${ctl}</div>
+    <div class="bz-ctls">${ctl}</div>${open?flStrip(m,L):''}
     <div class="bz-wrap"><div class="bz-sp l"></div><div class="mx-x bz-x">${bansCol(a)}<div class="mx-col">${head(a)}${abcIx(a.tg,g=>sheetName(g,(ds.names||{})[g])||g,a.b.length).map(i=>card(a.b[i],a.tg[i],a.bn[i])).join('')}</div>
       <div class="mx-map">${mimg(m.m,'mx-mi')}<span class="mx-tm">${mxHM(m.t)}</span><span class="mx-mn">${esc(m.m)}${ST?`<small>${ST.games} game${ST.games>1?'s':''}${ST.dur?' · '+Math.round(ST.dur/60)+' min':''}</small>`:''}</span></div>
       <div class="mx-col">${head(b)}${abcIx(b.tg,g=>sheetName(g,(ds.names||{})[g])||g,b.b.length).map(i=>card(b.b[i],b.tg[i],b.bn[i])).join('')}</div>${bansCol(b)}</div><div class="bz-sp r"></div></div>${coinPred?`<div class="bz-cpw${cpSide?' '+cpSide:''}">${coinPred}</div>`:''}</div>`}
@@ -11780,6 +11780,29 @@ document.addEventListener('click',async e=>{const t=e.target;if(!t||!t.closest||
   if(b=t.closest('[data-rtfrom]')){const o=b.dataset.rtfrom;RT.L[RT.comp]=JSON.parse(JSON.stringify(RT.L[o]));RT.msg='Copied: check it and press Save changes';renderDatos();return}
   if(t.closest('[data-rtdiscard]')){RT.L=JSON.parse(RT.base);RT.msg='';RT.err='';renderDatos();return}
   if(t.closest('[data-rtsave]')){rtSave();return}});
+// rev444 (rulebooks 2027, step 2): fearless draft — a brawler played in a set of a match can't be picked again in that match by either team.
+// In the big view of a set (Match Selector), a fold-down strip shows the brawlers already played in the sets before it, in one row grouped by set;
+// the team is shown by a coloured line under the icon (left team teal, right team red) and its logo in the corner. If they don't fit in one row,
+// two rows with the same number of icons each (Hugo, 19 Dec).
+let FL_MAX=20;   // icons that fit in one row
+function flStrip(m,L){if(!m||m.s||typeof CDL==='undefined'||!CDL.length)return '';const key=mxKey(m),i=CDL.findIndex(x=>mxKey(x.m)===key);if(i<1)return '';
+  const A=(L?m.a:m.b)||'',B=(L?m.b:m.a)||'',seen=new Set(),U=[];
+  for(let j=0;j<i;j++){const y=CDL[j];if(!y||y.m.s)continue;
+    const sides=[[y.m.a,y.m.ba,y.L],[y.m.b,y.m.bb,!y.L]];
+    for(const [t,pk,left] of sides){const side=t&&(A||B)?(t===A?'a':t===B?'b':(left?'a':'b')):(left?'a':'b');
+      for(const b of pk||[]){if(!b||seen.has(b))continue;seen.add(b);U.push({b,t:side,s:j+1})}}}
+  if(!U.length)return '';
+  U.sort((x,y)=>x.s-y.s||(x.t<y.t?-1:x.t>y.t?1:0));
+  const nmA=A||'Left',nmB=B||'Right',tl=t=>{const n=t==='a'?A:B;return n?logo(n,'fl-tl'):''};
+  const chip=u=>`<span class="fl-c ${u.t}" title="${esc(u.b)} · ${esc(u.t==='a'?nmA:nmB)} · set ${u.s}">${bimg(u.b,'fl-i')}${tl(u.t)}</span>`;
+  const line=L_=>{const segs=[];for(const u of L_){let g=segs[segs.length-1];if(!g||g.s!==u.s){g={s:u.s,c:[]};segs.push(g)}g.c.push(u)}
+    return `<div class="fl-row">${segs.map(g=>`<div class="fl-set"><div class="fl-sl">SET ${g.s}</div><div class="fl-sc">${g.c.map(chip).join('')}</div></div>`).join('')}</div>`};
+  const rows=U.length>FL_MAX?[U.slice(0,Math.ceil(U.length/2)),U.slice(Math.ceil(U.length/2))]:[U];
+  const open=store.get('tvt:flopen')==='1';
+  return `<details class="fl"${open?' open':''} data-fl><summary class="fl-h"><b>FEARLESS</b><span>${U.length} brawler${U.length>1?'s':''} locked in set ${i+1}</span><i class="fl-ar" aria-hidden="true">▾</i></summary>
+    <div class="fl-lg"><span class="fl-k a"></span>${A?logo(A,'fl-l'):''}<span>${esc(nmA)}</span><span class="fl-gap"></span><span class="fl-k b"></span>${B?logo(B,'fl-l'):''}<span>${esc(nmB)}</span></div>${rows.map(line).join('')}</details>`}
+// open / closed is remembered
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.matches&&d.matches('details[data-fl]'))store.set('tvt:flopen',d.open?'1':'0')},true);
 })();
 </script>
 
@@ -18074,4 +18097,33 @@ html body #datosview:not(#_a):not(#_b) .rt-m{display:flex;justify-content:flex-s
 html body #datosview:not(#_a):not(#_b) .rt-m>.rt-img,html body #datosview:not(#_a):not(#_b) .rt-m>img,html body #datosview:not(#_a):not(#_b) .rt-m>:first-child:not(input){width:32px!important;height:32px!important;min-width:32px;flex:none;display:inline-block}
 html body #datosview:not(#_a):not(#_b) .rt-map{text-align:left}
 html body #datosview:not(#_a):not(#_b) .rt-md select{text-align:left}
+</style><style id="fearless">/* rev444: fearless strip in the big view of a set (Match Selector) */
+details.fl{margin:12px auto 14px;max-width:560px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.025)}
+details.fl[open]{max-width:1040px}
+.fl-h{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:center;justify-content:center;padding:9px 12px;font-size:13px}
+.fl-h::-webkit-details-marker{display:none}
+.fl-h:hover{background:rgba(244,170,11,.08)}
+.fl-h:focus-visible{outline:2px solid #f4aa0b;outline-offset:-2px}
+.fl-h b{color:#f4aa0b;letter-spacing:.12em;font-size:12px}
+.fl-h span{opacity:.75}
+.fl-ar{font-style:normal;opacity:.6;transition:transform .15s}
+details.fl:not([open]) .fl-ar{transform:rotate(-90deg)}
+details.fl[open] .fl-h{border-bottom:1px solid rgba(255,255,255,.08)}
+.fl-lg{display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:600;padding:10px 0 2px}
+.fl-gap{width:26px}
+.fl-l{width:20px;height:20px;object-fit:contain}
+.fl-k{width:14px;height:4px;display:inline-block}
+.fl-k.a,.fl-c.a::after{background:#2dd4bf}
+.fl-k.b,.fl-c.b::after{background:#f87171}
+.fl-row{display:flex;justify-content:center;padding:10px 12px 12px}
+.fl-row+.fl-row{padding-top:0}
+.fl-set{padding:0 8px}
+.fl-set+.fl-set{border-left:1px solid rgba(255,255,255,.1)}
+.fl-sl{text-align:center;font-size:10px;letter-spacing:.12em;opacity:.55;margin-bottom:6px}
+.fl-sc{display:flex;gap:4px}
+.fl-c{position:relative;display:block;width:34px;height:38px}
+.fl-c .fl-i{display:block;width:34px!important;height:34px!important;filter:grayscale(1) brightness(.6);border:1px solid rgba(255,255,255,.15);box-sizing:border-box}
+.fl-c::before{content:'';position:absolute;left:0;top:0;width:34px;height:34px;background:linear-gradient(to top right,transparent 47%,rgba(248,113,113,.85) 48%,rgba(248,113,113,.85) 52%,transparent 53%);z-index:1}
+.fl-c::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px}
+.fl-tl{position:absolute;right:-3px;top:-4px;width:13px!important;height:13px!important;object-fit:contain;z-index:2;filter:drop-shadow(0 0 2px #000)}
 </style>
