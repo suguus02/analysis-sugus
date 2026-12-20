@@ -6773,7 +6773,10 @@ function curOne(){const off=M.D.off;selRestore();// rev152: a team missing for a
   const T=allTeams();if(oneTeam&&T.includes(oneTeam))return oneTeam;
   // rev276: no default team: if nothing valid is chosen, Team Stats asks you to choose one
   return (oneTeam&&off.includes(oneTeam))?oneTeam:''}
-function kdIndex(items,own){const byI=kdIndex.m&&kdIndex.ds===ds?kdIndex.m:(kdIndex.ds=ds,kdIndex.m=new Map(ds.matches.map(m=>[m.i,m])));const B={},DU={},TR={};
+// Dec 2026 (speed): the same list of sets asked twice in one drawing (Overview asks for it more than once) is counted once
+const KDX=new WeakMap();
+function kdIndex(items,own){if(items&&typeof items==='object'){let c=KDX.get(items);if(c&&c.ds===ds&&c[own?1:0])return c[own?1:0];const r=kdIndex0(items,own);if(!c||c.ds!==ds){c={ds};KDX.set(items,c)}c[own?1:0]=r;return r}return kdIndex0(items,own)}
+function kdIndex0(items,own){const byI=kdIndex.m&&kdIndex.ds===ds?kdIndex.m:(kdIndex.ds=ds,kdIndex.m=new Map(ds.matches.map(m=>[m.i,m])));const B={},DU={},TR={};
   // one brawler: its kills, deaths and damage per game · a duo / full combo: the TOTAL of its 2 / 3 brawlers per game
   const add=(o,k,L)=>{const e=o[k]||(o[k]={g:0,k:0,d:0,dm:0});e.g+=L[0].n;for(const q of L){e.k+=q.k;e.d+=q.d;e.dm+=q.dm}};
   for(const x of items||[]){const m=byI.get(x.i);if(!m||!m.gs)continue;const S=setStatsC(m);if(!S)continue;const tg=own?x.myTags:x.opTags,br=own?x.mine:x.theirs;if(!tg||!br)continue;
@@ -6846,23 +6849,24 @@ function ddBuild(team,cls,key,pool){
   let LU=null;if(!pool){LU=luApply(team,items,key,!!key);items=LU.items}else{LU=luApplyPool(items);items=LU.items}
   TLIST=[...new Set([...TYPE_ORDER,...Object.values(BTYPE),'OTHER'])];
   const items0=items,base=Engine.applyFilter(items0.filter(x=>!x.s),flt.own,flt.enemy);
-  const tOpts={};
-  for(const side of ['own','enemy']){
+  // Dec 2026 (speed): the options of the type filters (every type against every set) are counted only when that filter is
+  // shown or has a value to check; before, every team click counted them for nothing
+  const tOpts={},tOptsOf=side=>{if(tOpts[side])return tOpts[side];
     const oside=side==='own'?'enemy':'own',onv=kvec(tfs[oside].k);
-    tOpts[side]=genCombos(tfs[side].n).map(c=>{const k=c.join(' + '),nv=kvec(k);let m=0,w=0;for(const x of base){if(x.win===0.5)continue;if(tOK(x,side,nv)&&tOK(x,oside,onv)){m++;w+=x.win}}return {k,m,w}}).filter(e=>e.m).sort((a,b)=>b.m-a.m||(a.k<b.k?-1:1));
-    if(tfs[side].k&&!tOpts[side].some(e=>e.k===tfs[side].k))tfs[side].k='';
-  }
-  {const on=kvec(tfs.own.k),en=kvec(tfs.enemy.k);items=items.filter(x=>tOK(x,'own',on)&&tOK(x,'enemy',en))}
-  let fa=Engine.facets(items,flt),ch=false;
-  for(const side of ['own','enemy'])for(let k=0;k<3;k++)if(flt[side][k]&&!fa[side][k].some(e=>e[0]===flt[side][k])){flt[side][k]='';ch=true}
-  if(ch)fa=Engine.facets(items,flt);
+    return tOpts[side]=genCombos(tfs[side].n).map(c=>{const k=c.join(' + '),nv=kvec(k);let m=0,w=0;for(const x of base){if(x.win===0.5)continue;if(tOK(x,side,nv)&&tOK(x,oside,onv)){m++;w+=x.win}}return {k,m,w}}).filter(e=>e.m).sort((a,b)=>b.m-a.m||(a.k<b.k?-1:1));};
+  for(const side of ['own','enemy'])if(tfs[side].k&&!tOptsOf(side).some(e=>e.k===tfs[side].k))tfs[side].k='';
+  if(tfs.own.k||tfs.enemy.k){const on=kvec(tfs.own.k),en=kvec(tfs.enemy.k);items=items.filter(x=>tOK(x,'own',on)&&tOK(x,'enemy',en))}
+  // the options of the 6 brawler filters: counted when the filters are shown or one of them has a value to check
+  let fa0=null,ch=false;const faOf=()=>fa0||(fa0=Engine.facets(items,flt));
+  if([...flt.own,...flt.enemy].some(Boolean)){const fa=faOf();for(const side of ['own','enemy'])for(let k=0;k<3;k++)if(flt[side][k]&&!fa[side][k].some(e=>e[0]===flt[side][k])){flt[side][k]='';ch=true}
+    if(ch)fa0=Engine.facets(items,flt)}
   const mapCols=statMaps.length?statMaps.slice():PICKMAPS.slice();
   const sub=Engine.applyFilter(items,flt.own,flt.enemy);
   const active=[...flt.own,...flt.enemy].some(Boolean)||!!(tfs.own.k||tfs.enemy.k);
   const fk=` data-fk="${key}"`;
   const fcol=side=>{const c=side==='own'?cls:(cls==='a'?'b':'a');return `--fc:var(--${c});--ftc:${c==='a'?'#111':'#fff'}`};
   const tsel=(side,label)=>{
-    const o=tOpts[side],cur=tfs[side],sl=cur.k?o.find(e=>e.k===cur.k):null;
+    const o=tOptsOf(side),cur=tfs[side],sl=cur.k?o.find(e=>e.k===cur.k):null;
     const chips=k=>k.split(' + ').map(tChip).join('<span class="pl">+</span>');
     return `<div class="fgroup" style="${fcol(side)}"><div class="lbl ftl">${label}</div>
       <div class="seg2" style="margin:6px 0" role="group" aria-label="${esc(label)} size">${[1,2,3].map(n=>`<button type="button"${fk} data-tsz="${side}:${n}" aria-pressed="${cur.n===n}">${n} type${n>1?'s':''}</button>`).join('')}</div>
@@ -6873,7 +6877,7 @@ function ddBuild(team,cls,key,pool){
   const CKo=CKX[key]||{},ckK=CKo.k||comboKind,ckR=CKo.r!=null?CKo.r:onlyRepeat;
   let combos=ckK==='duos'?CS.duos:CS.trios;
   if(ckR)combos=combos.filter(x=>x.n>1);
-  const selects=(side,label)=>`<div class="fgroup" style="${fcol(side)}"><div class="lbl ftl">${label}</div><div class="frow">${[0,1,2].map(k=>{const cur=flt[side][k];return `<details class="bpick"><summary>${cur?(bimg(cur,'bi')||'')+'<span>'+esc(cur)+'</span>':'<span class="any">Any brawler</span>'}</summary><div class="bpop"><input type="text" class="dr-input bsearch" placeholder="Type a brawler and press Enter" autocomplete="off" spellcheck="false" aria-label="Search brawler"><button type="button" class="bopt"${fk} data-fv="${side}:${k}:"><span>Any</span></button>${fa[side][k].map(([b,n])=>`<button type="button" class="bopt${cur===b?' on':''}"${fk} data-fv="${side}:${k}:${esc(b)}" title="${esc(b)} (${n})">${bimg(b,'bi')||''}<span>${esc(b)}</span><small>${n}</small></button>`).join('')}</div></details>`}).join('')}</div></div>`;
+  const selects=(side,label)=>`<div class="fgroup" style="${fcol(side)}"><div class="lbl ftl">${label}</div><div class="frow">${[0,1,2].map(k=>{const cur=flt[side][k];return `<details class="bpick"><summary>${cur?(bimg(cur,'bi')||'')+'<span>'+esc(cur)+'</span>':'<span class="any">Any brawler</span>'}</summary><div class="bpop"><input type="text" class="dr-input bsearch" placeholder="Type a brawler and press Enter" autocomplete="off" spellcheck="false" aria-label="Search brawler"><button type="button" class="bopt"${fk} data-fv="${side}:${k}:"><span>Any</span></button>${faOf()[side][k].map(([b,n])=>`<button type="button" class="bopt${cur===b?' on':''}"${fk} data-fv="${side}:${k}:${esc(b)}" title="${esc(b)} (${n})">${bimg(b,'bi')||''}<span>${esc(b)}</span><small>${n}</small></button>`).join('')}</div></details>`}).join('')}</div></div>`;
   const own=subject==='own';
   const wlHTML=(()=>{let sw=0,sl=0,gw=0,gl=0;for(const x of sub){if(x.s)continue;if(x.win===1)sw++;else if(x.win===0)sl++;const m=String(x.sc||'').match(/(\d+)\D+(\d+)/);if(m){gw+=+m[1];gl+=+m[2]}}
     const pc=(w,l)=>w+l?(100*w/(w+l)).toFixed(2).replace('.',',')+'%':'–';
@@ -6888,8 +6892,9 @@ function ddBuild(team,cls,key,pool){
     selects:(l1,l2)=>selects('own',l1)+selects('enemy',l2),tsel:(l1,l2)=>tsel('own',l1)+tsel('enemy',l2),
     summary:`<div class="toolrow"><button type="button" class="btn quiet"${fk} data-clear="1"${active?'':' disabled'}>Clear filters</button><span class="sumline"><b>${CS.games}</b> counted sets${active?' match the filters':''} on ${esc(filterLabel())}${CS.games<15?'<span class="flag">low data</span>':''}</span></div>`,
     logTitle:`Comps · ${log.filter(x=>!x.s).length} sets${active?' matching the filters':''}${log.some(x=>x.s)?` · ${log.filter(x=>x.s).length} single game${log.filter(x=>x.s).length===1?'':'s'} (not counted)`:''}`,
-    logHTML:logTable(log.slice(0,300),{tall:true,team:pool,noTag:true})+(log.length>300?'<p class="msg" style="margin:6px 0 0">Showing the 300 most recent sets.</p>':''),
-    types:typesHTML(sub,subject,team,cls,wrl,mapCols,active),np:npHTML(items0,subject)};
+    // Dec 2026 (speed): these three are drawn only when a section asks for them (before, every team click built them all, even the 300-row log nobody showed)
+    get logHTML(){return logTable(log.slice(0,300),{tall:true,team:pool,noTag:true})+(log.length>300?'<p class="msg" style="margin:6px 0 0">Showing the 300 most recent sets.</p>':'')},
+    get types(){return this._ty!=null?this._ty:(this._ty=typesHTML(sub,subject,team,cls,wrl,mapCols,active))},get np(){return this._np!=null?this._np:(this._np=npHTML(items0,subject))}};
 }
 function bnCalc(team,D,own,trio){const mf=mapsFilter(),mset=mf?new Set(mf):null;
   const dd=ds.matches.map(m=>m.d).filter(Boolean).sort(),d0=dd[0]||'',d1=dd[dd.length-1]||'';
@@ -8654,12 +8659,28 @@ function dscrKey(){return [view,tab,typeof TSS==='string'?TSS:'',scope,oneTeam||
 function dscrSig(el){return el.tagName+'.'+String(el.className).trim().split(/\s+/).sort().join('.')}
 function dscrSave(d){const out=[];for(const el of DSCR.seen){if(!el.isConnected||!d.contains(el)||!(el.scrollTop||el.scrollLeft))continue;const sig=dscrSig(el),same=[...d.getElementsByTagName(el.tagName)].filter(x=>dscrSig(x)===sig);out.push({sig,tag:el.tagName,n:same.indexOf(el),t:el.scrollTop,l:el.scrollLeft})}DSCR.seen.clear();return out}
 function dscrPut(d,L){const go=()=>{for(const o of L){const el=[...d.getElementsByTagName(o.tag)].filter(x=>dscrSig(x)===o.sig)[o.n];if(el){el.scrollTop=o.t;el.scrollLeft=o.l;DSCR.seen.add(el)}}};go();requestAnimationFrame(go)}
-function renderDetail(){
+// Dec 2026: the team / maps picker under the top bar is updated in place instead of being drawn again: the lists keep
+// their scroll (choosing a team no longer sends the list back to the top) and the logos do not blink
+function morphHTML(el,html){if(!el)return;if(el.__mh===html&&el.firstChild)return;el.__mh=html;if(!el.firstChild){el.innerHTML=html;return}
+  const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
+function morphKids(a,b){const A=[...a.childNodes],B=[...b.childNodes];
+  for(let i=0;i<B.length;i++){const x=A[i],y=B[i];if(!x){a.appendChild(y);continue}
+    if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName||(x.nodeType===1&&(x.getAttribute('type')!==y.getAttribute('type')))){a.replaceChild(y,x);continue}
+    if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
+    for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+    for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
+    if(x.tagName==='INPUT'){if(x.checked!==y.checked)x.checked=y.checked;if(x!==document.activeElement&&x.value!==y.value)x.value=y.value}
+    morphKids(x,y)}
+  for(let j=A.length-1;j>=B.length;j--)if(A[j].parentNode===a)a.removeChild(A[j])}
+// Dec 2026: clicks that change the teams paint the picker at once and draw the page right after, once for several quick clicks
+let RD_SOON=0,RD_N=0;
+function renderDetailSoon(){if(RD_SOON)return;const k=RD_SOON=++RD_N;requestAnimationFrame(()=>setTimeout(()=>{if(RD_SOON!==k)return;RD_SOON=0;renderDetail()},0))}
+function renderDetail(){RD_SOON=0;
   if(tab!=='match'){const h=document.getElementById('fsxms');if(h&&!h.hidden)h.hidden=true}
   if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
   document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));
-  $('statsscope').innerHTML=(tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps();$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
+  morphHTML($('statsscope'),(tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps());$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
   const nd=tab!=='roster'&&tab!=='plab'&&tab!=='games'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
   const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','games','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
   const dEl=$('detail'),dK=dscrKey(),dPos=DSCR.key===dK?dscrSave(dEl):(DSCR.seen.clear(),[]);DSCR.key=dK;
@@ -9217,7 +9238,11 @@ function scopeHTML(){
   const rs_=()=>{clrF();renderDetail()};
   const what=S.length===0?'No team selected':S.length===1?'1 team':S.length===2?'Comparing 2 teams':plural(S.length,'team')+' together';
   const colOf=t=>scope==='pair'&&t===sel.b?'#e5484d':'#3d6ff0';
-  const chips=grpChips('stsel',`Teams · ${what}`,S,'#3d6ff0',t=>{const L=selTeams(),i=L.indexOf(t);if(i>=0)L.splice(i,1);else L.push(t);setSelTeams(L);rs_()},
+  const chips=grpChips('stsel',`Teams · ${what}`,S,'#3d6ff0',t=>{const L=selTeams(),i=L.indexOf(t);if(i>=0)L.splice(i,1);else L.push(t);setSelTeams(L);clrF();
+      // Dec 2026: the chosen chips light up at once; the page is drawn right after (one drawing for several quick clicks)
+      const n=L.length,w=n===0?'No team selected':n===1?'1 team':n===2?'Comparing 2 teams':plural(n,'team')+' together';
+      document.querySelectorAll('#statsscope .uxchip[data-uxchip="stsel"]').forEach(b=>{const on=L.includes(b.dataset.t);if(b.classList.contains('on')!==on)b.classList.toggle('on',on)});
+      document.querySelectorAll('#statsscope .grpk>label').forEach(l=>{if(/^Teams · /.test(l.textContent))l.textContent='Teams · '+w});renderDetailSoon()},
     {colOf,tail:`<span class="grp-act"><button type="button" class="btn quiet" data-grpall="1">All of ${grpLabel()?esc(grpLabel()):'them'}</button><button type="button" class="btn quiet" data-grpnone="1"${S.length?'':' disabled'}>Clear</button></span>`});
   return `<div class="shd"><div class="lbl">What do you want to look at?</div>${leg}</div><p class="msg sc-hint">Click a team to select it · click another one to compare them (3 or more = several teams together) · click a selected team to remove it</p>${grpBarHTML()}${chips}`;
 }
@@ -11107,7 +11132,7 @@ function renderDatos(){const el=$('datosview');if(!el)return;
   const q=DX.q.trim().toUpperCase(),show=R.map((r,i)=>i).filter(i=>!q||JSON.stringify(R[i]).toUpperCase().includes(q));
   const head='<tr><th class="dx-rn"></th>'+cols.map(c=>`<th>${esc(c.h)}</th>`).join('')+(ed?'<th class="dx-x"></th>':'')+'</tr>';
   const cell=(r,i,c,j)=>{const v=dxGet(r,c.k),cur=DX.cur.r===i&&DX.cur.c===j,bad=DX.bad[i+'|'+c.k];
-    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl===1?'dxl-'+c.k:c.dl}"`:'';inner=c.sub?dxSubSel(r):c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
+    let inner;if(DX.ed&&cur){const dl=c.reg?' list="dxreg"':c.dl?` list="${c.dl===1?'dxl-'+c.k:c.dl}"`:'';inner=c.sub?dxSubSel(r):c.opt?`<select class="dx-in" data-dxin>${c.opt.map(o=>`<option${o===DX.ed.v?' selected':''}>${o}</option>`).join('')}</select>`:`<input class="dx-in" data-dxin size="1" value="${esc(DX.ed.v)}"${dl} spellcheck="false" autocomplete="off">`}
     else if(c.tg)inner=v?dxTags(v).map(t=>`<span class="dx-tag${dxTagOk(t)?'':' bad'}">${esc(t)}</span>`).join(''):'';
     else if(c.dt)inner=v&&dxDateOk(v)?esc(fmtDate(v)):esc(v);
     else if(c.k==='rot')inner=v?'<span class="dx-sel"><i></i>Yes</span>':'<span class="dx-sel off"><i></i>–</span>';
@@ -11124,11 +11149,24 @@ function renderDatos(){const el=$('datosview');if(!el)return;
   const foot=ed?`<div class="dx-ft${dirty?' on':''}">${DX.err?`<span class="dx-err">${esc(DX.err)}</span>`:nBad?`<span class="dx-err">${nBad===1?'1 cell needs':nBad+' cells need'} fixing before saving (in red): ${esc(Object.values(DX.bad)[0]||'')}</span>`:DX.msg?`<span class="dx-ok">${esc(DX.msg)}</span>`:dirty?`<span>${cnt===1?'1 row changed':cnt+' rows changed'}</span>`:''}
       ${DX.warn&&DX.warn.length?`<span class="dx-warn">${esc(DX.warn.slice(0,3).join(' · '))}${DX.warn.length>3?' · +'+(DX.warn.length-3):''}</span>`:''}<span class="dx-sp"></span>
       <button type="button" class="dx-b" data-dxdiscard${dirty&&!DX.busy?'':' disabled'}>Discard changes</button><button type="button" class="dx-b p" data-dxsave${dirty&&!nBad&&!DX.busy?'':' disabled'}>${DX.busy?'Saving…':'Save changes'}</button></div>`:'';
+  // Dec 2026: selecting, typing in or clearing a cell must not move the table: the table keeps its scroll, the page keeps its
+  // place and the columns keep their width (they only grow when a longer value appears); a new section or search starts at the top
+  const ow=el.querySelector('.dx-wrap'),sk=DX.sec+'|'+DX.q,same=!!ow&&DX.__sk===sk,sp={t:ow?ow.scrollTop:0,l:ow?ow.scrollLeft:0},se=document.scrollingElement,wy=se?se.scrollTop:0;
+  if(!same)DX.__cw=null;DX.__sk=sk;
   el.innerHTML=`<section class="panel dx"><div class="dx-h"><h2 class="ttl">Data</h2><span class="dx-st">${ed?'Edited here':'Edited in the Sheet'} · ${esc(String(R.length))} ${DX_TXT[DX.sec][2]}</span></div>
     <div class="dx-g"><nav class="dx-nav">${nav}</nav><div class="dx-body">${top}<div class="dx-wrap"><table class="dxg${ed?'':' ro'}"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="dx-empty">${q?'Nothing found':'No rows yet'}</td></tr>`}</tbody></table></div>${foot}</div></div>
     <datalist id="dxreg">${DX_REG.map(r=>`<option value="${r}">`).join('')}</datalist>${dxLists()}</section>`;
-  if(DX.ed){const i=el.querySelector('[data-dxin]');if(i){i.focus();if(i.select&&DX.ed.sel)i.select();else if(i.setSelectionRange){const n=i.value.length;i.setSelectionRange(n,n)}}}
-  else{const c=el.querySelector('td.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest',inline:'nearest'})}}
+  const nw=el.querySelector('.dx-wrap');dxKeepCols(nw);if(nw&&same){nw.scrollTop=sp.t;nw.scrollLeft=sp.l}
+  if(DX.ed){const i=el.querySelector('[data-dxin]');if(i){i.focus({preventScroll:true});if(i.select&&DX.ed.sel)i.select();else if(i.setSelectionRange){const n=i.value.length;i.setSelectionRange(n,n)}}}
+  dxReveal(nw,el.querySelector('td.cur'));if(se&&se.scrollTop!==wy)se.scrollTop=wy}
+// the chosen cell is brought into view inside the table only when it is (partly) hidden, past the sticky header and row numbers
+function dxReveal(w,c){if(!w||!c)return;const W=w.getBoundingClientRect(),C=c.getBoundingClientRect(),th=w.querySelector('thead'),rn=w.querySelector('tbody .dx-rn');
+  const top=W.top+(th?th.getBoundingClientRect().height:0),left=W.left+(rn?rn.getBoundingClientRect().width:0),bot=W.top+w.clientHeight,right=W.left+w.clientWidth;
+  if(C.top<top)w.scrollTop-=top-C.top;else if(C.bottom>bot)w.scrollTop+=Math.min(C.bottom-bot,C.top-top);
+  if(C.left<left)w.scrollLeft-=left-C.left;else if(C.right>right)w.scrollLeft+=Math.min(C.right-right,C.left-left)}
+// columns never shrink while working in the same section: each one keeps the widest width it had
+function dxKeepCols(w){const H=w&&w.querySelectorAll('thead th');if(!H||!H.length)return;const P=DX.__cw||[];
+  H.forEach((h,j)=>{if(P[j]){h.style.boxSizing='border-box';h.style.minWidth=P[j]+'px'}});DX.__cw=[...H].map((h,j)=>Math.max(P[j]||0,Math.ceil(h.getBoundingClientRect().width)))}
 function dxCount(){const B=DX.L[DX.sec];if(!B)return 0;const base=JSON.parse(B.base),byId={};for(const r of base)byId[r.id]=JSON.stringify(r);let n=0;const ids=new Set();
   for(const r of B.rows){if(r.id==null||byId[r.id]!==JSON.stringify(r))n++;if(r.id!=null)ids.add(r.id)}for(const r of base)if(!ids.has(r.id))n++;return n}
 // ---- editing
@@ -15480,7 +15518,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#predview .prb-pick'),t:'Maps of the series',d:'Click the maps in the order they are played.'},
       {el:()=>$v('#predview .prb-g4'),t:'Brawlers and duos',d:'Pick rate and win rate of both teams, of all teams on these maps and of the best duos.'},
       {el:()=>$v('#predview .cas-g5'),t:'Rivals and win rates',d:'Head to head, common rivals and the win rate of every team on these maps and modes.'},
-      {el:()=>$v('#h2hpanel'),t:'Head to head',d:'Every set between the two teams in the period, with players, bans and brawlers.'}],
+      {opt:1,el:()=>$v('#h2hpanel'),t:'Head to head',d:'Every set between the two teams in the period, with players, bans and brawlers.'}],
     'Draft':[
       {el:()=>{const b=$v('#draftview [data-vsub]');return b&&vis(b.parentElement)?b.parentElement:tabBtn('Draft')},t:'Four modes',d:'<b>Save Draft</b>, <b>Draft Suggestion</b>, <b>Practice vs bot</b> and <b>Live draft</b>. Click the Draft tab to choose one from its menu.'},
       {el:()=>$v('#draftview .drb-l'),t:'Fill from a set',d:'Choose a day and a set of the API and the draft fills itself. Bans can be read from the end-of-game screenshot.'},
@@ -17485,7 +17523,7 @@ html body #datosview:not(#_a):not(#_b) .dxg .dx-x{cursor:default;border-right:0}
 html body #datosview:not(#_a):not(#_b) .dxg .dx-x button{all:unset;cursor:pointer;color:#6f6b88;padding:4px 10px;font-size:12px}
 html body #datosview:not(#_a):not(#_b) .dxg .dx-x button:hover{color:#f87171}
 html body #datosview:not(#_a):not(#_b) .dxg .dx-x button:focus-visible{outline:2px solid var(--dxa)}
-html body #datosview:not(#_a):not(#_b) .dx-in{width:100%;min-width:140px;box-sizing:border-box;background:#0e0d14;border:0;color:var(--dxt);font:inherit;text-align:center;padding:5px 4px;outline:none}
+html body #datosview:not(#_a):not(#_b) .dx-in{width:100%;min-width:0;box-sizing:border-box;background:#0e0d14;border:0;color:var(--dxt);font:inherit;text-align:center;padding:5px 4px;outline:none}
 html body #datosview:not(#_a):not(#_b) .dx-tag{font-family:var(--mono);font-size:11.5px;padding:2px 6px;border:1px solid #3a3850;color:#c4b5fd}
 html body #datosview:not(#_a):not(#_b) .dx-tag.bad{border-color:#f87171;color:#f87171}
 html body #datosview:not(#_a):not(#_b) .dx-sel{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--dxt);cursor:pointer}
