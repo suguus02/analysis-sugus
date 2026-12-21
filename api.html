@@ -11303,15 +11303,19 @@ addEventListener('beforeunload',e=>{if(DX_SECS.some(x=>dxDirty(x[0]))){e.prevent
 window.dxAlta=async function(b){try{if(!SB.on||SB.failed||window.SEASON_RO)return null;
     const r=await sbGet('datos_bloques?select=bloque,fuente,version');const st={};for(const x of await r.json())st[x.bloque]=x;
     const blk=b.action==='seg_add'?'seguimiento':'equipos';if(!st[blk]||st[blk].fuente!=='pagina')return null;if(DX.L[blk]&&dxDirty(blk))throw new Error('first save or discard your changes in the Data tab');DX.ld=false;await dxLoad(true);
-    if(b.action==='seg_add'){const t=dxTagN(b.tag);if(!dxTagOk(t))throw new Error('Tag not valid');
-      const inTeam=DX.L.equipos.rows.find(e=>e.pl.some(p=>dxTags(p.t).includes(t)));if(inTeam)throw new Error('already in Picks · '+inTeam.nombre);
-      const R=DX.L.seguimiento.rows;if(R.some(x=>dxTags(x.tags).includes(t)))throw new Error('already in the tracked players');
-      const reg=String(b.region||'').trim().toUpperCase(),name=String(b.name||'').trim().slice(0,60);
-      // same as the sheet: a row with that name (same region or none) and room for another account gets it; else a new row at the end
-      const same=R.find(x=>x.nombre.toLowerCase()===name.toLowerCase()&&name&&(!x.region||x.region===reg)&&dxTags(x.tags).length<4);
-      if(same)same.tags=dxTags(same.tags).concat(t).join(' ');else R.push({id:null,nombre:name,tags:t,region:reg,subregion:'',nota:''});
+    if(b.action==='seg_add'){const R=DX.L.seguimiento.rows,reg=String(b.region||'').trim().toUpperCase(),note=String(b.note||'').trim().slice(0,200);
+      // Dec 2026: several players at once (Matcherino "Track"), each with its name; one save
+      const LST=Array.isArray(b.list)&&b.list.length?b.list:[{tag:b.tag,name:b.name}];let added=0;const skip=[];
+      for(const it of LST){const t=dxTagN(it.tag);if(!dxTagOk(t)){if(LST.length===1)throw new Error('Tag not valid');skip.push(t+' not valid');continue}
+        const inTeam=DX.L.equipos.rows.find(e=>e.pl.some(p=>dxTags(p.t).includes(t)));if(inTeam){if(LST.length===1)throw new Error('already in Picks · '+inTeam.nombre);skip.push(t+' in Picks');continue}
+        if(R.some(x=>dxTags(x.tags).includes(t))){if(LST.length===1)throw new Error('already in the tracked players');skip.push(t+' already tracked');continue}
+        const name=String(it.name||'').trim().slice(0,60);
+        // same as the sheet: a row with that name (same region or none) and room for another account gets it; else a new row at the end
+        const same=R.find(x=>x.nombre.toLowerCase()===name.toLowerCase()&&name&&(!x.region||x.region===reg)&&dxTags(x.tags).length<4);
+        if(same)same.tags=dxTags(same.tags).concat(t).join(' ');else R.push({id:null,nombre:name,tags:t,region:reg,subregion:'',nota:note});added++}
+      if(!added)throw new Error('already in the tracked players'+(skip.length?' · '+skip.join(' · '):''));
       await dxRpc('seguimiento_guardar',{p_version:DX.st.seguimiento.version,p_filas:R.map(x=>({id:x.id,nombre:x.nombre,tags:dxTags(x.tags),region:x.region,subregion:x.subregion,nota:x.nota}))});
-      await dxLoad(true);RSEG=null;RSEGt=0;try{rsSegLoad()}catch(e){}return {ok:true,where:'tracked players'}}
+      await dxLoad(true);RSEG=null;RSEGt=0;try{rsSegLoad()}catch(e){}return {ok:true,where:'tracked players',added,skip}}
     const nm=String(b.name||'').trim().toUpperCase().slice(0,40);if(!nm)throw new Error('Write a team name');const E=DX.L.equipos.rows;
     if(E.some(x=>x.nombre.toUpperCase()===nm))throw new Error('already in Picks · there is already a team called '+nm);
     const pl=(b.players||[]).map(p=>({n:String(p&&p.name||'').trim().slice(0,40),t:dxTagN(p&&p.tag)})).filter(p=>dxTagOk(p.t));if(pl.length<2)throw new Error('At least 2 valid tags');
@@ -12070,7 +12074,7 @@ function mtGoMS(ti,d,tags,otags){if(!d)return;const up=g=>String(g||'').toUpperC
   const t=document.querySelector('#sheetbar [data-sb="1"]');if(t&&tab!=='match')t.click();else renderDetail();window.scrollTo(0,0)}
 
 // ---------- Rosters: 5th box "Matcherino" (tournaments of tracked players) and the team's path through one tournament
-let MTR={at:0,L:null,busy:false,err:''},MTP={t:0,e:0,D:null,busy:false};
+let MTR={at:0,L:null,busy:false,err:''},MTP={t:0,e:0,D:null,busy:false,tab:'bracket',early:false,tf:'all',tq:'',trk:null,ok:null,sy:0,an:false};
 function mtRosLoad(force){if(MTR.busy||(!force&&MTR.L&&Date.now()-MTR.at<300000))return;MTR.busy=true;
   const from=new Date(Date.now()-31*864e5).toISOString();
   mtGet('mt_equipos?select=id,torneo_id,nombre,puesto,tags,mt_torneos!inner(titulo,inicio,equipos,formato,estado)&seguido=is.true&mt_torneos.inicio=gte.'+encodeURIComponent(from)+'&order=id.asc')
@@ -12092,11 +12096,11 @@ function mtRosBox(){const L=mtRosRows();
   const head=n=>`<div class="rs6-h"><b>Matcherino tournaments</b><small>${n}</small>${RSQ?`<button type="button" class="chip" data-rsq="1">Clear search “${esc(RSQ)}”</button>`:''}</div>`;
   if(!L)return `<div class="rs-box rsb-box rs6-box mt-box">${head('reading matcherino.com…')}<p class="rs-hint">Loading…</p></div>`;
   const nT=new Set(L.map(r=>r.tid)).size,PG_=pgSlice('rsmt',L,10,true);
-  const pc=r=>r.place?`<span class="mt-pc${r.place<=3?' p'+r.place:''}">${mtOrd(r.place)}<small>of ${r.n}</small></span>`:`<span class="mt-pc mt-pc0">–<small>${/complete|done|finish/i.test(r.st)?'of '+r.n:'not finished'}</small></span>`;
-  const rows=PG_.items.map(r=>`<tr class="rs-row"><td class="rs-dt"><b>${mtDay(r.ini)}</b><small>starts ${mtHM(r.ini)}</small></td><td class="mt-ev"><b>${esc(r.ti)}</b><small>${plural(r.n,'team')}</small></td>
+  const pc=r=>r.place?`<span class="mt-pc${r.place<=3?' p'+r.place:''}">${mtPlace(r.place)}<small>of ${r.n}</small></span>`:`<span class="mt-pc mt-pc0">–<small>${/complete|done|finish/i.test(r.st)?'of '+r.n:'not finished'}</small></span>`;
+  const rows=PG_.items.map(r=>`<tr class="rs-row"><td class="rs-dt"><b>${mtDay(r.ini)}</b><small>starts ${mtHM(r.ini)}</small></td><td class="mt-ev"><button type="button" class="mt-evb" data-mttor="${r.tid}" data-mte="${r.eid}" title="Bracket and teams of this tournament"><b>${esc(r.ti)}</b></button><small>${plural(r.n,'team')}</small></td>
     <td class="mt-tm">${r.pk?`<span class="mt-tml">${logo(r.pk,'l20')}<b>${esc(r.pk)}</b></span>`:`<b>${esc(r.team||'–')}</b>`}<small>${r.pk?'as “'+esc(r.team)+'”':'name on Matcherino'}</small></td>
     <td><div class="rs-pl">${r.tags.map((g,i)=>`<span class="rs-p" title="${esc(g)}"><i class="${r.tr.has(g)?'':'no'}"></i>${esc(r.names[i])}</span>`).join('')}</div></td><td>${pc(r)}</td>
-    <td class="rs6-bt"><button type="button" class="rs-btn" data-mtpath="${r.tid}|${r.eid}">See path</button></td></tr>`).join('');
+    <td class="rs6-bt"><button type="button" class="rs-btn" data-mttor="${r.tid}" data-mte="${r.eid}">Bracket</button><button type="button" class="rs-btn" data-mtpath="${r.tid}|${r.eid}">See path</button></td></tr>`).join('');
   return `<div class="rs-box rsb-box rs6-box mt-box">${head(plural(L.length,'team')+' with tracked players · '+plural(nT,'tournament')+' · last '+RS.days+' days · read from matcherino.com every 30 minutes')}
     ${L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb rs6-tb mt-tb"><thead><tr><th>DATE</th><th>TOURNAMENT</th><th>TEAM</th><th>PLAYERS</th><th>PLACE</th><th>ACTIONS</th></tr></thead><tbody>${rows}</tbody></table></div>${PG_.ctl}`:`<p class="rs-hint">${MTR.err?'Matcherino tournaments could not be read.':'No tournament with tracked players in these days.'}</p>`}
     <div class="rs-leg"><span><i></i>tracked player</span><span><i class="no"></i>not tracked</span></div></div>`}
@@ -12105,24 +12109,84 @@ function mtRosBox(){const L=mtRosRows();
 function mtPathLoad(){const t=MTP.t;MTP.busy=true;MTP.D=null;
   Promise.all([mtGet('mt_torneos?select=*&id=eq.'+t),mtGet('mt_equipos?select=id,nombre,puesto,tags&torneo_id=eq.'+t+'&order=id.asc'),mtGet('mt_cruces?select=*&torneo_id=eq.'+t+'&order=id.asc'),mtGet('mt_partidas?select=clave,dia,cruce_id,utc,modo,mapa,gana&torneo_id=eq.'+t+'&order=utc.asc')])
     .then(([T,E,C,P])=>{if(MTP.t===t)MTP.D={t:(T||[])[0]||null,E:E||[],C:C||[],P:P||[]}}).catch(()=>{if(MTP.t===t)MTP.D={t:null,E:[],C:[],P:[]}})
-    .then(()=>{if(MTP.t===t){MTP.busy=false;if(typeof tab!=='undefined'&&tab==='roster')renderDetail()}})}
+    .then(()=>{if(MTP.t===t){MTP.busy=false;mtRe()}})}
 // round names: single elimination counted from the end (Final, Semifinal…); double elimination: winners / losers rounds and the grand final
 function mtRound(c,fmt){const r=c.ronda||0,R=c.rondas||0;
   if(/swiss|robin|group|ladder/i.test(fmt))return 'Round '+(r||'?');
   if(/double/i.test(fmt)){if(c.cuadro===0)return 'Grand final';if(c.cuadro===2)return 'Losers round '+(r||'?');return r&&R&&r===R?'Winners final':'Winners round '+(r||'?')}
   if(!r||!R)return 'Round '+(r||'?');const k=R-r;return k===0?'Final':k===1?'Semifinal':k===2?'Quarterfinal':'Round of '+Math.pow(2,k+1)}
 const mtFmt=f=>/double/i.test(f)?'double elimination':/single/i.test(f)?'single elimination':/swiss/i.test(f)?'swiss':/robin/i.test(f)?'round robin':String(f||'').replace(/[_-]+/g,' ');
-function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D;
-  const shell=b=>`<div class="mt-ov" data-mtov><div class="mt-card" role="dialog" aria-modal="true"><button type="button" class="mt-x" data-mtx title="Close (Esc)" aria-label="Close">✕ Close</button>${b}</div></div>`;
-  if(!D)return shell('<p class="rs-hint" style="padding:30px">Loading…</p>');
-  const T=D.t||{},me=D.E.find(x=>x.id===MTP.e)||{id:MTP.e,nombre:'',puesto:null,tags:[]},EN={};for(const x of D.E)EN[x.id]=x;
+// ---------- the tournament layer (Dec 2026, Hugo): Bracket (tree from the round of 16) · Teams (with Track) · Path of one team
+const mtPlace=p=>!p?'–':p<=4?mtOrd(p):'Top '+2*(p-1);
+const mtTrOf=(x,TR)=>(x&&x.tags||[]).filter(g=>TR.has(String(g).toUpperCase()));
+function mtGamesOf(D){const G={};for(const p of D.P)(G[p.cruce_id]||(G[p.cruce_id]=[])).push(p);for(const k in G)G[k].sort((p,q)=>new Date(p.utc)-new Date(q.utc));return G}
+// one match card: both sides (a yellow mark = tracked players in it), score, and its games in Games -> Match Selector
+function mtCard(c,EN,G,TR,lbl){if(!c)return `<div class="mtb-c tbd"><div class="s"><i></i><span>TBD</span><b></b></div><div class="s"><i></i><span>TBD</span><b></b></div><div class="mtb-f no">&nbsp;</div></div>`;
+  const done=c.sa!=null&&c.sb!=null&&(c.sa||c.sb),gs=G[c.id]||[];
+  const side=(id,x,y)=>{const t=id?EN[id]:null;if(!t)return `<div class="s tbd"><i></i><span>${c.sa!=null||c.sb!=null?'bye':'TBD'}</span><b></b></div>`;
+    const cl=done?(x>y?'w':y>x?'l':''):'',tr=mtTrOf(t,TR).length;
+    return `<div class="s ${cl}" role="button" tabindex="0" data-mtpe="${t.id}" title="Path of ${esc(t.nombre||'')}"><i class="${tr?'tr':''}"></i><span>${esc(t.nombre||'?')}</span><b>${done||x?x:x==null?'':x}</b></div>`};
+  const f=gs.length?`<button type="button" class="mtb-f" data-mtmsc="${c.id}">${plural(gs.length,'game')} in Games · <em>Match Selector ›</em></button>`:`<div class="mtb-f no">${c.a&&c.b?'not in Games':'&nbsp;'}</div>`;
+  return `<div class="mtb-c${lbl?' l3':''}">${side(c.a,c.sa,c.sb)}${side(c.b,c.sb,c.sa)}<div class="mtb-fw">${f}${lbl?`<span class="mtb-lb">${lbl}</span>`:''}</div></div>`}
+function mtBracketHTML(D){const T=D.t||{},fmt=T.formato||'',TR=mtTracked(),EN={},G=mtGamesOf(D);for(const x of D.E)EN[x.id]=x;
+  const C=D.C.slice().sort((a,b)=>a.id-b.id);if(!C.length)return '<p class="rs-hint mt-pad">No bracket on Matcherino yet.</p>';
+  const R=Math.max(0,...C.map(c=>c.rondas||0));
+  // double elimination, swiss…: the matches by round, one block per round
+  if(!/single/i.test(fmt)||!R){const B=[],K={};for(const c of C){const k=(c.cuadro===0?'9':c.cuadro===2?'2':'1')+'|'+String(c.ronda||0).padStart(3,'0');(K[k]||(K[k]=[])).push(c)}
+    for(const k of Object.keys(K).sort())B.push(`<div class="mtb-grp"><div class="mtb-h">${esc(mtRound(K[k][0],fmt))}</div><div class="mtb-wrap">${K[k].filter(c=>c.a||c.b).map(c=>mtCard(c,EN,G,TR)).join('')}</div></div>`);
+    return B.join('')}
+  const r0=Math.max(1,R-3),BY={};for(const c of C)if(c.cuadro!==2)(BY[c.ronda]||(BY[c.ronda]=[])).push(c);
+  const cols=[];for(let r=r0;r<=R;r++){const L=BY[r]||[],n=r===R?1:Math.pow(2,R-r);
+    if(r===R){let fin=L[0],th=L[1];
+      // the final is the match of the semifinal winners (the other one, if there is one, is for 3rd place)
+      const S=(BY[R-1]||[]).map(c=>c.sa>c.sb?c.a:c.sb>c.sa?c.b:0).filter(Boolean);if(th&&S.length===2&&S.includes(th.a)&&S.includes(th.b)){fin=L[1];th=L[0]}
+      cols.push(`<div class="mtb-col"><div class="mtb-h">${esc(mtRound({ronda:r,rondas:R},fmt))}</div><div class="mtb-cs fin">${mtCard(fin,EN,G,TR)}${th?`<div class="mtb-3">${mtCard(th,EN,G,TR,'3RD PLACE')}</div>`:''}</div></div>`)}
+    else{const cs=[];for(let i=0;i<n;i++)cs.push(mtCard(L[i],EN,G,TR));cols.push(`<div class="mtb-col"><div class="mtb-h">${esc(mtRound({ronda:r,rondas:R},fmt))}</div><div class="mtb-cs">${cs.join('')}</div></div>`)}}
+  // the rounds before the round of 16, folded: one line per played match (byes only counted)
+  let early='';if(r0>1){const E=C.filter(c=>c.ronda<r0&&c.cuadro!==2),pl=E.filter(c=>c.a&&c.b),by=E.length-pl.length;
+    early=`<div class="mtb-tg"><button type="button" class="rs-btn mtb-tgb${MTP.early?' on':''}" data-mttog aria-expanded="${!!MTP.early}">${MTP.early?'▾':'▸'} Rounds 1–${r0-1} · ${pl.length+(pl.length===1?' match':' matches')}${by?' · '+plural(by,'bye'):''}</button></div>`;
+    if(MTP.early){const B=[];for(let r=1;r<r0;r++){const L=(BY[r]||[]).filter(c=>c.a&&c.b);if(!L.length)continue;
+        B.push(`<div class="mtb-grp"><div class="mtb-h">${esc(mtRound({ronda:r,rondas:R},fmt))} · ${L.length}</div><div class="mtb-ln">${L.map(c=>{const a=EN[c.a]||{},b=EN[c.b]||{},d=c.sa!=null&&c.sb!=null&&(c.sa||c.sb),gs=(G[c.id]||[]).length;
+          const nm=(t,w)=>`<span class="${d?(w?'w':'l'):''}${mtTrOf(t,TR).length?' tr':''}" role="button" tabindex="0" data-mtpe="${t.id}">${esc(t.nombre||'?')}</span>`;
+          return `<div class="mtb-l">${nm(a,c.sa>c.sb)}<b>${d?c.sa+' – '+c.sb:'–'}</b>${nm(b,c.sb>c.sa)}${gs?`<button type="button" class="mtb-lg" data-mtmsc="${c.id}" title="${plural(gs,'game')} in Games · open in Match Selector">${gs}</button>`:'<i></i>'}</div>`}).join('')}</div></div>`)}
+      early+=`<div class="mtb-early">${B.join('')||'<p class="rs-hint">Only byes.</p>'}</div>`}}
+  return `${early}<div class="mtb-sc"><div class="mtb-tree" style="grid-template-columns:repeat(${cols.length},minmax(230px,1fr))">${cols.join('')}</div></div>`}
+// Teams: every team with its players; + Track on the players we do not follow
+function mtTeamRows(D){const TR=mtTracked(),G=mtGamesOf(D),q=String(MTP.tq||'').trim().toLowerCase();
+  const L=D.E.map(x=>{const tags=(x.tags||[]).map(g=>String(g).toUpperCase()),tr=tags.filter(g=>TR.has(g)),names=tags.map(mtTagName);
+    const gn=D.C.filter(c=>c.a===x.id||c.b===x.id).reduce((s,c)=>s+(G[c.id]||[]).length,0);return {k:'e'+x.id,id:x.id,n:x.nombre||'',p:x.puesto||0,tags,tr:new Set(tr),names,gn,pk:mtPicksTeam(tags)}})
+    .sort((a,b)=>(a.p||1e9)-(b.p||1e9)||b.tr.size-a.tr.size||a.n.localeCompare(b.n));
+  const all=L.length,ntr=L.filter(r=>r.tr.size).length;
+  const F=L.filter(r=>(MTP.tf==='tr'?r.tr.size:MTP.tf==='no'?!r.tr.size:true)&&(!q||(r.n+' '+r.pk+' '+r.tags.join(' ')+' '+r.names.join(' ')).toLowerCase().includes(q)));
+  return {L:F,all,ntr}}
+function mtTrkPanel(r){const k=MTP.trk;if(!k||k.eid!==r.id)return '';const one=k.list.length===1;
+  return `<tr class="mt-trkr"><td colspan="5"><div class="mt-trk" role="group" aria-label="Track players">
+    <div class="mt-trk-t">${one?`Track player <b>${esc(k.list[0].tag)}</b>`:`Track ${k.list.length} players of <b>${esc(r.n)}</b>`}</div>
+    <div class="mt-trk-g">${k.list.map((x,i)=>`<label><span>NAME · ${esc(x.tag)}</span><input data-mtkn="${i}" value="${esc(x.name)}" placeholder="${esc(x.tag)}" maxlength="60" autocomplete="off" spellcheck="false"></label>`).join('')}</div>
+    <div class="mt-trk-g"><label class="rg"><span>REGION</span><select data-mtkreg>${['EMEA','NA','SA','APAC','CHINA'].map(g=>`<option${g===k.reg?' selected':''}>${g}</option>`).join('')}</select></label>
+      <label class="nt"><span>NOTE</span><input data-mtknote value="${esc(k.note)}" maxlength="200" autocomplete="off"></label></div>
+    <div class="mt-trk-b">${k.err?`<span class="mt-trk-e">${esc(k.err)}</span>`:''}<button type="button" class="rs-btn ghost" data-mttrkx${k.busy?' disabled':''}>Cancel</button><button type="button" class="rs-btn mt-trk-go" data-mttrkgo${k.busy?' disabled':''}>${k.busy?'Saving…':one?'Track':'Track '+k.list.length}</button></div></div></td></tr>`}
+function mtTeamsBody(D){const {L}=mtTeamRows(D),PG_=pgSlice('mtteams',L,15,true);
+  const chip=(r,g,i)=>r.tr.has(g)?`<span class="rs-p" title="${esc(g)}"><i></i>${esc(r.names[i])}</span>`
+    :`<span class="rs-p mt-un" title="${esc(g)}"><i class="no"></i>${r.names[i]===g?`<code>${esc(g)}</code>`:esc(r.names[i])}<button type="button" class="mt-tk" data-mttrk="${r.id}|${esc(g)}">+ Track</button></span>`;
+  const rows=PG_.items.map(r=>{const un=r.tags.length-r.tr.size;
+    return `<tr class="rs-row${MTP.ok&&MTP.ok.eid===r.id?' mt-okr':''}"><td><span class="mt-pl${r.p&&r.p<=3?' mt-pl'+r.p:''}">${mtPlace(r.p)}</span></td>
+    <td class="mt-tm">${r.pk?`<span class="mt-tml">${logo(r.pk,'l20')}<b>${esc(r.pk)}</b></span><small>as “${esc(r.n)}”</small>`:`<b>${esc(r.n||'–')}</b>`}</td>
+    <td><div class="rs-pl">${r.tags.map((g,i)=>chip(r,g,i)).join('')}</div></td><td class="mt-gn">${r.gn||'–'}</td>
+    <td class="rs6-bt">${MTP.ok&&MTP.ok.eid===r.id?`<span class="mt-okm">${esc(MTP.ok.m)}</span>`:un>1?`<button type="button" class="rs-btn mt-tka" data-mttrka="${r.id}">Track all ${un}</button>`:un?'':`<span class="mt-allok">All tracked</span>`}<button type="button" class="rs-btn" data-mtpe="${r.id}">See path</button></td></tr>${mtTrkPanel(r)}`}).join('');
+  return L.length?`<div class="tablewrap"><table class="rs-tb rsb-tb mt-tb mt-tt"><thead><tr><th>PLACE</th><th>TEAM</th><th>PLAYERS</th><th>GAMES IN GAMES</th><th>ACTIONS</th></tr></thead><tbody>${rows}</tbody></table></div>${PG_.ctl}`:'<p class="rs-hint mt-pad">No team with this search.</p>'}
+function mtTeamsHTML(D){const {all,ntr}=mtTeamRows(D),c=(v,l)=>`<button type="button" class="chip${(MTP.tf||'all')===v?' on':''}" data-mttf="${v}">${l}</button>`;
+  return `<div class="mt-tf">${c('all','All '+all)}${c('tr','With tracked players · '+ntr)}${c('no','Not tracked · '+(all-ntr))}<input type="search" class="mt-tq" data-mttq value="${esc(MTP.tq||'')}" placeholder="Search a team, player or tag…" autocomplete="off" spellcheck="false"></div>
+    <div class="mt-tbd">${mtTeamsBody(D)}</div><div class="rs-leg"><span><i></i>tracked player</span><span><i class="no"></i>not tracked</span></div>`}
+// path of one team through the tournament
+function mtPathBody(D){const T=D.t||{},me=D.E.find(x=>x.id===MTP.e)||{id:MTP.e,nombre:'',puesto:null,tags:[]},EN={};for(const x of D.E)EN[x.id]=x;
   const fmt=T.formato||'',TR=mtTracked(),tags=(me.tags||[]).map(g=>String(g).toUpperCase()),pk=mtPicksTeam(tags);
-  const C=D.C.filter(c=>c.a===me.id||c.b===me.id).sort((a,b)=>(new Date(a.desde||0))-(new Date(b.desde||0))||(a.cuadro===0)-(b.cuadro===0)||(a.ronda||0)-(b.ronda||0));
-  const G={};for(const p of D.P)(G[p.cruce_id]||(G[p.cruce_id]=[])).push(p);
+  const C=D.C.filter(c=>(c.a===me.id||c.b===me.id)&&c.a&&c.b).sort((a,b)=>(new Date(a.desde||0))-(new Date(b.desde||0))||(a.cuadro===0)-(b.cuadro===0)||(a.ronda||0)-(b.ronda||0));
+  const G=mtGamesOf(D);
   let sw=0,sl=0,gw=0,gl=0,gn=0,last=null;
   const rows=C.map(c=>{const A=c.a===me.id,op=EN[A?c.b:c.a],x=A?c.sa:c.sb,y=A?c.sb:c.sa,done=x!=null&&y!=null&&(x||y);
     if(done){if(x>y)sw++;else if(y>x)sl++;last={c,won:x>y}}
-    const gs=(G[c.id]||[]).slice().sort((p,q)=>new Date(p.utc)-new Date(q.utc));gn+=gs.length;
+    const gs=G[c.id]||[];gn+=gs.length;
     const chips=gs.map(p=>{const v=p.gana==null?'e':p.gana===me.id?'v':'d';if(v==='v')gw++;else if(v==='d')gl++;const mi=IMGS['mode'+mkey(modeOfMap(p.mapa)||p.modo||'')];
       return `<span class="${v}" title="${esc(p.mapa)} · ${mtHM(p.utc)}"><i>${v==='v'?'W':v==='d'?'L':'D'}</i>${mi?`<img src="${mi}" alt="">`:''}${esc(p.mapa||p.modo||'?')}</span>`}).join('');
     const go=gs.length?` role="button" tabindex="0" data-mtms="${c.id}" title="Open this match in Match Selector"`:'';
@@ -12131,28 +12195,75 @@ function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D;
   const days=[...new Set(D.P.filter(p=>(G[p.cruce_id]||[]).length&&C.some(c=>c.id===p.cruce_id)).map(p=>p.dia||mtIso(p.utc)))].sort();
   const twB=document.querySelector('#sheetbar [data-sb="twitter"]:not([hidden])')||[...document.querySelectorAll('#sheetbar [data-sb]')].find(b=>!b.hidden&&b.textContent.trim()==='Twitter');
   const gmB=document.querySelector('#sheetbar [data-sb="games"]:not([hidden])')||[...document.querySelectorAll('#sheetbar [data-sb]')].find(b=>!b.hidden&&b.textContent.trim()==='Games');
-  const body=`<div class="mt-hd"><div><h3>${esc(T.titulo||'Tournament')}</h3><div class="mt-meta">Matcherino · ${T.inicio?fmtDate(mtIso(T.inicio))+' · '+mtHM(T.inicio):''}${T.equipos?' · '+plural(T.equipos,'team'):''}${fmt?' · '+esc(mtFmt(fmt)):''}</div></div></div>
-    <div class="mt-sum"><div><span>TEAM</span><b class="mt-sn">${pk?logo(pk,'l28'):''}${esc(pk||me.nombre||'–')}</b>${pk&&me.nombre?`<small class="mt-as">as “${esc(me.nombre)}”</small>`:''}<div class="rs-pl">${tags.map(g=>`<span class="rs-p" title="${esc(g)}"><i class="${TR.has(g)?'':'no'}"></i>${esc(mtTagName(g))}</span>`).join('')}</div></div>
-      <div><span>PLACE</span><b>${me.puesto?mtOrd(me.puesto):'–'}</b><small>${T.equipos?'of '+T.equipos:''}${out?' · '+out:''}</small></div>
+  return `<div class="mt-sum"><div><span>TEAM</span><b class="mt-sn">${pk?logo(pk,'l28'):''}${esc(pk||me.nombre||'–')}</b>${pk&&me.nombre?`<small class="mt-as">as “${esc(me.nombre)}”</small>`:''}<div class="rs-pl">${tags.map(g=>`<span class="rs-p" title="${esc(g)}"><i class="${TR.has(g)?'':'no'}"></i>${esc(mtTagName(g))}</span>`).join('')}</div></div>
+      <div><span>PLACE</span><b>${mtPlace(me.puesto)}</b><small>${T.equipos?'of '+T.equipos:''}${out?' · '+out:''}</small></div>
       <div><span>SETS</span><b>${sw} – ${sl}</b><small>${sw+sl?Math.round(100*sw/(sw+sl))+'% won':''}</small></div>
       <div><span>GAMES</span><b>${gw} – ${gl}</b><small>${plural(gn,'game')} in Games</small></div></div>
-    <div class="mt-rds">${rows||'<p class="rs-hint" style="padding:16px 26px">No matches of this team in the bracket yet.</p>'}</div>
-    <div class="mt-ft"><a class="rs-btn mt-ob" href="${MT_URL(MTP.t)}" target="_blank" rel="noopener">${MT_IC}Open on Matcherino</a>${days.length?`<button type="button" class="rs-btn" data-mtmsall="${days[0]}">All its matches in Match Selector</button>`:''}${gmB?`<button type="button" class="rs-btn" data-mtgo="games">See in Games</button>`:''}${twB&&days.length?`<button type="button" class="rs-btn" data-mtgo="twitter" data-d0="${days[0]}" data-d1="${days[days.length-1]}">Twitter post of this tournament</button>`:''}</div>`;
-  return shell(body)}
-function mtPathClose(){if(!MTP.t)return false;MTP.t=0;MTP.e=0;MTP.D=null;const o=document.querySelector('#detail .mt-ov');if(o)o.remove();document.documentElement.classList.remove('mse-lock');return true}
+    <div class="mt-rds">${rows||'<p class="rs-hint mt-pad">No matches of this team in the bracket yet.</p>'}</div>
+    <div class="mt-ft">${days.length?`<button type="button" class="rs-btn" data-mtmsall="${days[0]}">All its matches in Match Selector</button>`:''}${gmB?`<button type="button" class="rs-btn" data-mtgo="games">See in Games</button>`:''}${twB&&days.length?`<button type="button" class="rs-btn" data-mtgo="twitter" data-d0="${days[0]}" data-d1="${days[days.length-1]}">Twitter post of this tournament</button>`:''}</div>`}
+function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D,an=MTP.an;MTP.an=false;
+  if(MTP.sy)requestAnimationFrame(()=>{const o=document.querySelector('#detail .mt-ov');if(o&&MTP.t)o.scrollTop=MTP.sy});
+  const shell=b=>`<div class="mt-ov${an?' in':''}" data-mtov><div class="mt-card" role="dialog" aria-modal="true"><button type="button" class="mt-x" data-mtx title="Close (Esc)" aria-label="Close">✕ Close</button>${b}</div></div>`;
+  if(!D)return shell('<p class="rs-hint" style="padding:30px">Loading…</p>');
+  const T=D.t||{},fmt=T.formato||'',TR=mtTracked(),me=MTP.e?D.E.find(x=>x.id===MTP.e):null,tab=MTP.tab==='path'&&!me?'bracket':MTP.tab||'bracket';
+  const ntr=D.E.filter(x=>mtTrOf(x,TR).length).length,gn=D.P.length;
+  const tb=(v,l)=>`<button type="button" class="mt-tab${tab===v?' on':''}" data-mttab="${v}" role="tab" aria-selected="${tab===v}">${l}</button>`;
+  return shell(`<div class="mt-hd"><img class="mt-hlg" src="${MT_LOGO}" alt=""><div class="mt-hdt"><h3>${esc(T.titulo||'Tournament')}</h3><div class="mt-meta">Matcherino · ${T.inicio?fmtDate(mtIso(T.inicio))+' · '+mtHM(T.inicio):''}${T.equipos?' · '+plural(T.equipos,'team'):''}${fmt?' · '+esc(mtFmt(fmt)):''} · ${plural(ntr,'team')} with tracked players · ${plural(gn,'game')} in Games</div></div>
+      <a class="rs-btn mt-ob" href="${MT_URL(MTP.t)}" target="_blank" rel="noopener">${MT_IC}Open on Matcherino</a></div>
+    <div class="mt-tabs" role="tablist">${tb('bracket','Bracket')}${tb('teams','Teams · '+D.E.length)}${me?tb('path','Path · '+esc(mtPicksTeam(me.tags||[])||me.nombre||'team')):''}</div>
+    <div class="mt-bd">${tab==='teams'?mtTeamsHTML(D):tab==='path'?mtPathBody(D):mtBracketHTML(D)}</div>`)}
+// paint the layer again without closing it (keeps its scroll, no fade)
+function mtRe(){const ov=document.querySelector('#detail .mt-ov');if(!ov||!MTP.t){if(typeof tab!=='undefined'&&tab==='roster')renderDetail();return}
+  const st=ov.scrollTop,t=document.createElement('div');t.innerHTML=mtPathHTML();const n=t.querySelector('.mt-card'),o=ov.querySelector('.mt-card');if(n&&o)o.innerHTML=n.innerHTML;ov.scrollTop=st}
+function mtPathClose(){if(!MTP.t)return false;Object.assign(MTP,{t:0,e:0,D:null,tab:'bracket',early:false,tf:'all',tq:'',trk:null,ok:null,sy:0});const o=document.querySelector('#detail .mt-ov');if(o)o.remove();document.documentElement.classList.remove('mse-lock');return true}
+function mtOpen(t,e,tb){Object.assign(MTP,{t,e:e||0,tab:tb,early:false,tf:'all',tq:'',trk:null,ok:null,sy:0,an:true});try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}mtPathLoad();renderDetail()}
+// Track: the region most tracked players of the tournament play in
+function mtTrkReg(D){const n={};try{for(const x of D.E)for(const g of x.tags||[]){const s=RSEG&&RSEG[String(g).toUpperCase()];if(s&&s.reg)n[s.reg]=(n[s.reg]||0)+1}}catch(e){}return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'EMEA'}
+async function mtTrkGo(){const k=MTP.trk,D=MTP.D;if(!k||k.busy||!D)return;const L=k.list.map(x=>({tag:x.tag,name:String(x.name||'').trim()||x.tag}));k.busy=true;k.err='';mtRe();
+  try{if(!window.dxAlta)throw new Error('could not save');const j=await window.dxAlta({action:'seg_add',list:L,region:k.reg,note:k.note});if(!j)throw new Error('could not save (read only)');
+    // wait for the tracked players list to come back with them
+    for(let i=0;i<40;i++){if(RSEG&&L.every(x=>RSEG[x.tag]))break;await new Promise(r=>setTimeout(r,150))}
+    MTP.trk=null;MTP.ok={eid:k.eid,m:'Tracked ✓ '+plural(j.added||L.length,'player')};mtRe()}
+  catch(er){k.busy=false;k.err=String(er&&er.message||er);mtRe()}}
+document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('mt-ov'))MTP.sy=e.target.scrollTop},true);
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||!t.closest('.mt-ov'))return;const k=MTP.trk;
+  if(t.matches('[data-mtkn]')&&k){const x=k.list[+t.dataset.mtkn];if(x)x.name=t.value}
+  else if(t.matches('[data-mtknote]')&&k)k.note=t.value;
+  else if(t.matches('[data-mtkreg]')&&k)k.reg=t.value;
+  else if(t.matches('[data-mttq]')){MTP.tq=t.value;clearTimeout(mtRe.tq);mtRe.tq=setTimeout(()=>{const b=document.querySelector('#detail .mt-ov .mt-tbd');if(b&&MTP.D){try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}b.innerHTML=mtTeamsBody(MTP.D)}},180)}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('[data-mtkreg]')&&MTP.trk)MTP.trk.reg=t.value},true);
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
-  const p=t.closest('[data-mtpath]');if(p){e.stopPropagation();const [a,b]=p.dataset.mtpath.split('|').map(Number);MTP.t=a;MTP.e=b;mtPathLoad();renderDetail();return}
+  const p=t.closest('[data-mtpath]');if(p){e.stopPropagation();const [a,b]=p.dataset.mtpath.split('|').map(Number);mtOpen(a,b,'path');return}
+  const tor=t.closest('[data-mttor]');if(tor){e.stopPropagation();mtOpen(+tor.dataset.mttor,+(tor.dataset.mte||0),'bracket');return}
+  if(!MTP.t)return;
   if(t.closest('[data-mtx]')||t.matches('[data-mtov]')){e.stopPropagation();mtPathClose();return}
-  const ms=t.closest('[data-mtms],[data-mtmsall]');if(ms&&MTP.D){e.stopPropagation();const D=MTP.D,me=D.E.find(x=>x.id===MTP.e)||{tags:[]},ti=(D.t&&D.t.titulo)||'';
+  const tb=t.closest('[data-mttab]');if(tb){e.stopPropagation();MTP.tab=tb.dataset.mttab;MTP.trk=null;mtRe();const o=document.querySelector('#detail .mt-ov');if(o)o.scrollTop=0;return}
+  const pe=t.closest('[data-mtpe]');if(pe){e.stopPropagation();MTP.e=+pe.dataset.mtpe;MTP.tab='path';mtRe();const o=document.querySelector('#detail .mt-ov');if(o)o.scrollTop=0;return}
+  if(t.closest('[data-mttog]')){e.stopPropagation();MTP.early=!MTP.early;mtRe();return}
+  const tf=t.closest('[data-mttf]');if(tf){e.stopPropagation();MTP.tf=tf.dataset.mttf;MTP.trk=null;try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}mtRe();return}
+  const D=MTP.D;if(!D)return;
+  const tk=t.closest('[data-mttrk],[data-mttrka]');if(tk){e.stopPropagation();const TR=mtTracked();let eid,tags;
+    if(tk.dataset.mttrka){eid=+tk.dataset.mttrka;const x=D.E.find(y=>y.id===eid)||{};tags=(x.tags||[]).map(g=>String(g).toUpperCase()).filter(g=>!TR.has(g))}
+    else{const i=tk.dataset.mttrk.indexOf('|');eid=+tk.dataset.mttrk.slice(0,i);tags=[tk.dataset.mttrk.slice(i+1)]}
+    const x=D.E.find(y=>y.id===eid)||{},ti=(D.t&&D.t.titulo)||'';
+    MTP.ok=null;MTP.trk={eid,list:tags.map(g=>({tag:g,name:mtTagName(g)===g?'':mtTagName(g)})),reg:mtTrkReg(D),note:('Added from Matcherino · '+ti+' · '+(x.nombre||'')).slice(0,200),busy:false,err:''};mtRe();
+    setTimeout(()=>{const i=document.querySelector('#detail .mt-trk input');if(i)i.focus()},0);return}
+  if(t.closest('[data-mttrkx]')){e.stopPropagation();MTP.trk=null;mtRe();return}
+  if(t.closest('[data-mttrkgo]')){e.stopPropagation();mtTrkGo();return}
+  const mc=t.closest('[data-mtmsc]');if(mc){e.stopPropagation();const c=D.C.find(x=>String(x.id)===mc.dataset.mtmsc),gs=c&&mtGamesOf(D)[c.id];if(!c||!gs||!gs.length)return;
+    const TR=mtTracked(),A=D.E.find(x=>x.id===c.a)||{tags:[]},B=D.E.find(x=>x.id===c.b)||{tags:[]},[me,op]=mtTrOf(B,TR).length>mtTrOf(A,TR).length?[B,A]:[A,B];
+    mtGoMS((D.t&&D.t.titulo)||'',gs[0].dia||mtIso(gs[0].utc),me.tags||[],op.tags||[]);return}
+  const ms=t.closest('[data-mtms],[data-mtmsall]');if(ms){e.stopPropagation();const me=D.E.find(x=>x.id===MTP.e)||{tags:[]},ti=(D.t&&D.t.titulo)||'';
     if(ms.dataset.mtmsall){mtGoMS(ti,ms.dataset.mtmsall,me.tags||[],null);return}
     const c=D.C.find(x=>String(x.id)===ms.dataset.mtms);if(!c)return;const op=D.E.find(x=>x.id===(c.a===me.id?c.b:c.a)),g=D.P.filter(p=>p.cruce_id===c.id).sort((p,q)=>new Date(p.utc)-new Date(q.utc))[0];
     if(g)mtGoMS(ti,g.dia||mtIso(g.utc),me.tags||[],(op&&op.tags)||[]);return}
-  const g=t.closest('[data-mtgo]');if(g){e.stopPropagation();const name=(MTP.D&&MTP.D.t&&MTP.D.t.titulo)||'';const k=g.dataset.mtgo,d0=g.dataset.d0,d1=g.dataset.d1;mtPathClose();
+  const g=t.closest('[data-mtgo]');if(g){e.stopPropagation();const name=(D.t&&D.t.titulo)||'';const k=g.dataset.mtgo,d0=g.dataset.d0,d1=g.dataset.d1;mtPathClose();
     if(k==='games'){GMS.q=name;const b=[...document.querySelectorAll('#sheetbar [data-sb]')].find(x=>!x.hidden&&x.textContent.trim()==='Games');if(b)b.click()}
     else{TWF.ev=name;TWF.teams=[];if(d0){TWF.from=d0;TWF.to=d1||d0;TWF.m=(d1||d0).slice(0,7)}try{twfSave()}catch(er){}const b=[...document.querySelectorAll('#sheetbar [data-sb]')].find(x=>!x.hidden&&x.textContent.trim()==='Twitter');if(b)b.click()}
     return}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MTP.t){e.stopPropagation();mtPathClose()}},true);
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-mtms]')){e.preventDefault();e.target.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MTP.t){e.stopPropagation();if(MTP.trk&&!MTP.trk.busy){MTP.trk=null;mtRe()}else mtPathClose()}},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.mt-ov [data-mtms],.mt-ov [data-mtpe][role="button"]')){e.preventDefault();e.target.click()}
+  if(e.key==='Enter'&&e.target.matches&&e.target.matches('.mt-trk input')){e.preventDefault();mtTrkGo()}});
 })();
 </script>
 
@@ -18660,4 +18771,108 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd .mt-msgo{margin-lef
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go:hover .mt-msgo,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go:focus-visible .mt-msgo{opacity:1}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic:hover img{opacity:1}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-ob img{height:13px;width:auto;margin-right:7px;vertical-align:-2px}
+/* Dec 2026 (Hugo, option A): tournament layer = Bracket (tree) · Teams (Track) · Path */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-ov{animation:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-ov.in{animation:msxFade .2s ease-out both}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-card{width:min(1480px,100%)}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hd{display:flex;align-items:center;gap:16px;padding:20px 110px 18px 26px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hlg{width:36px;height:auto;flex:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hdt{flex:1;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hd .mt-ob{flex:none;display:inline-flex;align-items:center;text-decoration:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tabs{display:flex;gap:4px;padding:0 26px;border-bottom:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tab{all:unset;box-sizing:border-box;cursor:pointer;padding:13px 16px 11px;font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tab:hover{color:#e5e3f0;border-bottom-color:#3b3850}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tab.on{color:#facc15;border-bottom-color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tab:focus-visible{outline:2px solid #a855f7;outline-offset:-2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd{padding:18px 26px 22px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-sum,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-rds{margin:0 -26px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-sum{margin-top:-18px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-ft{margin:0 -26px -22px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-pad{padding:16px 0}
+/* bracket tree */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-tg{margin-bottom:16px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-tgb.on{border-color:#facc15;color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-sc{overflow-x:auto}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-tree{display:grid;gap:26px;align-items:stretch}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-col{display:flex;flex-direction:column;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-h{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#a8a4c8;text-align:center;margin-bottom:10px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-cs{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-cs.fin{justify-content:center;position:relative}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-3{position:absolute;left:0;right:0;bottom:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c{background:#14131c;border:1px solid #2e2b3e}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c.tbd{opacity:.45}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 11px;border-bottom:1px solid #24222f;font-size:13.5px;color:#a8a4c8;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s.tbd{cursor:default;color:#5d5975;font-style:italic}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s:not(.tbd):hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s:not(.tbd):focus-visible{background:rgba(250,204,21,.06);outline:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s i{width:7px;height:7px;display:block}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s i.tr,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span.tr::before{background:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s b{font-family:var(--display);font-size:18px;min-width:14px;text-align:right}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s.w{color:#e5e3f0;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s.w b{color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s.l b{color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-fw{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;padding:0 11px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-f{all:unset;box-sizing:border-box;font-size:11.5px;color:#fb923c;font-weight:600;cursor:pointer;padding:5px 0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-f em{font-style:normal;opacity:.8}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-f:hover em,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-f:focus-visible em{opacity:1;text-decoration:underline}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-f.no{color:#5d5975;font-weight:400;cursor:default}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-lb{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:#d9925a}
+/* earlier rounds, folded */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-early{margin-bottom:22px;padding-bottom:16px;border-bottom:1px solid #24222f}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-grp{margin-bottom:16px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-grp .mtb-h{text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-ln{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr) 26px;align-items:center;gap:6px;background:#14131c;border:1px solid #24222f;padding:5px 8px;font-size:12.5px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a8a4c8;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span:first-child{text-align:right}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span.tr::before{content:'';display:inline-block;width:6px;height:6px;margin:0 6px 1px 0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span.w{color:#e5e3f0;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span:hover{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l b{text-align:center;font-family:var(--display);font-size:14px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-lg{all:unset;cursor:pointer;text-align:center;font-size:11px;font-weight:700;color:#fb923c;border:1px solid rgba(251,146,60,.45);padding:1px 0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+/* teams */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tf .chip.on{border-color:#facc15;color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tq{margin-left:auto;width:320px;max-width:100%;background:#14131c;border:1px solid #3b3850;color:#e5e3f0;padding:8px 10px;font:inherit;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tq:focus{outline:none;border-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tt .rs-pl{flex-wrap:wrap;gap:6px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-pl{font-family:var(--display);font-size:19px;color:#e5e3f0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-pl.mt-pl1{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-pl.mt-pl2{color:#cbd5e1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-pl.mt-pl3{color:#d9925a}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tt .mt-un code{font-family:var(--mono);font-size:11px;font-weight:500;color:#c9c6da}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tk{all:unset;cursor:pointer;font-size:10.5px;font-weight:700;color:#4ade80;border:1px solid rgba(74,222,128,.5);padding:1px 5px;margin-left:2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tk:hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tk:focus-visible{background:rgba(74,222,128,.14)}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tt .rs6-bt{white-space:nowrap}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tt .rs6-bt .rs-btn+.rs-btn,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tt .rs6-bt span+.rs-btn{margin-left:6px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tka{border-color:#facc15!important;color:#facc15!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-allok{font-size:12px;color:#8f8ba8}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-okm{font-size:12.5px;font-weight:600;color:#4ade80}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-gn{font-family:var(--display);font-size:17px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trkr>td{padding:0 0 12px!important;background:transparent!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk{margin:0 auto;max-width:760px;border:1px solid #facc15;background:#14131c;padding:14px 16px;text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-t{font-size:15px;font-weight:600;margin-bottom:10px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-t b{color:#facc15;font-family:var(--mono)}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g label{flex:1 1 200px;display:flex;flex-direction:column;gap:4px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g label.rg{flex:0 0 130px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g label.nt{flex:1 1 400px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;color:#a8a4c8}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g input,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g select{background:#0d0c13;border:1px solid #3b3850;color:#e5e3f0;padding:7px 9px;font:inherit;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g input:focus,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-g select:focus{outline:none;border-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-b{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-e{margin-right:auto;color:#f87171;font-size:12.5px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk-go{border-color:#facc15!important;color:#facc15!important}
+/* Rosters: the tournament name opens its bracket */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-evb{all:unset;cursor:pointer;display:block;text-align:center;margin:0 auto}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-evb:hover b,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-evb:focus-visible b{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-box .rs6-bt .rs-btn+.rs-btn{margin-left:6px}
+@media (max-width:900px){
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hd{padding:48px 16px 14px;flex-wrap:wrap}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tabs{padding:0 8px;overflow-x:auto}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd{padding:14px 12px 18px}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-sum,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-rds,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-ft{margin-left:-12px;margin-right:-12px}
+  html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tq{margin-left:0;width:100%}}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk label{text-align:left}
 </style>
