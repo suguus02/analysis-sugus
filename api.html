@@ -8175,7 +8175,7 @@ function plDuoHTML(C){const a=C.P[PLS.d1],b=C.P[PLS.d2];
   return `<div class="pl-g">${left}${right}</div>`}
 function plHTML(){if(!plMe())return '<div class="nodata">PRIVATE<small>This tab is only for its owner.</small></div>';
   const C=plCompute();if(!C)return '<div class="nodata">NO DATA<small>The games are still loading.</small></div>';
-  return `<div class="pl"><div class="rs-seg pl-mode"><button type="button" data-plmode="sim" aria-pressed="${PLS.mode==='sim'}">Similar players</button><button type="button" data-plmode="duo" aria-pressed="${PLS.mode==='duo'}">Best 3rd for a duo</button></div>${PLS.mode==='duo'?plDuoHTML(C):plSimHTML(C)}</div>`}
+  return `<div class="pl"><div class="rs-seg pl-mode"><button type="button" data-plmode="sim" aria-pressed="${PLS.mode==='sim'}">Similar players</button><button type="button" data-plmode="duo" aria-pressed="${PLS.mode==='duo'}">Best 3rd for a duo</button><button type="button" data-plmode="pro" aria-pressed="${PLS.mode==='pro'}">Prospects</button></div>${PLS.mode==='pro'?mtProsHTML():PLS.mode==='duo'?plDuoHTML(C):plSimHTML(C)}</div>`}
 function pfBase(){const D=ds;if(!D||!D.matches)return null;const L=D.matches,k=L.length+'|'+(L[0]&&L[0].i)+'|'+(L.length&&L[L.length-1].i)+'|'+(typeof _tcSrc!=='undefined'?Object.keys(_tcMap||{}).length:0);if(k===_pfK&&_pfB)return _pfB;
   const B={},P={},add=(key,q,wr)=>{const e=B[key]||(B[key]={n:0,k:0,d:0,dm:0,w:0});e.n+=q.n;e.k+=q.k;e.d+=q.d;e.dm+=q.dm;e.w+=wr*q.n};
   for(const m of L){if(m.s||m.sh||!m.gs)continue;const S=setStatsC(m);if(!S)continue;const G=(+m.w||0)+(+m.l||0);if(!G)continue;
@@ -9876,7 +9876,13 @@ function tlMovers(C){try{if(!C.SRC||!C.SRC.length)return '';const ds_=C.SRC.map(
 
 /* rev215: the Twitter recaps only count sets between two Worlds teams (other tournaments that the same day are left out) */
 // rev365: with a tournament chosen, only its games count, all the teams that played it
-function twEvs(){const s=new Set();for(const m of twAllM())if(m.evn)s.add(m.evn);return [...s].sort((a,b)=>a.localeCompare(b))}
+// Dec 2026 (Hugo): tournaments newest first; with a region chosen, only that region's tournaments (the chosen one always stays)
+function twEvInfo(){const L0=twAllM(),k=L0.length;if(twEvInfo.k===k&&twEvInfo.L0===L0)return twEvInfo.r;const E={};
+  for(const m of L0){if(!m.evn)continue;const e=E[m.evn]||(E[m.evn]={n:m.evn,d0:m.d,d1:m.d,rg:{}});if(m.d<e.d0)e.d0=m.d;if(m.d>e.d1)e.d1=m.d;
+    for(const sd of ['a','b']){const r=twSideReg(m,sd);if(r)e.rg[r]=(e.rg[r]||0)+1}}
+  for(const e of Object.values(E))e.r=Object.entries(e.rg).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'';
+  twEvInfo.k=k;twEvInfo.L0=L0;twEvInfo.r=E;return E}
+function twEvs(){const E=twEvInfo(),R=TWF.reg;return Object.values(E).filter(e=>R==='*'||e.r===R||e.n===TWF.ev).sort((a,b)=>a.d1<b.d1?1:a.d1>b.d1?-1:a.d0<b.d0?1:a.d0>b.d0?-1:a.n.localeCompare(b.n)).map(e=>e.n)}
 function twEvCtl(){const L=twEvs();if(TWS.ev&&!L.includes(TWS.ev))TWS.ev='';return `<label class="tw-ev"><i>Tournament</i><select data-twev="1"><option value="">All games</option>${L.map(n=>`<option${n===TWS.ev?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
 function twWOnly(L){const S=twSel();return L.filter(m=>twPass(m)&&(S.has(twK(m,'a'))||S.has(twK(m,'b'))));let W;try{W=new Set(rivWorlds())}catch(e){return L}if(!W.size)return L;return L.filter(m=>W.has(m.a||m.xa)&&W.has(m.b||m.xb))}
 // rev373: Twitter always uses every map (the All maps / Rotation switch of Team Stats does not apply here); games with bots still never count
@@ -10264,13 +10270,13 @@ function twBox(k,lab,val,on){return `<span class="twddw"><button type="button" c
 function twBar(){const P=twPer(),fd=d=>fmtDate(d).replace(/ \d{4}$/,''),y1=P.f.slice(0,4),y2=P.t.slice(0,4);const nT=twTeams().length,nS=TWF.teams.length;
   const info=(TW_INFO.find(x=>x[0]===TWF.info)||TW_INFO[0])[1],th=(TW_TH.find(x=>String(x[0])===String(TWF.th))||[0,TWF.th==='sugus'?'Sugus':'1'])[1];
   const per=`<small class="uxy">${y1===y2?y1:y1+' – '+y2}</small>${P.f===P.t?esc(fd(P.f)):esc(fd(P.f))+' – '+esc(fd(P.t))}`;
-  return `<div class="twbar" data-noexport="1">${twBox('info','Info',esc(info),0)}${twBox('per','Period',per,0)}${twBox('ty','Type',esc({all:'All',tournament:'Tournament',friendly:'Friendly'}[TWF.ty]),TWF.ty!=='all'&&!TWF.ev)}${twBox('ev','Tournament',esc(TWF.ev||'All'),!!TWF.ev)}${twBox('reg','Region',esc(TWF.reg==='*'?'All':TWF.reg),TWF.reg!=='*')}${twBox('teams','Teams',nS?nS+' of '+nT:'All · '+nT,!!nS)}${twBox('map','Map',esc(TWF.map||'All maps'),!!TWF.map)}${twBox('th','Style',esc(th),0)}${twBox('min','Min. sets',String(TWF.min),TWF.min!==3)}${TWF.info==='wr'?twBox('pg','Page',TWF.pg==='2'?'Brawlers &amp; players':'The tournament',0):''}
+  return `<div class="twbar" data-noexport="1">${twBox('info','Info',esc(info),0)}${TWF.ev?`<span class="twddw"><button type="button" class="uxper twdd twdd-lock" disabled title="The days of the chosen tournament. Choose All games in Tournament to pick a period again."><i>Period · tournament days</i><b>${per}</b></button></span>`:twBox('per','Period',per,0)}${twBox('ty','Type',esc({all:'All',tournament:'Tournament',friendly:'Friendly'}[TWF.ty]),TWF.ty!=='all'&&!TWF.ev)}${twBox('ev','Tournament',esc(TWF.ev||'All'),!!TWF.ev)}${twBox('reg','Region',esc(TWF.reg==='*'?'All':TWF.reg),TWF.reg!=='*')}${twBox('teams','Teams',nS?nS+' of '+nT:'All · '+nT,!!nS)}${twBox('map','Map',esc(TWF.map||'All maps'),!!TWF.map)}${twBox('th','Style',esc(th),0)}${twBox('min','Min. sets',String(TWF.min),TWF.min!==3)}${TWF.info==='wr'?twBox('pg','Page',TWF.pg==='2'?'Brawlers &amp; players':'The tournament',0):''}
   <span class="twbar-sp"></span><button type="button" class="btn quiet" data-twcopy="1">Copy text</button><button type="button" class="btn" data-cardx="tw" data-cardn="sugus-${esc(TWF.info)}-${esc(P.t)}">Download image</button></div>`}
 function twOpt(k,v,l,on,dis,extra){return `<button type="button" class="twopt${on?' on':''}"${dis?' disabled':''} data-twset="${k}" data-v="${esc(String(v))}">${l}${extra||''}</button>`}
 function twPop(k){let h='';const P=twPer();
   if(k==='info')h=TW_INFO.map(([v,l])=>{const dis=v==='wr'&&P.f===P.t;return twOpt('info',v,esc(l),TWF.info===v,dis,dis?'<small>more than 1 day</small>':'')}).join('');
   else if(k==='ty')h=[['all','All'],['tournament','Tournament'],['friendly','Friendly']].map(([v,l])=>twOpt('ty',v,l,TWF.ty===v,!!TWF.ev)).join('');
-  else if(k==='ev'){const L=twEvs();h=twOpt('ev','','All games',!TWF.ev)+L.map(n=>{const D=[...new Set(twAllM().filter(m=>m.evn===n).map(m=>m.d))].sort();return twOpt('ev',n,esc(n),TWF.ev===n,0,`<small>${D.length?esc(fmtDate(D[0]).replace(/ \d{4}$/,''))+(D.length>1?' – '+esc(fmtDate(D[D.length-1]).replace(/ \d{4}$/,'')):''):''}</small>`)}).join('')||''}
+  else if(k==='ev'){const L=twEvs();h=twOpt('ev','','All games',!TWF.ev)+L.map(n=>{const D=[...new Set(twAllM().filter(m=>m.evn===n).map(m=>m.d))].sort();const rg=(twEvInfo()[n]||{}).r;return twOpt('ev',n,esc(n),TWF.ev===n,0,`<small>${rg&&TWF.reg==='*'?`<em class="twev-rg">${esc(rsRegShort(rg))}</em>`:''}${D.length?esc(fmtDate(D[0]).replace(/ \d{4}$/,''))+(D.length>1?' – '+esc(fmtDate(D[D.length-1]).replace(/ \d{4}$/,'')):''):''}</small>`)}).join('')||''}
   if(k==='ev'&&TWF.ev){const has=!!(CX.evlogo&&CX.evlogo[TWF.ev]);h+=`<div class="twgrp">LOGO OF ${esc(String(TWF.ev).toUpperCase())}</div><button type="button" class="twopt" data-twlogo="up">${has?'Change logo…':'Upload logo…'}</button>${has?'<button type="button" class="twopt" data-twlogo="rm">Remove logo</button>':''}`}
   if(k==='reg')h=TW_REGS.map(([v,l])=>twOpt('reg',v,l,TWF.reg===v)).join('');
   else if(k==='teams'){const L=twTeams(),S=new Set(TWF.teams),grp={};L.forEach(e=>(grp[e.reg||'?']=grp[e.reg||'?']||[]).push(e));
@@ -10293,7 +10299,8 @@ function twRe(){twfSave();twSoft()}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const dd=t.closest('[data-twdd]');if(dd){const k=dd.dataset.twdd;TWB.open=TWB.open===k?'':k;delete TWB.f;delete TWB.t;twPopSync();return}
   const s=t.closest('[data-twset]');if(s&&!s.disabled){const k=s.dataset.twset;let v=s.dataset.v;if(k==='min')v=+v;if(k==='th')v=isNaN(+v)?v:+v;TWF[k]=v;TWB.open='';
-    if(k==='ev'&&v){const D=[...new Set(twAllM().filter(m=>m.evn===v).map(m=>m.d))].sort();if(D.length){TWF.from=D[0];TWF.to=D[D.length-1];TWF.m=TWF.to.slice(0,7)}}
+    if(k==='ev'&&v){if(!TWF.pf){TWF.pf=TWF.from;TWF.pt=TWF.to}const D=[...new Set(twAllM().filter(m=>m.evn===v).map(m=>m.d))].sort();if(D.length){TWF.from=D[0];TWF.to=D[D.length-1];TWF.m=TWF.to.slice(0,7)}}
+    if(k==='ev'&&!v&&TWF.pf){TWF.from=TWF.pf;TWF.to=TWF.pt;TWF.m=(TWF.to||'').slice(0,7);TWF.pf=TWF.pt=''}
     if(k==='reg'||k==='ev'||k==='ty')TWF.teams=[];if(k==='info'&&v!=='wr'&&TWF.th==='sugus')TWF.th=1;twRe();return}
   const tm=t.closest('[data-twteam]');if(tm){const n=tm.dataset.twteam;if(n==='*')TWF.teams=[];else{const S=new Set(TWF.teams);S.has(n)?S.delete(n):S.add(n);TWF.teams=[...S]}twfSave();twSoft();return}
   if(t.closest('[data-twq]'))return;
@@ -12079,7 +12086,7 @@ function mtRosLoad(force){if(MTR.busy||(!force&&MTR.L&&Date.now()-MTR.at<300000)
   const from=new Date(Date.now()-31*864e5).toISOString();
   mtGet('mt_equipos?select=id,torneo_id,nombre,puesto,tags,mt_torneos!inner(titulo,inicio,equipos,formato,estado)&seguido=is.true&mt_torneos.inicio=gte.'+encodeURIComponent(from)+'&order=id.asc')
     .then(L=>{MTR.L=(L||[]).filter(x=>x&&x.mt_torneos);MTR.err=''}).catch(er=>{MTR.L=MTR.L||[];MTR.err=String(er&&er.message||er)})
-    .then(()=>{MTR.busy=false;MTR.at=Date.now();if(typeof tab!=='undefined'&&tab==='roster')renderDetail()})}
+    .then(()=>{MTR.busy=false;MTR.at=Date.now();if(typeof tab!=='undefined'&&(tab==='roster'||(tab==='plab'&&PLS.mode==='pro')))renderDetail()})}
 // the rows of the box with the Rosters filters (activity days, region, search)
 function mtRosRows(){if(!MTR.L){mtRosLoad();return null}mtRosLoad();
   const since=Date.now()-RS.days*864e5,TR=mtTracked(),q=String(typeof RSQ!=='undefined'?RSQ:'').trim().toLowerCase(),seg=(typeof RSEG!=='undefined'&&RSEG)||{};
@@ -12159,13 +12166,16 @@ function mtTeamRows(D){const TR=mtTracked(),G=mtGamesOf(D),q=String(MTP.tq||'').
   const all=L.length,ntr=L.filter(r=>r.tr.size).length;
   const F=L.filter(r=>(MTP.tf==='tr'?r.tr.size:MTP.tf==='no'?!r.tr.size:true)&&(!q||(r.n+' '+r.pk+' '+r.tags.join(' ')+' '+r.names.join(' ')).toLowerCase().includes(q)));
   return {L:F,all,ntr}}
-function mtTrkPanel(r){const k=MTP.trk;if(!k||k.eid!==r.id)return '';const one=k.list.length===1;
-  return `<tr class="mt-trkr"><td colspan="5"><div class="mt-trk" role="group" aria-label="Track players">
-    <div class="mt-trk-t">${one?`Track player <b>${esc(k.list[0].tag)}</b>`:`Track ${k.list.length} players of <b>${esc(r.n)}</b>`}</div>
-    <div class="mt-trk-g">${k.list.map((x,i)=>`<label><span>NAME · ${esc(x.tag)}</span><input data-mtkn="${i}" value="${esc(x.name)}" placeholder="${esc(x.tag)}" maxlength="60" autocomplete="off" spellcheck="false"></label>`).join('')}</div>
-    <div class="mt-trk-g"><label class="rg"><span>REGION</span><select data-mtkreg>${['EMEA','NA','SA','APAC','CHINA'].map(g=>`<option${g===k.reg?' selected':''}>${g}</option>`).join('')}</select></label>
-      <label class="nt"><span>NOTE</span><input data-mtknote value="${esc(k.note)}" maxlength="200" autocomplete="off"></label></div>
-    <div class="mt-trk-b">${k.err?`<span class="mt-trk-e">${esc(k.err)}</span>`:''}<button type="button" class="rs-btn ghost" data-mttrkx${k.busy?' disabled':''}>Cancel</button><button type="button" class="rs-btn mt-trk-go" data-mttrkgo${k.busy?' disabled':''}>${k.busy?'Saving…':one?'Track':'Track '+k.list.length}</button></div></div></td></tr>`}
+// the Track box (team layer and Player Lab > Prospects): a name per tag, region and note; pre = attribute prefix ('mt' or 'pr')
+function mtTrkBox(k,title,pre){const one=k.list.length===1;
+  return `<div class="mt-trk" role="group" aria-label="Track players">
+    <div class="mt-trk-t">${title}</div>
+    <div class="mt-trk-g">${k.list.map((x,i)=>`<label><span>NAME · ${esc(x.tag)}</span><input data-${pre}kn="${i}" value="${esc(x.name)}" placeholder="${esc(x.tag)}" maxlength="60" autocomplete="off" spellcheck="false"></label>`).join('')}</div>
+    <div class="mt-trk-g"><label class="rg"><span>REGION</span><select data-${pre}kreg>${[['EMEA','EMEA'],['NORTH AMERICA','NA'],['SOUTH AMERICA','SA'],['APAC','APAC'],['CHINA','CHINA']].map(([v,l])=>`<option value="${v}"${v===k.reg?' selected':''}>${l}</option>`).join('')}</select></label>
+      <label class="nt"><span>NOTE</span><input data-${pre}knote value="${esc(k.note)}" maxlength="200" autocomplete="off"></label></div>
+    <div class="mt-trk-b">${k.err?`<span class="mt-trk-e">${esc(k.err)}</span>`:''}<button type="button" class="rs-btn ghost" data-${pre}trkx${k.busy?' disabled':''}>Cancel</button><button type="button" class="rs-btn mt-trk-go" data-${pre}trkgo${k.busy?' disabled':''}>${k.busy?'Saving…':one?'Track':'Track '+k.list.length}</button></div></div>`}
+function mtTrkPanel(r){const k=MTP.trk;if(!k||k.eid!==r.id)return '';
+  return `<tr class="mt-trkr"><td colspan="5">${mtTrkBox(k,k.list.length===1?`Track player <b>${esc(k.list[0].tag)}</b>`:`Track ${k.list.length} players of <b>${esc(r.n)}</b>`,'mt')}</td></tr>`}
 function mtTeamsBody(D){const {L}=mtTeamRows(D),PG_=pgSlice('mtteams',L,15,true);
   const chip=(r,g,i)=>r.tr.has(g)?`<span class="rs-p" title="${esc(g)}"><i></i>${esc(r.names[i])}</span>`
     :`<span class="rs-p mt-un" title="${esc(g)}"><i class="no"></i>${r.names[i]===g?`<code>${esc(g)}</code>`:esc(r.names[i])}<button type="button" class="mt-tk" data-mttrk="${r.id}|${esc(g)}">+ Track</button></span>`;
@@ -12201,6 +12211,21 @@ function mtPathBody(D){const T=D.t||{},me=D.E.find(x=>x.id===MTP.e)||{id:MTP.e,n
       <div><span>GAMES</span><b>${gw} – ${gl}</b><small>${plural(gn,'game')} in Games</small></div></div>
     <div class="mt-rds">${rows||'<p class="rs-hint mt-pad">No matches of this team in the bracket yet.</p>'}</div>
     <div class="mt-ft">${days.length?`<button type="button" class="rs-btn" data-mtmsall="${days[0]}">All its matches in Match Selector</button>`:''}${gmB?`<button type="button" class="rs-btn" data-mtgo="games">See in Games</button>`:''}${twB&&days.length?`<button type="button" class="rs-btn" data-mtgo="twitter" data-d0="${days[0]}" data-d1="${days[days.length-1]}">Twitter post of this tournament</button>`:''}</div>`}
+// "Fill this tournament" (Dec 2026, Hugo): a one-off read of the games of the players we do not follow (Supabase function "rellenar").
+// The game API keeps only the last 25 games of each player, so it is offered from the start of the tournament until 3 days later.
+const MTF={};
+const mtCanFill=T=>{if(!T||!T.inicio)return false;const r=String(window.__ROLE||'');if(r!=='Admin'&&r!=='Coach')return false;const a=Date.now()-new Date(T.inicio).getTime();return a>=0&&a<3*864e5};
+function mtFillBtn(D,TR){const T=D.t||{};if(!mtCanFill(T))return '';const f=MTF[MTP.t]||{};
+  const E=D.E.filter(x=>(x.tags||[]).some(g=>!TR.has(String(g).toUpperCase()))),np=D.E.reduce((s,x)=>s+(x.tags||[]).filter(g=>!TR.has(String(g).toUpperCase())).length,0);
+  const sub=f.busy?'reading the games of '+plural(np,'player')+'…':f.err?esc(f.err):f.res?esc(f.res):plural(E.length,'team')+' · '+plural(np,'player')+' not tracked';
+  return `<button type="button" class="rs-btn mt-fill${f.busy?' busy':''}${f.err?' err':''}${f.res?' ok':''}" data-mtfill${f.busy?' disabled':''}><b>${f.busy?'Filling…':f.res?'Filled ✓':'Fill this tournament'}</b><small>${sub}</small></button>`}
+async function mtFill(){const tid=MTP.t;if(!tid||(MTF[tid]&&MTF[tid].busy))return;MTF[tid]={busy:true};mtRe();
+  let o=null;try{const h=await window.__sbHead({'Content-Type':'application/json'});delete h['x-espacio'];
+    const r=await fetch(window.__SB.url+'/functions/v1/rellenar',{method:'POST',headers:h,body:JSON.stringify({torneo:tid}),cache:'no-store'});o=await r.json().catch(()=>null)}catch(e){o={ok:false,error:'no connection'}}
+  const er=!o?'no answer':o.ok?'':o.error==='session'?'sign in again':o.error==='not allowed'?'only Admin or Coach accounts':/too old/.test(o.error||'')?'too late: the game API keeps only the last 25 games':String(o.error||'error').slice(0,120);
+  MTF[tid]=er?{err:er}:{res:o.partidas?plural(o.nuevas||0,'new game')+' · '+plural(o.partidas,'game')+' of the tournament found':'no new games found ('+plural(o.consultados||0,'player')+' read)'};
+  if(!er&&o.partidas){try{await mtLoad(true)}catch(e){}if(MTP.t===tid)mtPathLoad();try{autoSync()}catch(e){}}
+  if(MTP.t===tid)mtRe()}
 function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D,an=MTP.an;MTP.an=false;
   if(MTP.sy)requestAnimationFrame(()=>{const o=document.querySelector('#detail .mt-ov');if(o&&MTP.t)o.scrollTop=MTP.sy});
   const shell=b=>`<div class="mt-ov${an?' in':''}" data-mtov><div class="mt-card" role="dialog" aria-modal="true"><button type="button" class="mt-x" data-mtx title="Close (Esc)" aria-label="Close">✕ Close</button>${b}</div></div>`;
@@ -12209,16 +12234,18 @@ function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D,an=MTP.an;MTP.an=false;
   const ntr=D.E.filter(x=>mtTrOf(x,TR).length).length,gn=D.P.length;
   const tb=(v,l)=>`<button type="button" class="mt-tab${tab===v?' on':''}" data-mttab="${v}" role="tab" aria-selected="${tab===v}">${l}</button>`;
   return shell(`<div class="mt-hd"><img class="mt-hlg" src="${MT_LOGO}" alt=""><div class="mt-hdt"><h3>${esc(T.titulo||'Tournament')}</h3><div class="mt-meta">Matcherino · ${T.inicio?fmtDate(mtIso(T.inicio))+' · '+mtHM(T.inicio):''}${T.equipos?' · '+plural(T.equipos,'team'):''}${fmt?' · '+esc(mtFmt(fmt)):''} · ${plural(ntr,'team')} with tracked players · ${plural(gn,'game')} in Games</div></div>
-      <a class="rs-btn mt-ob" href="${MT_URL(MTP.t)}" target="_blank" rel="noopener">${MT_IC}Open on Matcherino</a></div>
+      <div class="mt-hbt"><a class="rs-btn mt-ob" href="${MT_URL(MTP.t)}" target="_blank" rel="noopener">${MT_IC}Open on Matcherino</a>${mtFillBtn(D,TR)}</div></div>
     <div class="mt-tabs" role="tablist">${tb('bracket','Bracket')}${tb('teams','Teams · '+D.E.length)}${me?tb('path','Path · '+esc(mtPicksTeam(me.tags||[])||me.nombre||'team')):''}</div>
     <div class="mt-bd">${tab==='teams'?mtTeamsHTML(D):tab==='path'?mtPathBody(D):mtBracketHTML(D)}</div>`)}
 // paint the layer again without closing it (keeps its scroll, no fade)
-function mtRe(){const ov=document.querySelector('#detail .mt-ov');if(!ov||!MTP.t){if(typeof tab!=='undefined'&&tab==='roster')renderDetail();return}
+function mtRe(){const ov=document.querySelector('#detail .mt-ov');if(!ov||!MTP.t){if(typeof tab!=='undefined'&&(tab==='roster'||tab==='plab'))renderDetail();return}
   const st=ov.scrollTop,t=document.createElement('div');t.innerHTML=mtPathHTML();const n=t.querySelector('.mt-card'),o=ov.querySelector('.mt-card');if(n&&o)o.innerHTML=n.innerHTML;ov.scrollTop=st}
 function mtPathClose(){if(!MTP.t)return false;Object.assign(MTP,{t:0,e:0,D:null,tab:'bracket',early:false,tf:'all',tq:'',trk:null,ok:null,sy:0});const o=document.querySelector('#detail .mt-ov');if(o)o.remove();document.documentElement.classList.remove('mse-lock');return true}
 function mtOpen(t,e,tb){Object.assign(MTP,{t,e:e||0,tab:tb,early:false,tf:'all',tq:'',trk:null,ok:null,sy:0,an:true});try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}mtPathLoad();renderDetail()}
 // Track: the region most tracked players of the tournament play in
-function mtTrkReg(D){const n={};try{for(const x of D.E)for(const g of x.tags||[]){const s=RSEG&&RSEG[String(g).toUpperCase()];if(s&&s.reg)n[s.reg]=(n[s.reg]||0)+1}}catch(e){}return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'EMEA'}
+function mtTrkReg(D){const n={},OK=['NORTH AMERICA','SOUTH AMERICA','EMEA','APAC','CHINA'],full=r=>{r=String(r||'').toUpperCase();return r==='NA'?'NORTH AMERICA':r==='SA'?'SOUTH AMERICA':r};
+  try{for(const x of D.E)for(const g of x.tags||[]){const s=RSEG&&RSEG[String(g).toUpperCase()];const r=s&&(OK.includes(full(s.raw))?full(s.raw):full(s.reg));if(OK.includes(r))n[r]=(n[r]||0)+1}}catch(e){}
+  return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'EMEA'}
 async function mtTrkGo(){const k=MTP.trk,D=MTP.D;if(!k||k.busy||!D)return;const L=k.list.map(x=>({tag:x.tag,name:String(x.name||'').trim()||x.tag}));k.busy=true;k.err='';mtRe();
   try{if(!window.dxAlta)throw new Error('could not save');const j=await window.dxAlta({action:'seg_add',list:L,region:k.reg,note:k.note});if(!j)throw new Error('could not save (read only)');
     // wait for the tracked players list to come back with them
@@ -12226,12 +12253,12 @@ async function mtTrkGo(){const k=MTP.trk,D=MTP.D;if(!k||k.busy||!D)return;const 
     MTP.trk=null;MTP.ok={eid:k.eid,m:'Tracked ✓ '+plural(j.added||L.length,'player')};mtRe()}
   catch(er){k.busy=false;k.err=String(er&&er.message||er);mtRe()}}
 document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('mt-ov'))MTP.sy=e.target.scrollTop},true);
-document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||!t.closest('.mt-ov'))return;const k=MTP.trk;
-  if(t.matches('[data-mtkn]')&&k){const x=k.list[+t.dataset.mtkn];if(x)x.name=t.value}
-  else if(t.matches('[data-mtknote]')&&k)k.note=t.value;
-  else if(t.matches('[data-mtkreg]')&&k)k.reg=t.value;
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||!t.closest('.mt-trk,.mt-ov'))return;const pr=!t.closest('.mt-ov'),k=pr?PRS.trk:MTP.trk,P=pr?'pr':'mt';
+  if(t.matches(`[data-${P}kn]`)&&k){const x=k.list[+t.getAttribute(`data-${P}kn`)];if(x)x.name=t.value}
+  else if(t.matches(`[data-${P}knote]`)&&k)k.note=t.value;
+  else if(t.matches(`[data-${P}kreg]`)&&k)k.reg=t.value;
   else if(t.matches('[data-mttq]')){MTP.tq=t.value;clearTimeout(mtRe.tq);mtRe.tq=setTimeout(()=>{const b=document.querySelector('#detail .mt-ov .mt-tbd');if(b&&MTP.D){try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}b.innerHTML=mtTeamsBody(MTP.D)}},180)}},true);
-document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('[data-mtkreg]')&&MTP.trk)MTP.trk.reg=t.value},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.matches)return;if(t.matches('[data-mtkreg]')&&MTP.trk)MTP.trk.reg=t.value;if(t.matches('[data-prkreg]')&&PRS.trk)PRS.trk.reg=t.value},true);
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const p=t.closest('[data-mtpath]');if(p){e.stopPropagation();const [a,b]=p.dataset.mtpath.split('|').map(Number);mtOpen(a,b,'path');return}
   const tor=t.closest('[data-mttor]');if(tor){e.stopPropagation();mtOpen(+tor.dataset.mttor,+(tor.dataset.mte||0),'bracket');return}
@@ -12248,6 +12275,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
     const x=D.E.find(y=>y.id===eid)||{},ti=(D.t&&D.t.titulo)||'';
     MTP.ok=null;MTP.trk={eid,list:tags.map(g=>({tag:g,name:mtTagName(g)===g?'':mtTagName(g)})),reg:mtTrkReg(D),note:('Added from Matcherino · '+ti+' · '+(x.nombre||'')).slice(0,200),busy:false,err:''};mtRe();
     setTimeout(()=>{const i=document.querySelector('#detail .mt-trk input');if(i)i.focus()},0);return}
+  if(t.closest('[data-mtfill]')){e.stopPropagation();mtFill();return}
   if(t.closest('[data-mttrkx]')){e.stopPropagation();MTP.trk=null;mtRe();return}
   if(t.closest('[data-mttrkgo]')){e.stopPropagation();mtTrkGo();return}
   const mc=t.closest('[data-mtmsc]');if(mc){e.stopPropagation();const c=D.C.find(x=>String(x.id)===mc.dataset.mtmsc),gs=c&&mtGamesOf(D)[c.id];if(!c||!gs||!gs.length)return;
@@ -12263,7 +12291,71 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
     return}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MTP.t){e.stopPropagation();if(MTP.trk&&!MTP.trk.busy){MTP.trk=null;mtRe()}else mtPathClose()}},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.mt-ov [data-mtms],.mt-ov [data-mtpe][role="button"]')){e.preventDefault();e.target.click()}
-  if(e.key==='Enter'&&e.target.matches&&e.target.matches('.mt-trk input')){e.preventDefault();mtTrkGo()}});
+  if(e.key==='Enter'&&e.target.matches&&e.target.matches('.mt-trk input')){e.preventDefault();if(e.target.closest('.mt-ov'))mtTrkGo();else prTrkGo()}});
+
+// ---------- Player Lab > Prospects (Dec 2026, Hugo): players we do not follow who reach the top 8 of Matcherino tournaments
+// Read from the tournaments that have tracked players (all their teams are kept): only the top 8 teams (place 5 or better), last 30 days.
+let MTPR={at:0,L:null,busy:false,err:''};const PRS={trk:null,ok:{}};
+function mtProsLoad(force){if(MTPR.busy||(!force&&MTPR.L&&Date.now()-MTPR.at<300000))return;MTPR.busy=true;
+  const from=new Date(Date.now()-31*864e5).toISOString();
+  mtGet('mt_equipos?select=id,torneo_id,nombre,puesto,tags,mt_torneos!inner(titulo,inicio,equipos)&puesto=lte.5&mt_torneos.inicio=gte.'+encodeURIComponent(from)+'&order=id.asc')
+    .then(L=>{MTPR.L=(L||[]).filter(x=>x&&x.mt_torneos);MTPR.err=''}).catch(er=>{MTPR.L=MTPR.L||[];MTPR.err=String(er&&er.message||er)})
+    .then(()=>{MTPR.busy=false;MTPR.at=Date.now();if(typeof tab!=='undefined'&&tab==='plab'&&PLS.mode==='pro')renderDetail()})}
+function mtProsRows(){if(!MTPR.L){mtProsLoad();return null}mtProsLoad();
+  const TR=mtTracked(),seg=(typeof RSEG!=='undefined'&&RSEG)||{},days=PLS.pdays||30,since=Date.now()-days*864e5,up=g=>String(g||'').toUpperCase();
+  // the region of each tournament: the one most of its tracked players play in
+  const TRG={},n={};if(!MTR.L)mtRosLoad();for(const x of MTPR.L.concat(MTR.L||[])){const r=n[x.torneo_id]||(n[x.torneo_id]={});for(const g of x.tags||[]){const s=seg[up(g)];if(s&&s.reg)r[s.reg]=(r[s.reg]||0)+1}}
+  for(const t in n)TRG[t]=Object.entries(n[t]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'';
+  const P={};for(const x of MTPR.L){const t=x.mt_torneos,ts=new Date(t.inicio).getTime();if(!(ts>=since))continue;
+    const tags=(x.tags||[]).map(up);for(const g of tags){if(TR.has(g))continue;
+      const e=P[g]||(P[g]={g,E:[],mates:{},reg:{}});e.E.push({tid:x.torneo_id,eid:x.id,ti:t.titulo,ts,ini:t.inicio,p:x.puesto||0,n:t.equipos||0,team:x.nombre||''});
+      const r=TRG[x.torneo_id];if(r)e.reg[r]=(e.reg[r]||0)+1;for(const m of tags)if(m!==g)e.mates[m]=(e.mates[m]||0)+1}}
+  const R=PLS.preg||'*',q=String(PLS.pq||'').trim().toLowerCase(),mn=PLS.pmin||2,out=[];
+  for(const g in P){const e=P[g],T8=e.E.filter(x=>x.p&&x.p<=5).sort((a,b)=>b.ts-a.ts);if(T8.length<mn)continue;
+    e.reg1=Object.entries(e.reg).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'';if(R!=='*'&&e.reg1!==R)continue;
+    e.name=mtTagName(g);e.T8=T8;e.best=Math.min(...T8.map(x=>x.p));e.wins=T8.filter(x=>x.p===1).length;e.last=e.E.slice().sort((a,b)=>b.ts-a.ts)[0];
+    if(q&&!(e.name+' '+g+' '+e.E.map(x=>x.team+' '+x.ti).join(' ')).toLowerCase().includes(q))continue;
+    out.push(Object.assign(e,{k:g}))}
+  out.sort((a,b)=>b.T8.length-a.T8.length||b.wins-a.wins||a.best-b.best||b.last.ts-a.last.ts);return out}
+function mtProsHTML(){const L=mtProsRows(),TR=mtTracked();
+  const regs=['EMEA','North America','South America','APAC','CHINA'],fb=(a,v,l,on)=>`<button type="button" ${a}="${v}" aria-pressed="${on}">${l}</button>`;
+  const left=`<aside class="pl7-l"><h3>Prospects</h3><h4 class="pl7-t">Filters</h4>
+    <div class="pl7-f"><span>Region</span><div>${fb('data-prreg','*','All',(PLS.preg||'*')==='*')}${regs.map(r=>fb('data-prreg',r,esc(rsRegShort(r)),PLS.preg===r)).join('')}</div></div>
+    <div class="pl7-f"><span>Top 8s</span><div>${[1,2,3,5].map(v=>fb('data-prmin',v,v+'+',(PLS.pmin||2)===v)).join('')}</div></div>
+    <div class="pl7-f"><span>Period</span><div>${[7,14,30].map(v=>fb('data-prdays',v,v+' days',(PLS.pdays||30)===v)).join('')}</div></div>
+    <div class="rs-leg"><span><i></i>tracked player</span><span><i class="no"></i>not tracked</span></div></aside>`;
+  if(!L)return `<div class="pl7">${left}<section class="pl7-r"><div class="pl7-rh"><h3>Players to watch</h3><small>reading matcherino.com…</small></div><p class="pl-mut" style="padding:16px">Loading…</p></section></div>`;
+  const PG_=pgSlice('mtpros',L,12,true);
+  const rows=PG_.items.map((e,i)=>{const nm=e.name!==e.g,ok=PRS.ok[e.g],k=PRS.trk&&PRS.trk.list[0].tag===e.g?PRS.trk:null;
+    const mates=Object.entries(e.mates).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m,c])=>`<span class="rs-p" title="${esc(m)} · ${plural(c,'tournament')} together"><i class="${TR.has(m)?'':'no'}"></i>${esc(mtTagName(m))}</span>`).join('');
+    const ts=e.T8.slice(0,3).map(x=>`<button type="button" class="mt-prt" data-mttor="${x.tid}" data-mte="${x.eid}" title="${esc(x.ti)} · ${esc(x.team)}"><b class="${x.p<=3?'mt-pl'+x.p:''}">${mtPlace(x.p)}</b><span>${esc(x.ti)}</span></button>`).join('')+(e.T8.length>3?`<small class="pl-mut">+${e.T8.length-3} more</small>`:'');
+    return `<tr><td><b>${PG_.off+i+1}</b></td><td><div class="pl7-p"><div><b>${nm?esc(e.name):`<code>${esc(e.g)}</code>`}</b><small>${nm?esc(e.g)+' · ':''}last team “${esc(e.last.team)}”</small></div></div></td>
+      <td>${e.reg1?esc(rsRegShort(e.reg1)):'–'}</td><td><b class="mt-prn">${e.T8.length}</b></td><td><b class="mt-pl ${e.best<=3?'mt-pl'+e.best:''}">${mtPlace(e.best)}</b>${e.wins>1?`<small class="pl-mut"> ×${e.wins}</small>`:''}</td>
+      <td><div class="mt-prts">${ts}</div></td><td><div class="rs-pl">${mates}</div></td>
+      <td class="pl7-ac">${ok?`<span class="mt-okm">Tracked ✓</span>`:`<button type="button" class="rs-btn mt-tka" data-prtrk="${esc(e.g)}">+ Track</button>`}</td></tr>${k?`<tr class="mt-trkr"><td colspan="8">${mtTrkBox(k,`Track player <b>${esc(e.g)}</b>`,'pr')}</td></tr>`:''}`}).join('');
+  const right=`<section class="pl7-r"><div class="pl7-rh"><h3>Players to watch</h3><small>${plural(L.length,'player')} not tracked · ${PLS.pmin||2}+ top 8s in Matcherino tournaments · last ${PLS.pdays||30} days</small>
+    <label class="pl7-cq"><input type="search" data-prq value="${esc(PLS.pq||'')}" placeholder="Search player, team or tournament…" autocomplete="off"></label></div>
+    ${L.length?`<div class="tablewrap"><table class="pl7-tb mt-prtb"><thead><tr><th>#</th><th>PLAYER</th><th>REGION</th><th>TOP 8</th><th>BEST</th><th>LATEST TOP 8s</th><th>PLAYS WITH</th><th>ACTIONS</th></tr></thead><tbody>${rows}</tbody></table></div>${PG_.ctl}`:`<p class="pl-mut" style="padding:16px">${MTPR.err?'Matcherino tournaments could not be read.':'No player with these filters.'}</p>`}</section>`;
+  return `<div class="pl7">${left}${right}</div>${mtPathHTML()}`}
+async function prTrkGo(){const k=PRS.trk;if(!k||k.busy)return;const L=k.list.map(x=>({tag:x.tag,name:String(x.name||'').trim()||x.tag}));k.busy=true;k.err='';renderDetail();
+  try{if(!window.dxAlta)throw new Error('could not save');const j=await window.dxAlta({action:'seg_add',list:L,region:k.reg,note:k.note});if(!j)throw new Error('could not save (read only)');
+    for(let i=0;i<40;i++){if(RSEG&&L.every(x=>RSEG[x.tag]))break;await new Promise(r=>setTimeout(r,150))}
+    for(const x of L)PRS.ok[x.tag]=1;PRS.trk=null;renderDetail()}
+  catch(er){k.busy=false;k.err=String(er&&er.message||er);renderDetail()}}
+let _prQ=0;
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-prq]'))return;PLS.pq=t.value;clearTimeout(_prQ);_prQ=setTimeout(()=>{try{PG.mtpros&&(PG.mtpros.p=0)}catch(er){}const pos=t.selectionStart;renderDetail();const n=document.querySelector('#detail [data-prq]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(er){}}},250)},true);
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||typeof tab==='undefined'||tab!=='plab')return;let x;
+  const sv=()=>{try{plSave()}catch(er){}try{PG.mtpros&&(PG.mtpros.p=0)}catch(er){}renderDetail()};
+  if((x=t.closest('[data-prreg]'))){e.stopPropagation();PLS.preg=x.dataset.prreg;PRS.trk=null;return sv()}
+  if((x=t.closest('[data-prmin]'))){e.stopPropagation();PLS.pmin=+x.dataset.prmin;PRS.trk=null;return sv()}
+  if((x=t.closest('[data-prdays]'))){e.stopPropagation();PLS.pdays=+x.dataset.prdays;PRS.trk=null;return sv()}
+  if((x=t.closest('[data-prtrk]'))){e.stopPropagation();const g=x.dataset.prtrk,e0=(mtProsRows()||[]).find(y=>y.g===g);const nm=mtTagName(g);
+    const reg=e0&&e0.reg1?String(e0.reg1).toUpperCase():'EMEA';
+    PRS.trk={list:[{tag:g,name:nm===g?'':nm}],reg:['EMEA','NORTH AMERICA','SOUTH AMERICA','APAC','CHINA'].includes(reg)?reg:'EMEA',note:('Added from Matcherino · prospect · '+(e0?plural(e0.T8.length,'top 8'):'')).slice(0,200),busy:false,err:''};renderDetail();
+    setTimeout(()=>{const i=document.querySelector('#detail .mt-trk input');if(i)i.focus()},0);return}
+  if(t.closest('[data-prtrkx]')){e.stopPropagation();PRS.trk=null;renderDetail();return}
+  if(t.closest('[data-prtrkgo]')){e.stopPropagation();prTrkGo();return}},true);
+
 })();
 </script>
 
@@ -18875,4 +18967,33 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-box .rs6-bt .rs-btn+.r
   html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-sum,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-rds,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-bd>.mt-ft{margin-left:-12px;margin-right:-12px}
   html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-tq{margin-left:0;width:100%}}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-trk label{text-align:left}
+/* Fill this tournament */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hbt{display:flex;gap:10px;align-items:stretch;flex:none}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-fill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-color:#fb923c!important;color:#fb923c!important;padding:6px 14px;max-width:300px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-fill b{font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-fill small{font-size:11px;color:#a8a4c8;font-weight:400;text-transform:none;letter-spacing:0;white-space:normal}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-fill.busy{opacity:.75;cursor:progress}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-fill.ok{border-color:#4ade80!important;color:#4ade80!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-fill.err{border-color:#f87171!important;color:#f87171!important}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hd .mt-ob{align-self:center}
+@media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-hbt{flex-wrap:wrap;width:100%}}
+/* Player Lab > Prospects */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prtb th,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prtb td{text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prtb .pl7-p code{font-family:var(--mono);font-size:12.5px;color:#e5e3f0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prtb .rs-pl{justify-content:center;flex-wrap:wrap;gap:5px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prn{font-family:var(--display);font-size:22px;color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prtb .mt-pl{font-size:17px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prts{display:flex;flex-direction:column;gap:4px;align-items:stretch;max-width:300px;margin:0 auto}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:7px;align-items:baseline;font-size:12px;color:#a8a4c8;border:1px solid #24222f;padding:3px 7px;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt b{flex:none;font-weight:700;color:#e5e3f0;min-width:44px;text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt b.mt-pl1{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt b.mt-pl2{color:#cbd5e1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt b.mt-pl3{color:#d9925a}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt:hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-prt:focus-visible{border-color:#facc15;color:#e5e3f0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .pl7-tb .mt-trkr>td{text-align:left!important;padding:0 0 12px!important}
+/* Twitter (Hugo 21 Dec): tournament region chip; period locked to the tournament days */
+html body .twev-rg{font-style:normal;font-size:10px;font-weight:600;letter-spacing:.06em;padding:0 4px;margin-right:6px;border:1px solid #3b3850;color:#c9c6da}
+html body .twdd.twdd-lock{cursor:default;opacity:.8}
+html body .twdd.twdd-lock i{white-space:nowrap}
 </style>
