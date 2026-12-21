@@ -12047,7 +12047,8 @@ function mtMatchOf(e,d){if(!e||!e.tour||!e.evn)return null;const o=mtDayLoad(d);
   const n={};for(const p of o.P){let a=0,b=0;for(const g of p.g){if(A.has(g))a++;else if(B.has(g))b++}if(a>=2&&b>=2){const k=p.c+'|'+p.t;n[k]=(n[k]||0)+1}}
   const top=Object.entries(n).sort((x,y)=>y[1]-x[1])[0];if(!top)return null;const [c,t]=top[0].split('|').map(Number),T=o.T[t]||{},C=o.C[c];
   return {tid:t,ti:T.titulo||e.evn,rd:C?mtRound(C,T.formato||''):''}}
-const MT_IC='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const MT_LOGO='assets/c1c4ff2cab7e.png';   // Matcherino's helmet (sent by Hugo)
+const MT_IC=`<img class="mt-lg" src="${MT_LOGO}" alt="">`;
 // the line under a match of the list: tournament (left out when one tournament is chosen) · round, and the link in the corner
 function mtRowEv(e,d){if(!e||!e.tour||!e.evn)return '';const i=mtMatchOf(e,d),ti=MSEV?'':esc(e.evn);
   const rd=i&&i.rd?`<b>${esc(i.rd)}</b>`:'';if(!ti&&!rd)return '';
@@ -12136,7 +12137,7 @@ function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D;
       <div><span>SETS</span><b>${sw} – ${sl}</b><small>${sw+sl?Math.round(100*sw/(sw+sl))+'% won':''}</small></div>
       <div><span>GAMES</span><b>${gw} – ${gl}</b><small>${plural(gn,'game')} in Games</small></div></div>
     <div class="mt-rds">${rows||'<p class="rs-hint" style="padding:16px 26px">No matches of this team in the bracket yet.</p>'}</div>
-    <div class="mt-ft"><a class="rs-btn" href="${MT_URL(MTP.t)}" target="_blank" rel="noopener">Open on Matcherino</a>${days.length?`<button type="button" class="rs-btn" data-mtmsall="${days[0]}">All its matches in Match Selector</button>`:''}${gmB?`<button type="button" class="rs-btn" data-mtgo="games">See in Games</button>`:''}${twB&&days.length?`<button type="button" class="rs-btn" data-mtgo="twitter" data-d0="${days[0]}" data-d1="${days[days.length-1]}">Twitter post of this tournament</button>`:''}</div>`;
+    <div class="mt-ft"><a class="rs-btn mt-ob" href="${MT_URL(MTP.t)}" target="_blank" rel="noopener">${MT_IC}Open on Matcherino</a>${days.length?`<button type="button" class="rs-btn" data-mtmsall="${days[0]}">All its matches in Match Selector</button>`:''}${gmB?`<button type="button" class="rs-btn" data-mtgo="games">See in Games</button>`:''}${twB&&days.length?`<button type="button" class="rs-btn" data-mtgo="twitter" data-d0="${days[0]}" data-d1="${days[days.length-1]}">Twitter post of this tournament</button>`:''}</div>`;
   return shell(body)}
 function mtPathClose(){if(!MTP.t)return false;MTP.t=0;MTP.e=0;MTP.D=null;const o=document.querySelector('#detail .mt-ov');if(o)o.remove();document.documentElement.classList.remove('mse-lock');return true}
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
@@ -18643,12 +18644,12 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mt
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr b{font-weight:600;color:#fb923c;letter-spacing:.02em;flex:none}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr i{font-style:normal;color:#5d5975;flex:none}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic{position:absolute;top:0;right:0;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#8f8ba8;border-left:1px solid #2a2838;border-bottom:1px solid #2a2838;background:rgba(251,146,60,.06);cursor:pointer}
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic svg{width:11px;height:11px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic img{height:13px;width:auto;opacity:.85}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic:hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic:focus-visible{color:#fb923c;background:rgba(251,146,60,.16)}
 @media (max-width:900px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr{grid-column:1/-1;grid-row:3}}
 /* the open match: tournament name links to Matcherino */
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score .mth-ev{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
-html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score .mth-ev svg{width:10px;height:10px;margin-left:4px;vertical-align:-1px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score .mth-ev img{height:11px;width:auto;margin-left:5px;vertical-align:-1px}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msx-score .mth-ev:hover{color:#fb923c}
 /* tournament list: region of each tournament */
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mxev-pop .mxev-rg{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:1px 5px;margin-right:6px;border:1px solid #3b3850;color:#c9c6da}
@@ -18657,4 +18658,6 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go{cursor:pointer}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go:hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go:focus-visible{background:rgba(251,146,60,.07);outline:none}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd .mt-msgo{margin-left:10px;color:#fb923c;font-weight:600;opacity:.75;transition:opacity .15s}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go:hover .mt-msgo,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-rd.go:focus-visible .mt-msgo{opacity:1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msf .msx-m.msf-r>.mtr-ic:hover img{opacity:1}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mt-ob img{height:13px;width:auto;margin-right:7px;vertical-align:-2px}
 </style>
