@@ -4507,7 +4507,8 @@ async function syncSheet(full){
     const mcp=await getMcp();
     setStatus('Connecting to Google Sheets…',false,3);
     // rev383: the team list (Picks) and your manual changes are read at the same time as the games, not after them (each Google read takes 2–5 s)
-    const pkP=readPicks(mcp),cxP=cxLoad();
+    // Dec 2026: the Matcherino names (mt_partidas) are read with them, so tournament games get their name here too (not only in Games)
+    const pkP=readPicks(mcp),cxP=Promise.all([cxLoad(),mtLoad().catch(()=>MT)]);
     let PM=0;try{PM=await GV.config()}catch(e){if(e&&e.code==='sb_keep')throw e}if(!PM)PM=PERM_ROWS;const DV=GV._ver||'';
     const cr=await mcp.callTool(SHEET.server,'get_values',{spreadsheetId:SHEET.id,range:`'${SHEET.tab}'!A2:A`},{cache:false});
     const cnt=((cr&&cr.payload&&cr.payload.values)||[]).length||1;
@@ -4549,7 +4550,7 @@ async function syncSheet(full){
     nds.missing=pk?pk.missing:[];nds.picksSig=pk?PSIG(pk):SIG(official);if(pk){nds.pickTags=pk.tags;nds.pickPlayers=pk.players;nds.selected=pk.selected;nds.teamMeta=pk.meta}
     if(pk&&pk.types.length>20){nds.btypes=pk.types;BTYPE=setTypes(pk.types)}
     if(nds.matches.length<1)throw new Error('only '+nds.matches.length+' valid sets found in the sheet');
-    nds.perm=PM;nds.dver=DV;nds.cxSig=CX.sig;nds.tailSig=await rowsSigA(raw.slice(volStart(raw.length,PM)));
+    nds.perm=PM;nds.dver=DV;nds.cxSig=CX.sig;nds.mtSig=MT.sig||'';nds.tailSig=await rowsSigA(raw.slice(volStart(raw.length,PM)));
     nds.source='Google Sheets';nds.syncedAt=Date.now();nds.sheetRows=raw.length;nds.syncNote=note+' · '+num(rd.length)+' rows read';
     nds.hasta=hasta;RAWM={rows:raw,ver:DV,hasta};cacheSave(nds,raw,DV,hasta);if(!base.length&&!delta)setTimeout(cacheFlush,1500); // rev383: after a full download the copy is saved at once, so the next visit does not download everything again
     store.set('tvt:src','sheet');store.del('tvt:ds');
@@ -4600,7 +4601,7 @@ async function sheetCheck(){
       else if(sg!==FULL.tailSig){autoSync();return}}
     syncNow=false;
     // rev357: your manual changes were edited (here or on another device): rebuild with them
-    if(SB&&SB.on){await cxLoad();if(CX.sig!==(FULL.cxSig||'')){autoSync();return}}
+    if(SB&&SB.on){await Promise.all([cxLoad(),mtLoad().catch(()=>MT)]);if(CX.sig!==(FULL.cxSig||'')||(MT.sig||'')!==(FULL.mtSig||'')){autoSync();return}}
     const pk=await readPicks(mcp);
     if(pk&&pk.types.length>20&&JSON.stringify(pk.types)!==JSON.stringify(FULL.btypes||[])){FULL.btypes=pk.types;BTYPE=setTypes(pk.types);idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy)renderDetail()}
     if(pk&&(JSON.stringify(pk.tags)!==JSON.stringify(FULL.pickTags||null)||JSON.stringify(pk.players)!==JSON.stringify(FULL.pickPlayers||null))){FULL.pickTags=pk.tags;FULL.pickPlayers=pk.players;idbSet('sheet',{ds:dsClean(FULL)});if(M&&!busy&&tab==='players')renderDetail()}
