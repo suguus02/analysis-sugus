@@ -1680,6 +1680,7 @@ td.pkd{font-family:var(--mono,monospace);font-size:12px;color:#cfcce0}
       <button type="button" class="tabbtn" role="tab" data-tab="tier" aria-selected="false">Tier List</button>
       <button type="button" class="tabbtn" role="tab" data-tab="prep" aria-selected="false">Draft prep</button>
       <button type="button" class="tabbtn" role="tab" data-tab="roster" aria-selected="false">Rosters</button>
+      <button type="button" class="tabbtn" role="tab" data-tab="torneos" aria-selected="false">Tournaments</button>
       <button type="button" class="tabbtn" role="tab" data-tab="plab" aria-selected="false">Player Lab</button>
       <button type="button" class="tabbtn" role="tab" data-tab="games" aria-selected="false">Games</button>
     </div>
@@ -6009,7 +6010,7 @@ function uxShare(){const q=new URLSearchParams();q.set('v',view);if(view==='stat
   if(flt2.from)q.set('f',flt2.from);if(flt2.to)q.set('to',flt2.to);q.set('ty',flt2.type||'all');
   const url=location.origin+location.pathname+'#'+q.toString();
   const what=[{stats:'Team Stats',draft:'Draft',suggest:'Draft',pred:'Team Predictor',bal:'Balance',check:'Data check'}[view]||view];
-  if(view==='stats'){what.push({stats:'Team stats',match:'Match Selector',drafts:'Drafts',card:'Card',scout:'Next match',roster:'Rosters',plab:'Player Lab',group:'Results',tier:'Tier List'}[tab]||tab);try{what.push(tab==='scout'?(SC.rival||curOne())+(SC.us?' vs '+SC.us:''):curOne())}catch(e){}}
+  if(view==='stats'){what.push({stats:'Team stats',match:'Match Selector',drafts:'Drafts',card:'Card',scout:'Next match',roster:'Rosters',torneos:'Tournaments',plab:'Player Lab',group:'Results',tier:'Tier List'}[tab]||tab);try{what.push(tab==='scout'?(SC.rival||curOne())+(SC.us?' vs '+SC.us:''):curOne())}catch(e){}}
   if(view==='pred')what.push((sel.a||'')+' vs '+(sel.b||''));
   const done=()=>uxToast('Link copied: it opens '+what.join(' · ')+' · '+(RC.from?fmtDate(RC.from)+' – '+fmtDate(RC.to):''));
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>{window.prompt('Copy this link:',url)});else window.prompt('Copy this link:',url)}
@@ -6325,8 +6326,8 @@ function gmNorm(c,v,g){v=String(v==null?'':v).trim();
   if(c===3){const r=GM_RES[v.toLowerCase()];return r?{v:r}:{err:'The result is victory, defeat or draw.'}}
   if(c===22){const x=v.toLowerCase();if(!x)return {v:g.oc[22]};if('tournament'.startsWith(x)||x==='t')return {v:'tournament'};if('friendly'.startsWith(x)||x==='f')return {v:'friendly'};return {err:'The type is friendly or tournament.'}}
   if(c===24){if(!v)return {err:'The time can\'t be empty.'};const m=/^(\d{1,2})[:.h](\d{2})$/.exec(v);if(!m||+m[1]>23||+m[2]>59)return {err:'Write the time as hh:mm.'};return {v:m[1].padStart(2,'0')+':'+m[2]}}
-  if([5,7,9,14,16,18].includes(c)){if(!v)return {v:''};let x=v.toUpperCase().replace(/\s/g,'');if(x[0]!=='#')x='#'+x;if(!/^#[0-9A-Z]{3,}$/.test(x))return {err:`"${v}" is not a tag.`};return {v:x}}
-  if([10,11,12,19,20,21].includes(c))return {v:v.toUpperCase()};
+  if([5,7,9,14,16,18].includes(c)){if(!v)return {v:''};let x=v.toUpperCase().replace(/\s/g,'');if(x[0]!=='#')x='#'+x;x='#'+x.slice(1).replace(/O/g,'0');/* Dec 2026: only the characters Brawl Stars tags use (a pasted word like EMEA is refused) */if(!/^#[0289PYLQGRJCUV]{3,}$/.test(x))return {err:`"${v}" is not a Brawl Stars tag.`};return {v:x}}
+  if([10,11,12,19,20,21].includes(c)){const u=v.toUpperCase();if(u&&typeof BNAMES!=='undefined'&&BNAMES&&BNAMES.length>20&&!BNAMES.some(b=>mkey(b)===mkey(u)))return {err:`"${v}" is not a brawler.`};return {v:u}}
   return {v}}
 // cells -> changes to save (and the changes that undo them)
 function gmOps(list){const ops=[],errs=[];
@@ -6342,7 +6343,8 @@ async function gmApply(ops,to){ops=ops.filter(o=>(gmCur(o)??null)!==(o.valor??nu
   const add=ops.filter(o=>o.valor!=null).map(o=>({tipo:o.tipo,clave:o.clave,valor:o.valor,info:o.info||''})),drop=ops.filter(o=>o.valor==null).map(o=>(cxFind(o.tipo,o.clave)||{}).id).filter(Boolean);
   const keys=[...new Set(ops.map(o=>o.tipo==='cell'?o.clave.slice(0,o.clave.lastIndexOf('§')):o.clave))];
   const ok=await cxWrite(add,drop,keys);if(ok){(to==='redo'?GMRE:GMUN).push(inv);if(to!=='redo'&&to!=='undo')GMRE.length=0;if(GMUN.length>100)GMUN.shift()}}
-function gmSetCells(list){const {ops,errs}=gmOps(list);if(errs.length&&!ops.length){gmMsg(errs[0]);return false}if(errs.length)gmMsg(`${errs.length} cell${errs.length===1?'':'s'} not changed: ${errs[0]}`);gmApply(ops);return true}
+// Dec 2026: if any cell is wrong nothing is saved (a paste by mistake over several cells changes nothing)
+function gmSetCells(list){const {ops,errs}=gmOps(list);if(errs.length){gmMsg(list.length>1?`Nothing changed: ${errs[0]}`:errs[0]);return false}gmApply(ops);return true}
 function gmAt(r,c){const L=(GMED&&GMED.L)||[];const g=L[r];if(!g)return null;gmEnsure(r);const tr=document.querySelector(`#gmBody tr[data-gi="${g.i}"]`);return {g,tr,td:tr?tr.cells[c]:null}}
 // the editor: a box over the cell
 function gmEditOpen(start){if(!GMSEL||!gmEd())return;const {r,c}=GMSEL.a;if(c>24)return;const A=gmAt(r,c);if(!A||!A.td)return;gmEditClose(false);
@@ -8173,9 +8175,10 @@ function plDuoHTML(C){const a=C.P[PLS.d1],b=C.P[PLS.d2];
     right=`<div class="rs-box"><div class="rs-h">BEST 3RD PLAYER FOR THIS DUO <small>fit 0–100 · ${PLS.min}+ sets</small></div>${L.length?`<div class="tablewrap"><table class="pl-tb"><thead><tr><th>FIT</th><th>PLAYER</th><th>BRAWLERS THAT WORK WITH THE DUO</th><th>ROLE</th><th>OVERLAP</th></tr></thead><tbody>${L.map(x=>`<tr data-plgo="${esc(x.e.g)}"><td class="pl-fit" style="color:${x.s>=70?'#4ade80':x.s>=50?'#facc15':'#f87171'}">${Math.round(x.s)}</td><td>${plLabel(x.e)}${x.h.n?`<div class="pl-hist">${x.h.n} sets as their 3rd · ${x.h.w}–${x.h.n-x.h.w}</div>`:x.ma?`<div class="pl-hist">${x.ma} sets with one of them</div>`:''}</td><td class="pl-why pl-nw">${x.why.length?x.why.map(([br,w,n])=>`${bimg(br,'pl-bi')} ${w}% <small class="pl-mut">${n}</small>`).join(' '):'<span class="pl-mut">none of them yet</span>'}</td><td class="pl-why">${esc(role(x.e))}</td><td class="pl-nw">${Math.round(100*x.ov)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="rs-hint">No candidate with these filters.</p>'}
       <p class="rs-hint">Overlap = how much he plays the same brawlers as the duo. Fit = plays the 3rd brawlers that win most with this duo and does well with them (40%), covers the role the duo needs (25%), little overlap with what the duo already plays (15%), and his own set win rate (20%). Sets already played as their 3rd add a little. Click a player to see similar players to him.</p></div>`}
   return `<div class="pl-g">${left}${right}</div>`}
-function plHTML(){if(!plMe())return '<div class="nodata">PRIVATE<small>This tab is only for its owner.</small></div>';
+function plHTML(){if(PLS.mode==='pro')PLS.mode='sim';   // Prospects moved to the Tournaments tab (Dec 2026)
+  if(!plMe())return '<div class="nodata">PRIVATE<small>This tab is only for its owner.</small></div>';
   const C=plCompute();if(!C)return '<div class="nodata">NO DATA<small>The games are still loading.</small></div>';
-  return `<div class="pl"><div class="rs-seg pl-mode"><button type="button" data-plmode="sim" aria-pressed="${PLS.mode==='sim'}">Similar players</button><button type="button" data-plmode="duo" aria-pressed="${PLS.mode==='duo'}">Best 3rd for a duo</button><button type="button" data-plmode="pro" aria-pressed="${PLS.mode==='pro'}">Prospects</button></div>${PLS.mode==='pro'?mtProsHTML():PLS.mode==='duo'?plDuoHTML(C):plSimHTML(C)}</div>`}
+  return `<div class="pl"><div class="rs-seg pl-mode"><button type="button" data-plmode="sim" aria-pressed="${PLS.mode==='sim'}">Similar players</button><button type="button" data-plmode="duo" aria-pressed="${PLS.mode==='duo'}">Best 3rd for a duo</button></div>${PLS.mode==='duo'?plDuoHTML(C):plSimHTML(C)}</div>`}
 function pfBase(){const D=ds;if(!D||!D.matches)return null;const L=D.matches,k=L.length+'|'+(L[0]&&L[0].i)+'|'+(L.length&&L[L.length-1].i)+'|'+(typeof _tcSrc!=='undefined'?Object.keys(_tcMap||{}).length:0);if(k===_pfK&&_pfB)return _pfB;
   const B={},P={},add=(key,q,wr)=>{const e=B[key]||(B[key]={n:0,k:0,d:0,dm:0,w:0});e.n+=q.n;e.k+=q.k;e.d+=q.d;e.dm+=q.dm;e.w+=wr*q.n};
   for(const m of L){if(m.s||m.sh||!m.gs)continue;const S=setStatsC(m);if(!S)continue;const G=(+m.w||0)+(+m.l||0);if(!G)continue;
@@ -8687,12 +8690,13 @@ function renderDetail(){RD_SOON=0;
   if(tab!=='match'){const h=document.getElementById('fsxms');if(h&&!h.hidden)h.hidden=true}
   if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
+  if(tab!=='torneos'){try{mttLeave()}catch(e){}}
   document.querySelectorAll('.tabbtn').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));
-  morphHTML($('statsscope'),(tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps());$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
-  const nd=tab!=='roster'&&tab!=='plab'&&tab!=='games'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
-  const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','plab','games','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
+  morphHTML($('statsscope'),(tab==='plab'||tab==='torneos'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas')?'':scopeWithMaps());$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='torneos'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster'||tab==='tier'||tab==='prep'||tab==='ideas';tselPaint();
+  const nd=tab!=='roster'&&tab!=='torneos'&&tab!=='plab'&&tab!=='games'&&tab!=='drafts'&&tab!=='scout'&&tab!=='report'&&tab!=='match'&&tab!=='caster'&&tab!=='tier'&&tab!=='prep'&&tab!=='ideas'&&((scope==='one'&&!M.D.off.includes(curOne()))||(scope==='pool'&&poolTeams&&!poolTeams.some(t=>M.D.off.includes(t))));
+  const noT=nd&&scope==='one'&&!curOne(),vtNo=!['roster','torneos','plab','games','drafts','scout','report','match','caster','tier','prep','ideas'].includes(tab)&&scope==='one'&&!!oneTeam&&rsVT().some(v=>v.name===oneTeam)&&!M.D.off.includes(oneTeam);
   const dEl=$('detail'),dK=dscrKey(),dPos=DSCR.key===dK?dscrSave(dEl):(DSCR.seen.clear(),[]);DSCR.key=dK;
-  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?noTeamHTML():nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():tab==='games'?gmsHTML():datesTab();
+  $('detail').innerHTML=vtNo?`<div class="nodata">NO SETS FOR THIS TRIO<small>${esc(oneTeam)} has no sets that count in the selected period: single games, games with bots and games where both teams play the same brawler do not count. Widen the period or choose another team.</small></div>`:noT?noTeamHTML():nd?'<div class="nodata">NO DATA<small>No sets for this team in the selected period. Widen the period (top left) or choose another team.</small></div>':tab==='stats'?statsTab():tab==='players'?playersTab():tab==='drafts'?draftsTab():tab==='card'?cardTab():tab==='scout'?nmHTML():tab==='report'?reportHTML():tab==='group'?groupTab():tab==='caster'?casterTab():tab==='tier'?tierTab():tab==='prep'?p3HTML():tab==='torneos'?mttHTML():tab==='roster'?rsHTML():tab==='plab'?plHTML():tab==='games'?gmsHTML():datesTab();
   applyView();decorateTiles();tselPaint();if(tab==='caster')requestAnimationFrame(casFit);uxPost();try{uxFold()}catch(e){}selPersist();
   if(dPos.length)dscrPut(dEl,dPos);
 }
@@ -12000,6 +12004,8 @@ document.addEventListener('click',e=>{if(typeof tab==='undefined'||tab!=='prep')
 // tracked player plays: mt_torneos (tournament), mt_equipos (teams with their tags and place), mt_cruces (bracket matches) and
 // mt_partidas (Games key -> tournament name). The sets made in Supabase already carry the name (m.evn), so Twitter and the
 // Match Selector get it from there; the Games tab reads mt_partidas itself (MT, 06-games.js).
+// Dec 2026 (Hugo): a player's profile on Brawlify, by tag
+const BFY=g=>'https://brawlify.com/player/'+encodeURIComponent(String(g||'').toUpperCase().replace(/^#/,''));
 const MT_URL=id=>'https://matcherino.com/tournaments/'+encodeURIComponent(id);
 function mtGet(q){if(typeof window.__MTFIX==='function')return Promise.resolve(window.__MTFIX(q)||[]);if(typeof SB==='undefined'||!SB||!SB.on)return Promise.resolve([]);return pgAll(q)}
 let _mtP=null;
@@ -12081,12 +12087,12 @@ function mtGoMS(ti,d,tags,otags){if(!d)return;const up=g=>String(g||'').toUpperC
   const t=document.querySelector('#sheetbar [data-sb="1"]');if(t&&tab!=='match')t.click();else renderDetail();window.scrollTo(0,0)}
 
 // ---------- Rosters: 5th box "Matcherino" (tournaments of tracked players) and the team's path through one tournament
-let MTR={at:0,L:null,busy:false,err:''},MTP={t:0,e:0,D:null,busy:false,tab:'bracket',early:false,tf:'all',tq:'',trk:null,ok:null,sy:0,an:false};
+let MTR={at:0,L:null,busy:false,err:''},MTP={t:0,e:0,D:null,busy:false,tab:'bracket',early:null,tf:'all',tq:'',trk:null,ok:null,sy:0,an:false,bt:16,bf:0,bq:'all'};
 function mtRosLoad(force){if(MTR.busy||(!force&&MTR.L&&Date.now()-MTR.at<300000))return;MTR.busy=true;
   const from=new Date(Date.now()-31*864e5).toISOString();
   mtGet('mt_equipos?select=id,torneo_id,nombre,puesto,tags,mt_torneos!inner(titulo,inicio,equipos,formato,estado)&seguido=is.true&mt_torneos.inicio=gte.'+encodeURIComponent(from)+'&order=id.asc')
     .then(L=>{MTR.L=(L||[]).filter(x=>x&&x.mt_torneos);MTR.err=''}).catch(er=>{MTR.L=MTR.L||[];MTR.err=String(er&&er.message||er)})
-    .then(()=>{MTR.busy=false;MTR.at=Date.now();if(typeof tab!=='undefined'&&(tab==='roster'||(tab==='plab'&&PLS.mode==='pro')))renderDetail()})}
+    .then(()=>{MTR.busy=false;MTR.at=Date.now();if(typeof tab!=='undefined'&&(tab==='roster'||tab==='torneos'||(tab==='plab'&&PLS.mode==='pro')))renderDetail()})}
 // the rows of the box with the Rosters filters (activity days, region, search)
 function mtRosRows(){if(!MTR.L){mtRosLoad();return null}mtRosLoad();
   const since=Date.now()-RS.days*864e5,TR=mtTracked(),q=String(typeof RSQ!=='undefined'?RSQ:'').trim().toLowerCase(),seg=(typeof RSEG!=='undefined'&&RSEG)||{};
@@ -12128,21 +12134,28 @@ const mtPlace=p=>!p?'–':p<=4?mtOrd(p):'Top '+2*(p-1);
 const mtTrOf=(x,TR)=>(x&&x.tags||[]).filter(g=>TR.has(String(g).toUpperCase()));
 function mtGamesOf(D){const G={};for(const p of D.P)(G[p.cruce_id]||(G[p.cruce_id]=[])).push(p);for(const k in G)G[k].sort((p,q)=>new Date(p.utc)-new Date(q.utc));return G}
 // one match card: both sides (a yellow mark = tracked players in it), score, and its games in Games -> Match Selector
-function mtCard(c,EN,G,TR,lbl){if(!c)return `<div class="mtb-c tbd"><div class="s"><i></i><span>TBD</span><b></b></div><div class="s"><i></i><span>TBD</span><b></b></div><div class="mtb-f no">&nbsp;</div></div>`;
+function mtCard(c,EN,G,TR,lbl){const fo=MTP.bf;if(!c)return `<div class="mtb-c tbd${fo?' dim':''}"><div class="s"><i></i><span>TBD</span><b></b></div><div class="s"><i></i><span>TBD</span><b></b></div><div class="mtb-f no">&nbsp;</div></div>`;
   const done=c.sa!=null&&c.sb!=null&&(c.sa||c.sb),gs=G[c.id]||[];
   const side=(id,x,y)=>{const t=id?EN[id]:null;if(!t)return `<div class="s tbd"><i></i><span>${c.sa!=null||c.sb!=null?'bye':'TBD'}</span><b></b></div>`;
     const cl=done?(x>y?'w':y>x?'l':''):'',tr=mtTrOf(t,TR).length;
-    return `<div class="s ${cl}" role="button" tabindex="0" data-mtpe="${t.id}" title="Path of ${esc(t.nombre||'')}"><i class="${tr?'tr':''}"></i><span>${esc(t.nombre||'?')}</span><b>${done||x?x:x==null?'':x}</b></div>`};
+    return `<div class="s ${cl}${fo&&t.id===fo?' me':''}" role="button" tabindex="0" data-mtpe="${t.id}" title="Path of ${esc(t.nombre||'')}"><i class="${tr?'tr':''}"></i><span>${esc(t.nombre||'?')}</span><b>${done||x?x:x==null?'':x}</b></div>`};
   const f=gs.length?`<button type="button" class="mtb-f" data-mtmsc="${c.id}">${plural(gs.length,'game')} in Games · <em>Match Selector ›</em></button>`:`<div class="mtb-f no">${c.a&&c.b?'not in Games':'&nbsp;'}</div>`;
-  return `<div class="mtb-c${lbl?' l3':''}">${side(c.a,c.sa,c.sb)}${side(c.b,c.sb,c.sa)}<div class="mtb-fw">${f}${lbl?`<span class="mtb-lb">${lbl}</span>`:''}</div></div>`}
+  return `<div class="mtb-c${lbl?' l3':''}${fo?(c.a===fo||c.b===fo?' fo':' dim'):''}">${side(c.a,c.sa,c.sb)}${side(c.b,c.sb,c.sa)}<div class="mtb-fw">${f}${lbl?`<span class="mtb-lb">${lbl}</span>`:''}</div></div>`}
 function mtBracketHTML(D){const T=D.t||{},fmt=T.formato||'',TR=mtTracked(),EN={},G=mtGamesOf(D);for(const x of D.E)EN[x.id]=x;
   const C=D.C.slice().sort((a,b)=>a.id-b.id);if(!C.length)return '<p class="rs-hint mt-pad">No bracket on Matcherino yet.</p>';
-  const R=Math.max(0,...C.map(c=>c.rondas||0));
+  const R=Math.max(0,...C.map(c=>c.rondas||0)),fo=MTP.bf,mine=c=>!fo||c.a===fo||c.b===fo;
+  // Dec 2026 (Hugo): follow one team inside the tree + how much of the tree to show
+  const single=/single/i.test(fmt)&&R,dbl=!single&&C.some(c=>c.cuadro===2);
+  const ch=(k,v,l)=>`<button type="button" class="chip${String(MTP[k])===String(v)?' on':''}" data-mtb${k.slice(1)}="${v}">${l}</button>`;
+  const TOPS=[8,16,32].filter(n=>Math.log2(n)<R);
+  const fs=D.E.slice().sort((a,b)=>(a.puesto||1e9)-(b.puesto||1e9)||String(a.nombre||'').localeCompare(String(b.nombre||'')));
+  const bar=`<div class="mt-tf mtb-bar">${single?TOPS.map(n=>ch('bt',n,'Top '+n)).join('')+ch('bt','all','All rounds'):dbl?ch('bq','all','All')+ch('bq','w','Winners')+ch('bq','l','Losers'):''}
+    <label class="mtb-fl"><span>FOLLOW</span><select class="mt-tq mtb-fs" data-mtbf aria-label="Follow a team"><option value="0">All teams</option>${fs.map(x=>`<option value="${x.id}"${x.id===fo?' selected':''}>${esc(x.nombre||'?')}${x.puesto?' · '+mtPlace(x.puesto):''}</option>`).join('')}</select></label>${fo?`<button type="button" class="chip" data-mtbf0 title="Stop following">✕</button>`:''}</div>`;
   // double elimination, swiss…: the matches by round, one block per round
-  if(!/single/i.test(fmt)||!R){const B=[],K={};for(const c of C){const k=(c.cuadro===0?'9':c.cuadro===2?'2':'1')+'|'+String(c.ronda||0).padStart(3,'0');(K[k]||(K[k]=[])).push(c)}
+  if(!single){const B=[],K={};for(const c of C){if(!mine(c)||(MTP.bq==='w'&&c.cuadro===2)||(MTP.bq==='l'&&c.cuadro!==2))continue;const k=(c.cuadro===0?'9':c.cuadro===2?'2':'1')+'|'+String(c.ronda||0).padStart(3,'0');(K[k]||(K[k]=[])).push(c)}
     for(const k of Object.keys(K).sort())B.push(`<div class="mtb-grp"><div class="mtb-h">${esc(mtRound(K[k][0],fmt))}</div><div class="mtb-wrap">${K[k].filter(c=>c.a||c.b).map(c=>mtCard(c,EN,G,TR)).join('')}</div></div>`);
-    return B.join('')}
-  const r0=Math.max(1,R-3),BY={};for(const c of C)if(c.cuadro!==2)(BY[c.ronda]||(BY[c.ronda]=[])).push(c);
+    return bar+(B.join('')||'<p class="rs-hint mt-pad">No match with this filter.</p>')}
+  const r0=MTP.bt==='all'?1:Math.max(1,R-Math.round(Math.log2(+MTP.bt||16))+1),BY={};for(const c of C)if(c.cuadro!==2)(BY[c.ronda]||(BY[c.ronda]=[])).push(c);
   const cols=[];for(let r=r0;r<=R;r++){const L=BY[r]||[],n=r===R?1:Math.pow(2,R-r);
     if(r===R){let fin=L[0],th=L[1];
       // the final is the match of the semifinal winners (the other one, if there is one, is for 3rd place)
@@ -12150,14 +12163,14 @@ function mtBracketHTML(D){const T=D.t||{},fmt=T.formato||'',TR=mtTracked(),EN={}
       cols.push(`<div class="mtb-col"><div class="mtb-h">${esc(mtRound({ronda:r,rondas:R},fmt))}</div><div class="mtb-cs fin">${mtCard(fin,EN,G,TR)}${th?`<div class="mtb-3">${mtCard(th,EN,G,TR,'3RD PLACE')}</div>`:''}</div></div>`)}
     else{const cs=[];for(let i=0;i<n;i++)cs.push(mtCard(L[i],EN,G,TR));cols.push(`<div class="mtb-col"><div class="mtb-h">${esc(mtRound({ronda:r,rondas:R},fmt))}</div><div class="mtb-cs">${cs.join('')}</div></div>`)}}
   // the rounds before the round of 16, folded: one line per played match (byes only counted)
-  let early='';if(r0>1){const E=C.filter(c=>c.ronda<r0&&c.cuadro!==2),pl=E.filter(c=>c.a&&c.b),by=E.length-pl.length;
-    early=`<div class="mtb-tg"><button type="button" class="rs-btn mtb-tgb${MTP.early?' on':''}" data-mttog aria-expanded="${!!MTP.early}">${MTP.early?'▾':'▸'} Rounds 1–${r0-1} · ${pl.length+(pl.length===1?' match':' matches')}${by?' · '+plural(by,'bye'):''}</button></div>`;
-    if(MTP.early){const B=[];for(let r=1;r<r0;r++){const L=(BY[r]||[]).filter(c=>c.a&&c.b);if(!L.length)continue;
+  let early='';if(r0>1){const E=C.filter(c=>c.ronda<r0&&c.cuadro!==2&&mine(c)),pl=E.filter(c=>c.a&&c.b),by=E.length-pl.length,op=MTP.early==null?!!(fo&&pl.length):MTP.early;
+    early=`<div class="mtb-tg"><button type="button" class="rs-btn mtb-tgb${op?' on':''}" data-mttog aria-expanded="${!!op}">${op?'▾':'▸'} Rounds 1–${r0-1} · ${pl.length+(pl.length===1?' match':' matches')}${by?' · '+plural(by,'bye'):''}</button></div>`;
+    if(op){const B=[];for(let r=1;r<r0;r++){const L=(BY[r]||[]).filter(c=>c.a&&c.b&&mine(c));if(!L.length)continue;
         B.push(`<div class="mtb-grp"><div class="mtb-h">${esc(mtRound({ronda:r,rondas:R},fmt))} · ${L.length}</div><div class="mtb-ln">${L.map(c=>{const a=EN[c.a]||{},b=EN[c.b]||{},d=c.sa!=null&&c.sb!=null&&(c.sa||c.sb),gs=(G[c.id]||[]).length;
-          const nm=(t,w)=>`<span class="${d?(w?'w':'l'):''}${mtTrOf(t,TR).length?' tr':''}" role="button" tabindex="0" data-mtpe="${t.id}">${esc(t.nombre||'?')}</span>`;
+          const nm=(t,w)=>`<span class="${d?(w?'w':'l'):''}${mtTrOf(t,TR).length?' tr':''}${fo&&t.id===fo?' me':''}" role="button" tabindex="0" data-mtpe="${t.id}">${esc(t.nombre||'?')}</span>`;
           return `<div class="mtb-l">${nm(a,c.sa>c.sb)}<b>${d?c.sa+' – '+c.sb:'–'}</b>${nm(b,c.sb>c.sa)}${gs?`<button type="button" class="mtb-lg" data-mtmsc="${c.id}" title="${plural(gs,'game')} in Games · open in Match Selector">${gs}</button>`:'<i></i>'}</div>`}).join('')}</div></div>`)}
       early+=`<div class="mtb-early">${B.join('')||'<p class="rs-hint">Only byes.</p>'}</div>`}}
-  return `${early}<div class="mtb-sc"><div class="mtb-tree" style="grid-template-columns:repeat(${cols.length},minmax(230px,1fr))">${cols.join('')}</div></div>`}
+  return `${bar}${early}<div class="mtb-sc"><div class="mtb-tree" style="grid-template-columns:repeat(${cols.length},minmax(230px,1fr))">${cols.join('')}</div></div>`}
 // Teams: every team with its players; + Track on the players we do not follow
 function mtTeamRows(D){const TR=mtTracked(),G=mtGamesOf(D),q=String(MTP.tq||'').trim().toLowerCase();
   const L=D.E.map(x=>{const tags=(x.tags||[]).map(g=>String(g).toUpperCase()),tr=tags.filter(g=>TR.has(g)),names=tags.map(mtTagName);
@@ -12177,8 +12190,8 @@ function mtTrkBox(k,title,pre){const one=k.list.length===1;
 function mtTrkPanel(r){const k=MTP.trk;if(!k||k.eid!==r.id)return '';
   return `<tr class="mt-trkr"><td colspan="5">${mtTrkBox(k,k.list.length===1?`Track player <b>${esc(k.list[0].tag)}</b>`:`Track ${k.list.length} players of <b>${esc(r.n)}</b>`,'mt')}</td></tr>`}
 function mtTeamsBody(D){const {L}=mtTeamRows(D),PG_=pgSlice('mtteams',L,15,true);
-  const chip=(r,g,i)=>r.tr.has(g)?`<span class="rs-p" title="${esc(g)}"><i></i>${esc(r.names[i])}</span>`
-    :`<span class="rs-p mt-un" title="${esc(g)}"><i class="no"></i>${r.names[i]===g?`<code>${esc(g)}</code>`:esc(r.names[i])}<button type="button" class="mt-tk" data-mttrk="${r.id}|${esc(g)}">+ Track</button></span>`;
+  const chip=(r,g,i)=>r.tr.has(g)?`<a class="rs-p mt-bf" href="${BFY(g)}" target="_blank" rel="noopener" title="${esc(g)} · open on Brawlify"><i></i>${esc(r.names[i])}</a>`
+    :`<span class="rs-p mt-un"><a class="mt-bf" href="${BFY(g)}" target="_blank" rel="noopener" title="${esc(g)} · open on Brawlify"><i class="no"></i>${r.names[i]===g?`<code>${esc(g)}</code>`:esc(r.names[i])}</a><button type="button" class="mt-tk" data-mttrk="${r.id}|${esc(g)}">+ Track</button></span>`;
   const rows=PG_.items.map(r=>{const un=r.tags.length-r.tr.size;
     return `<tr class="rs-row${MTP.ok&&MTP.ok.eid===r.id?' mt-okr':''}"><td><span class="mt-pl${r.p&&r.p<=3?' mt-pl'+r.p:''}">${mtPlace(r.p)}</span></td>
     <td class="mt-tm">${r.pk?`<span class="mt-tml">${logo(r.pk,'l20')}<b>${esc(r.pk)}</b></span><small>as “${esc(r.n)}”</small>`:`<b>${esc(r.n||'–')}</b>`}</td>
@@ -12205,7 +12218,7 @@ function mtPathBody(D){const T=D.t||{},me=D.E.find(x=>x.id===MTP.e)||{id:MTP.e,n
   const days=[...new Set(D.P.filter(p=>(G[p.cruce_id]||[]).length&&C.some(c=>c.id===p.cruce_id)).map(p=>p.dia||mtIso(p.utc)))].sort();
   const twB=document.querySelector('#sheetbar [data-sb="twitter"]:not([hidden])')||[...document.querySelectorAll('#sheetbar [data-sb]')].find(b=>!b.hidden&&b.textContent.trim()==='Twitter');
   const gmB=document.querySelector('#sheetbar [data-sb="games"]:not([hidden])')||[...document.querySelectorAll('#sheetbar [data-sb]')].find(b=>!b.hidden&&b.textContent.trim()==='Games');
-  return `<div class="mt-sum"><div><span>TEAM</span><b class="mt-sn">${pk?logo(pk,'l28'):''}${esc(pk||me.nombre||'–')}</b>${pk&&me.nombre?`<small class="mt-as">as “${esc(me.nombre)}”</small>`:''}<div class="rs-pl">${tags.map(g=>`<span class="rs-p" title="${esc(g)}"><i class="${TR.has(g)?'':'no'}"></i>${esc(mtTagName(g))}</span>`).join('')}</div></div>
+  return `<div class="mt-sum"><div><span>TEAM</span><b class="mt-sn">${pk?logo(pk,'l28'):''}${esc(pk||me.nombre||'–')}</b>${pk&&me.nombre?`<small class="mt-as">as “${esc(me.nombre)}”</small>`:''}<div class="rs-pl">${tags.map(g=>`<a class="rs-p mt-bf" href="${BFY(g)}" target="_blank" rel="noopener" title="${esc(g)} · open on Brawlify"><i class="${TR.has(g)?'':'no'}"></i>${esc(mtTagName(g))}</a>`).join('')}</div></div>
       <div><span>PLACE</span><b>${mtPlace(me.puesto)}</b><small>${T.equipos?'of '+T.equipos:''}${out?' · '+out:''}</small></div>
       <div><span>SETS</span><b>${sw} – ${sl}</b><small>${sw+sl?Math.round(100*sw/(sw+sl))+'% won':''}</small></div>
       <div><span>GAMES</span><b>${gw} – ${gl}</b><small>${plural(gn,'game')} in Games</small></div></div>
@@ -12226,9 +12239,12 @@ async function mtFill(){const tid=MTP.t;if(!tid||(MTF[tid]&&MTF[tid].busy))retur
   MTF[tid]=er?{err:er}:{res:o.partidas?plural(o.nuevas||0,'new game')+' · '+plural(o.partidas,'game')+' of the tournament found':'no new games found ('+plural(o.consultados||0,'player')+' read)'};
   if(!er&&o.partidas){try{await mtLoad(true)}catch(e){}if(MTP.t===tid)mtPathLoad();try{autoSync()}catch(e){}}
   if(MTP.t===tid)mtRe()}
-function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D,an=MTP.an;MTP.an=false;
+function mtPathHTML(inl){if(!MTP.t)return '';const D=MTP.D,an=MTP.an;MTP.an=false;
+  if(inl)return mtCardHTML(D,b=>`<div class="mt-card mt-inl" data-mtinl>${b}</div>`);
   if(MTP.sy)requestAnimationFrame(()=>{const o=document.querySelector('#detail .mt-ov');if(o&&MTP.t)o.scrollTop=MTP.sy});
   const shell=b=>`<div class="mt-ov${an?' in':''}" data-mtov><div class="mt-card" role="dialog" aria-modal="true"><button type="button" class="mt-x" data-mtx title="Close (Esc)" aria-label="Close">✕ Close</button>${b}</div></div>`;
+  return mtCardHTML(D,shell)}
+function mtCardHTML(D,shell){
   if(!D)return shell('<p class="rs-hint" style="padding:30px">Loading…</p>');
   const T=D.t||{},fmt=T.formato||'',TR=mtTracked(),me=MTP.e?D.E.find(x=>x.id===MTP.e):null,tab=MTP.tab==='path'&&!me?'bracket':MTP.tab||'bracket';
   const ntr=D.E.filter(x=>mtTrOf(x,TR).length).length,gn=D.P.length;
@@ -12238,10 +12254,12 @@ function mtPathHTML(){if(!MTP.t)return '';const D=MTP.D,an=MTP.an;MTP.an=false;
     <div class="mt-tabs" role="tablist">${tb('bracket','Bracket')}${tb('teams','Teams · '+D.E.length)}${me?tb('path','Path · '+esc(mtPicksTeam(me.tags||[])||me.nombre||'team')):''}</div>
     <div class="mt-bd">${tab==='teams'?mtTeamsHTML(D):tab==='path'?mtPathBody(D):mtBracketHTML(D)}</div>`)}
 // paint the layer again without closing it (keeps its scroll, no fade)
-function mtRe(){const ov=document.querySelector('#detail .mt-ov');if(!ov||!MTP.t){if(typeof tab!=='undefined'&&(tab==='roster'||tab==='plab'))renderDetail();return}
+function mtRe(){const ov=document.querySelector('#detail .mt-ov');
+  if(!ov&&MTP.t){const il=document.querySelector('#detail [data-mtinl]');if(il){const t=document.createElement('div');t.innerHTML=mtPathHTML(true);const n=t.querySelector('[data-mtinl]');if(n)il.innerHTML=n.innerHTML;return}}
+  if(!ov||!MTP.t){if(typeof tab!=='undefined'&&(tab==='roster'||tab==='plab'))renderDetail();return}
   const st=ov.scrollTop,t=document.createElement('div');t.innerHTML=mtPathHTML();const n=t.querySelector('.mt-card'),o=ov.querySelector('.mt-card');if(n&&o)o.innerHTML=n.innerHTML;ov.scrollTop=st}
-function mtPathClose(){if(!MTP.t)return false;Object.assign(MTP,{t:0,e:0,D:null,tab:'bracket',early:false,tf:'all',tq:'',trk:null,ok:null,sy:0});const o=document.querySelector('#detail .mt-ov');if(o)o.remove();document.documentElement.classList.remove('mse-lock');return true}
-function mtOpen(t,e,tb){Object.assign(MTP,{t,e:e||0,tab:tb,early:false,tf:'all',tq:'',trk:null,ok:null,sy:0,an:true});try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}mtPathLoad();renderDetail()}
+function mtPathClose(){if(!MTP.t)return false;Object.assign(MTP,{t:0,e:0,D:null,tab:'bracket',early:null,tf:'all',tq:'',trk:null,ok:null,sy:0,bt:16,bf:0,bq:'all'});const o=document.querySelector('#detail .mt-ov');if(o)o.remove();document.documentElement.classList.remove('mse-lock');return true}
+function mtOpen(t,e,tb){Object.assign(MTP,{t,e:e||0,tab:tb,early:null,bt:16,bf:e||0,bq:'all',tf:'all',tq:'',trk:null,ok:null,sy:0,an:true});try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}mtPathLoad();renderDetail()}
 // Track: the region most tracked players of the tournament play in
 function mtTrkReg(D){const n={},OK=['NORTH AMERICA','SOUTH AMERICA','EMEA','APAC','CHINA'],full=r=>{r=String(r||'').toUpperCase();return r==='NA'?'NORTH AMERICA':r==='SA'?'SOUTH AMERICA':r};
   try{for(const x of D.E)for(const g of x.tags||[]){const s=RSEG&&RSEG[String(g).toUpperCase()];const r=s&&(OK.includes(full(s.raw))?full(s.raw):full(s.reg));if(OK.includes(r))n[r]=(n[r]||0)+1}}catch(e){}
@@ -12253,20 +12271,23 @@ async function mtTrkGo(){const k=MTP.trk,D=MTP.D;if(!k||k.busy||!D)return;const 
     MTP.trk=null;MTP.ok={eid:k.eid,m:'Tracked ✓ '+plural(j.added||L.length,'player')};mtRe()}
   catch(er){k.busy=false;k.err=String(er&&er.message||er);mtRe()}}
 document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('mt-ov'))MTP.sy=e.target.scrollTop},true);
-document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||!t.closest('.mt-trk,.mt-ov'))return;const pr=!t.closest('.mt-ov'),k=pr?PRS.trk:MTP.trk,P=pr?'pr':'mt';
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||!t.closest('.mt-trk,.mt-ov,[data-mtinl]'))return;const pr=!t.closest('.mt-ov,[data-mtinl]'),k=pr?PRS.trk:MTP.trk,P=pr?'pr':'mt';
   if(t.matches(`[data-${P}kn]`)&&k){const x=k.list[+t.getAttribute(`data-${P}kn`)];if(x)x.name=t.value}
   else if(t.matches(`[data-${P}knote]`)&&k)k.note=t.value;
   else if(t.matches(`[data-${P}kreg]`)&&k)k.reg=t.value;
-  else if(t.matches('[data-mttq]')){MTP.tq=t.value;clearTimeout(mtRe.tq);mtRe.tq=setTimeout(()=>{const b=document.querySelector('#detail .mt-ov .mt-tbd');if(b&&MTP.D){try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}b.innerHTML=mtTeamsBody(MTP.D)}},180)}},true);
-document.addEventListener('change',e=>{const t=e.target;if(!t||!t.matches)return;if(t.matches('[data-mtkreg]')&&MTP.trk)MTP.trk.reg=t.value;if(t.matches('[data-prkreg]')&&PRS.trk)PRS.trk.reg=t.value},true);
+  else if(t.matches('[data-mttq]')){MTP.tq=t.value;clearTimeout(mtRe.tq);mtRe.tq=setTimeout(()=>{const b=document.querySelector('#detail .mt-ov .mt-tbd')||document.querySelector('#detail [data-mtinl] .mt-tbd');if(b&&MTP.D){try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}b.innerHTML=mtTeamsBody(MTP.D)}},180)}},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.matches)return;if(t.matches('[data-mtkreg]')&&MTP.trk)MTP.trk.reg=t.value;if(t.matches('[data-mtbf]')){MTP.bf=+t.value||0;MTP.early=null;mtRe();const f=document.querySelector('#detail .mtb-c.fo');if(f)f.scrollIntoView({block:'nearest',inline:'nearest'})}if(t.matches('[data-prkreg]')&&PRS.trk)PRS.trk.reg=t.value},true);
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const p=t.closest('[data-mtpath]');if(p){e.stopPropagation();const [a,b]=p.dataset.mtpath.split('|').map(Number);mtOpen(a,b,'path');return}
   const tor=t.closest('[data-mttor]');if(tor){e.stopPropagation();mtOpen(+tor.dataset.mttor,+(tor.dataset.mte||0),'bracket');return}
   if(!MTP.t)return;
-  if(t.closest('[data-mtx]')||t.matches('[data-mtov]')){e.stopPropagation();mtPathClose();return}
+  if(t.closest('[data-mtx]')||t.matches('[data-mtov]')){e.stopPropagation();mtPathClose();if(typeof tab!=='undefined'&&tab==='torneos')renderDetail();return}
   const tb=t.closest('[data-mttab]');if(tb){e.stopPropagation();MTP.tab=tb.dataset.mttab;MTP.trk=null;mtRe();const o=document.querySelector('#detail .mt-ov');if(o)o.scrollTop=0;return}
   const pe=t.closest('[data-mtpe]');if(pe){e.stopPropagation();MTP.e=+pe.dataset.mtpe;MTP.tab='path';mtRe();const o=document.querySelector('#detail .mt-ov');if(o)o.scrollTop=0;return}
-  if(t.closest('[data-mttog]')){e.stopPropagation();MTP.early=!MTP.early;mtRe();return}
+  if(t.closest('[data-mttog]')){e.stopPropagation();MTP.early=t.closest('[data-mttog]').getAttribute('aria-expanded')!=='true';mtRe();return}
+  const bt=t.closest('[data-mtbt]');if(bt){e.stopPropagation();MTP.bt=bt.dataset.mtbt==='all'?'all':+bt.dataset.mtbt;mtRe();return}
+  const bq=t.closest('[data-mtbq]');if(bq){e.stopPropagation();MTP.bq=bq.dataset.mtbq;mtRe();return}
+  if(t.closest('[data-mtbf0]')){e.stopPropagation();MTP.bf=0;MTP.early=null;mtRe();return}
   const tf=t.closest('[data-mttf]');if(tf){e.stopPropagation();MTP.tf=tf.dataset.mttf;MTP.trk=null;try{PG.mtteams&&(PG.mtteams.p=0)}catch(er){}mtRe();return}
   const D=MTP.D;if(!D)return;
   const tk=t.closest('[data-mttrk],[data-mttrka]');if(tk){e.stopPropagation();const TR=mtTracked();let eid,tags;
@@ -12289,9 +12310,9 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
     if(k==='games'){GMS.q=name;const b=[...document.querySelectorAll('#sheetbar [data-sb]')].find(x=>!x.hidden&&x.textContent.trim()==='Games');if(b)b.click()}
     else{TWF.ev=name;TWF.teams=[];if(d0){TWF.from=d0;TWF.to=d1||d0;TWF.m=(d1||d0).slice(0,7)}try{twfSave()}catch(er){}const b=[...document.querySelectorAll('#sheetbar [data-sb]')].find(x=>!x.hidden&&x.textContent.trim()==='Twitter');if(b)b.click()}
     return}},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MTP.t){e.stopPropagation();if(MTP.trk&&!MTP.trk.busy){MTP.trk=null;mtRe()}else mtPathClose()}},true);
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.mt-ov [data-mtms],.mt-ov [data-mtpe][role="button"]')){e.preventDefault();e.target.click()}
-  if(e.key==='Enter'&&e.target.matches&&e.target.matches('.mt-trk input')){e.preventDefault();if(e.target.closest('.mt-ov'))mtTrkGo();else prTrkGo()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&MTP.t){if(!document.querySelector('#detail .mt-ov')){if(MTP.trk&&!MTP.trk.busy){e.stopPropagation();MTP.trk=null;mtRe()}return}e.stopPropagation();if(MTP.trk&&!MTP.trk.busy){MTP.trk=null;mtRe()}else mtPathClose()}},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.mt-ov [data-mtms],.mt-ov [data-mtpe][role="button"],[data-mtinl] [data-mtms],[data-mtinl] [data-mtpe][role="button"]')){e.preventDefault();e.target.click()}
+  if(e.key==='Enter'&&e.target.matches&&e.target.matches('.mt-trk input')){e.preventDefault();if(e.target.closest('.mt-ov,[data-mtinl]'))mtTrkGo();else prTrkGo()}});
 
 // ---------- Player Lab > Prospects (Dec 2026, Hugo): players we do not follow who reach the top 8 of Matcherino tournaments
 // Read from the tournaments that have tracked players (all their teams are kept): only the top 8 teams (place 5 or better), last 30 days.
@@ -12300,7 +12321,7 @@ function mtProsLoad(force){if(MTPR.busy||(!force&&MTPR.L&&Date.now()-MTPR.at<300
   const from=new Date(Date.now()-31*864e5).toISOString();
   mtGet('mt_equipos?select=id,torneo_id,nombre,puesto,tags,mt_torneos!inner(titulo,inicio,equipos)&puesto=lte.5&mt_torneos.inicio=gte.'+encodeURIComponent(from)+'&order=id.asc')
     .then(L=>{MTPR.L=(L||[]).filter(x=>x&&x.mt_torneos);MTPR.err=''}).catch(er=>{MTPR.L=MTPR.L||[];MTPR.err=String(er&&er.message||er)})
-    .then(()=>{MTPR.busy=false;MTPR.at=Date.now();if(typeof tab!=='undefined'&&tab==='plab'&&PLS.mode==='pro')renderDetail()})}
+    .then(()=>{MTPR.busy=false;MTPR.at=Date.now();if(typeof tab!=='undefined'&&((tab==='plab'&&PLS.mode==='pro')||(tab==='torneos'&&MTT.sec==='pros')))renderDetail()})}
 function mtProsRows(){if(!MTPR.L){mtProsLoad();return null}mtProsLoad();
   const TR=mtTracked(),seg=(typeof RSEG!=='undefined'&&RSEG)||{},days=PLS.pdays||30,since=Date.now()-days*864e5,up=g=>String(g||'').toUpperCase();
   // the region of each tournament: the one most of its tracked players play in
@@ -12329,7 +12350,7 @@ function mtProsHTML(){const L=mtProsRows(),TR=mtTracked();
   const rows=PG_.items.map((e,i)=>{const nm=e.name!==e.g,ok=PRS.ok[e.g],k=PRS.trk&&PRS.trk.list[0].tag===e.g?PRS.trk:null;
     const mates=Object.entries(e.mates).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m,c])=>`<span class="rs-p" title="${esc(m)} · ${plural(c,'tournament')} together"><i class="${TR.has(m)?'':'no'}"></i>${esc(mtTagName(m))}</span>`).join('');
     const ts=e.T8.slice(0,3).map(x=>`<button type="button" class="mt-prt" data-mttor="${x.tid}" data-mte="${x.eid}" title="${esc(x.ti)} · ${esc(x.team)}"><b class="${x.p<=3?'mt-pl'+x.p:''}">${mtPlace(x.p)}</b><span>${esc(x.ti)}</span></button>`).join('')+(e.T8.length>3?`<small class="pl-mut">+${e.T8.length-3} more</small>`:'');
-    return `<tr><td><b>${PG_.off+i+1}</b></td><td><div class="pl7-p"><div><b>${nm?esc(e.name):`<code>${esc(e.g)}</code>`}</b><small>${nm?esc(e.g)+' · ':''}last team “${esc(e.last.team)}”</small></div></div></td>
+    return `<tr><td><b>${PG_.off+i+1}</b></td><td><div class="pl7-p"><div><a class="mt-bf mt-bfn" href="${BFY(e.g)}" target="_blank" rel="noopener" title="Open on Brawlify"><b>${nm?esc(e.name):`<code>${esc(e.g)}</code>`}</b></a><small>${nm?esc(e.g)+' · ':''}last team “${esc(e.last.team)}”</small></div></div></td>
       <td>${e.reg1?esc(rsRegShort(e.reg1)):'–'}</td><td><b class="mt-prn">${e.T8.length}</b></td><td><b class="mt-pl ${e.best<=3?'mt-pl'+e.best:''}">${mtPlace(e.best)}</b>${e.wins>1?`<small class="pl-mut"> ×${e.wins}</small>`:''}</td>
       <td><div class="mt-prts">${ts}</div></td><td><div class="rs-pl">${mates}</div></td>
       <td class="pl7-ac">${ok?`<span class="mt-okm">Tracked ✓</span>`:`<button type="button" class="rs-btn mt-tka" data-prtrk="${esc(e.g)}">+ Track</button>`}</td></tr>${k?`<tr class="mt-trkr"><td colspan="8">${mtTrkBox(k,`Track player <b>${esc(e.g)}</b>`,'pr')}</td></tr>`:''}`}).join('');
@@ -12344,7 +12365,7 @@ async function prTrkGo(){const k=PRS.trk;if(!k||k.busy)return;const L=k.list.map
   catch(er){k.busy=false;k.err=String(er&&er.message||er);renderDetail()}}
 let _prQ=0;
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-prq]'))return;PLS.pq=t.value;clearTimeout(_prQ);_prQ=setTimeout(()=>{try{PG.mtpros&&(PG.mtpros.p=0)}catch(er){}const pos=t.selectionStart;renderDetail();const n=document.querySelector('#detail [data-prq]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(er){}}},250)},true);
-document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||typeof tab==='undefined'||tab!=='plab')return;let x;
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||typeof tab==='undefined'||(tab!=='plab'&&tab!=='torneos'))return;let x;
   const sv=()=>{try{plSave()}catch(er){}try{PG.mtpros&&(PG.mtpros.p=0)}catch(er){}renderDetail()};
   if((x=t.closest('[data-prreg]'))){e.stopPropagation();PLS.preg=x.dataset.prreg;PRS.trk=null;return sv()}
   if((x=t.closest('[data-prmin]'))){e.stopPropagation();PLS.pmin=+x.dataset.prmin;PRS.trk=null;return sv()}
@@ -12356,6 +12377,56 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||typeof
   if(t.closest('[data-prtrkx]')){e.stopPropagation();PRS.trk=null;renderDetail();return}
   if(t.closest('[data-prtrkgo]')){e.stopPropagation();prTrkGo();return}},true);
 
+
+// ---------- Tournaments tab (Dec 2026, Hugo): every Matcherino tournament in one place
+// list on the left (tournaments with tracked players, read every 30 min) and the chosen one on the right (Bracket, Teams, Path, Fill);
+// second section Prospects. Uses the same tournament state (MTP) as the Rosters layer, shown inline instead of as a layer.
+let MTT={sec:'list',reg:'*',days:7,q:'',inl:false};
+try{const o=JSON.parse(localStorage.getItem('tvt:mtt')||'{}');if(o&&typeof o==='object'){if(o.reg)MTT.reg=o.reg;if([1,3,7,31].includes(o.days))MTT.days=o.days;if(o.sec==='pros')MTT.sec='pros'}}catch(e){}
+const mttSave=()=>{try{localStorage.setItem('tvt:mtt',JSON.stringify({reg:MTT.reg,days:MTT.days,sec:MTT.sec}))}catch(e){}};
+const mttPros=()=>String(window.__USER||'').trim().toLowerCase()==='sugus';
+// one row per tournament: its region (most of its tracked players), tracked teams and best place of a tracked team
+function mttRows(){if(!MTR.L){mtRosLoad();return null}mtRosLoad();
+  const now=new Date(),since=MTT.days===1?new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime():Date.now()-MTT.days*864e5;
+  const TR=mtTracked(),seg=(typeof RSEG!=='undefined'&&RSEG)||{},K={};
+  for(const x of MTR.L){const t=x.mt_torneos,ts=new Date(t.inicio).getTime();if(!(ts>=since))continue;
+    const tags=(x.tags||[]).map(g=>String(g).toUpperCase()),tr=tags.filter(g=>TR.has(g));if(!tr.length)continue;
+    const o=K[x.torneo_id]||(K[x.torneo_id]={tid:x.torneo_id,ti:t.titulo||'',ini:t.inicio,ts,n:t.equipos||0,fmt:t.formato||'',st:t.estado||'',T:[],R:{},best:0,bestN:'',txt:''});
+    const pk=mtPicksTeam(tags);o.T.push(x);
+    for(const g of tr){const r=normReg(seg[g]&&(seg[g].reg||seg[g].raw)||'');if(r)o.R[r]=(o.R[r]||0)+1}
+    if(!tr.some(g=>seg[g]&&seg[g].reg)&&pk&&REGION[pk]){const r=normReg(REGION[pk]);o.R[r]=(o.R[r]||0)+1}
+    if(x.puesto&&(!o.best||x.puesto<o.best)){o.best=x.puesto;o.bestN=pk||x.nombre||''}
+    o.txt+=' '+(x.nombre||'')+' '+pk+' '+tags.join(' ')+' '+tags.map(mtTagName).join(' ')}
+  const q=String(MTT.q||'').trim().toLowerCase(),out=[];
+  for(const o of Object.values(K)){o.reg=Object.entries(o.R).sort((a,b)=>b[1]-a[1])[0];o.reg=o.reg?o.reg[0]:'';
+    if(MTT.reg!=='*'&&o.reg!==MTT.reg)continue;if(q&&!(o.ti+' '+o.txt).toLowerCase().includes(q))continue;out.push(o)}
+  return out.sort((a,b)=>b.ts-a.ts||a.ti.localeCompare(b.ti))}
+function mttRegs(){const S=new Set();try{for(const g in (RSEG||{})){const r=normReg(RSEG[g].reg||RSEG[g].raw||'');if(r)S.add(r)}}catch(e){}
+  const O=['EMEA','North America','South America','APAC','CHINA'];return O.concat([...S].filter(r=>!O.includes(r)).sort())}
+function mttHTML(){MTT.inl=true;const pros=mttPros();if(!pros&&MTT.sec==='pros')MTT.sec='list';
+  const sub=pros?`<div class="mtt-sub" role="tablist">${[['list','Tournaments'],['pros','Prospects']].map(([v,l])=>`<button type="button" class="mt-tab${MTT.sec===v?' on':''}" data-mttsec="${v}" role="tab" aria-selected="${MTT.sec===v}">${l}</button>`).join('')}</div>`:'';
+  if(MTT.sec==='pros'){if(MTP.t&&!document.querySelector('#detail .mt-ov')&&!MTP.an)mtPathClose();return `<div class="mtt">${sub}${mtProsHTML()}</div>`}
+  const L=mttRows(),ch=(a,v,l,on)=>`<button type="button" class="chip${on?' on':''}" ${a}="${v}" aria-pressed="${on}">${l}</button>`;
+  const bar=`<div class="mtt-bar"><div class="mtt-ch">${ch('data-mttreg','*','All',MTT.reg==='*')}${mttRegs().map(r=>ch('data-mttreg',esc(r),esc(rsRegShort(r)),MTT.reg===r)).join('')}</div>
+    <div class="mtt-ch">${[[1,'Today'],[3,'3 days'],[7,'7 days'],[31,'31 days']].map(([v,l])=>ch('data-mttdays',v,l,MTT.days===v)).join('')}</div>
+    <input type="search" class="mt-tq mtt-q" data-mttq value="${esc(MTT.q||'')}" placeholder="Search a tournament, team or player…" autocomplete="off" spellcheck="false" aria-label="Search tournaments"></div>`;
+  if(!L)return `<div class="mtt">${sub}${bar}<p class="rs-hint mt-pad">Loading…</p></div>`;
+  // the chosen tournament: keep it while it is in the list, else the newest one
+  if(L.length&&(!MTP.t||!L.some(o=>o.tid===MTP.t))&&!MTP.busy){Object.assign(MTP,{t:L[0].tid,e:0,tab:'bracket',early:null,bt:16,bf:0,bq:'all',tf:'all',tq:'',trk:null,ok:null,sy:0,an:false});mtPathLoad()}
+  let last='';const items=L.map(o=>{const d=mtDay(o.ini),hd=d!==last?`<div class="mtt-d">${esc(d.toUpperCase())}</div>`:'';last=d;
+    return `${hd}<button type="button" class="mtt-i${o.tid===MTP.t?' on':''}" data-mttor="${o.tid}" aria-pressed="${o.tid===MTP.t}"><img src="${MT_LOGO}" alt=""><span class="mtt-tx"><b>${esc(o.ti)}</b><small>${mtHM(o.ini)}${o.reg?' · '+esc(rsRegShort(o.reg)):''} · ${plural(o.n,'team')} · <em>${plural(o.T.length,'tracked team')}</em></small></span>
+      <span class="mtt-pc"><b class="${o.best&&o.best<=3?'p'+o.best:''}">${o.best?mtPlace(o.best):'–'}</b><small>${o.best?esc(o.bestN||'best'):/complete|done|finish/i.test(o.st)?'':'playing'}</small></span></button>`}).join('');
+  const list=`<div class="mtt-l"><div class="mtt-lh"><span>${plural(L.length,'tournament')}</span><span>with tracked players</span></div>${items||`<p class="rs-hint mt-pad">${MTR.err?'Matcherino tournaments could not be read.':'No tournament with tracked players in these days.'}</p>`}</div>`;
+  return `<div class="mtt">${sub}${bar}<div class="mtt-g">${list}<div class="mtt-r">${MTP.t&&L.length?mtPathHTML(true):''}</div></div></div>`}
+// leaving the tab forgets the inline tournament (so Rosters does not open it as a layer)
+function mttLeave(){if(!MTT.inl)return;MTT.inl=false;mtPathClose()}
+let _mttQ=0;
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-mttq]')||typeof tab==='undefined'||tab!=='torneos'||t.closest('[data-mtinl],.mt-ov'))return;
+  MTT.q=t.value;clearTimeout(_mttQ);_mttQ=setTimeout(()=>{const pos=t.selectionStart;renderDetail();const n=document.querySelector('#detail .mtt-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(er){}}},200)},true);
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||typeof tab==='undefined'||tab!=='torneos')return;let x;
+  if((x=t.closest('[data-mttsec]'))){e.stopPropagation();const v=x.dataset.mttsec;if(v===MTT.sec)return;if(v==='pros'){MTT.lt=MTP.t;mtPathClose()}else{mtPathClose();if(MTT.lt){Object.assign(MTP,{t:MTT.lt,tab:'bracket'});mtPathLoad()}}MTT.sec=v;mttSave();renderDetail();return}
+  if((x=t.closest('[data-mttreg]'))){e.stopPropagation();MTT.reg=x.dataset.mttreg;mttSave();renderDetail();return}
+  if((x=t.closest('[data-mttdays]'))){e.stopPropagation();MTT.days=+x.dataset.mttdays;mttSave();renderDetail();return}},true);
 })();
 </script>
 
@@ -12379,7 +12450,7 @@ body{padding-bottom:50px}
   // [label, main section, Team Stats tab]
   const T=[['Team Stats','stats','stats','Brawlers, bans, players, comps and drafts of one team, two teams compared or several together'],['Match Selector','stats','match','Every scrim and match played, set by set, with bans, picks and player stats'],
            ['Next match','stats','scout','Everything to prepare the match of the week against one rival: set plan, bans, players and staff notes'],
-           ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
+           ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Tournaments','stats','torneos','Matcherino tournaments of tracked players: bracket, teams, each team\'s path and prospects'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
            ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (teams without recent sets, unknown maps…), each with a button to fix it'],['Data','datos','','Edit teams, players, maps, brawlers and more (only admins see this tab)','adm']];
   const bar=document.getElementById('sheetbar');if(!bar)return;
   bar.innerHTML=T.map((t,i)=>t?`<button type="button" class="sb-t" data-sb="${i}" data-tip="${t[3]||''}">${t[0]}</button>`:'<span class="sb-sep"></span>').join('');
@@ -14084,7 +14155,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
 
 <script>
 /* rev143: tabs in three groups */
-(function(){const G=[['Team',['Team Stats','Match Selector','Draft prep','Next match']],['Meta',['Tier List','Team Predictor']],['',['Draft','Rosters','Player Lab']]];
+(function(){const G=[['Team',['Team Stats','Match Selector','Draft prep','Next match']],['Meta',['Tier List','Team Predictor']],['',['Draft','Rosters','Tournaments','Player Lab']]];
   function go(){const sb=document.getElementById('sheetbar');if(!sb||sb.querySelector('.sb-grp'))return !!sb;const B=[...sb.querySelectorAll('.sb-t')];if(!B.length)return false;const by={};B.forEach(b=>by[b.textContent.trim()]=b);
     const D=G.map(([g,L])=>{const d=document.createElement('div');d.className='sb-grp';d.innerHTML=g?'<i>'+g+'</i>':'';L.forEach(n=>{if(by[n])d.appendChild(by[n])});return d});sb.prepend(...D);
     sb.querySelectorAll(':scope>.sb-sep').forEach(x=>x.remove());
@@ -15807,6 +15878,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
     ['Team Predictor','Choose two teams and the maps of the series to see the win chance map by map and the most likely results.'],
     ['Draft','Save the drafts we play, get pick suggestions while drafting, practise against a bot or follow a live draft.'],
     ['Rosters','Who plays with whom in every region: trios playing together, new trios, roster changes and players we do not track yet.'],
+    ['Tournaments','Matcherino tournaments of tracked players: the bracket, every team with its players, and the path of one team.'],
     ['Player Lab','Your lab: players with a profile similar to another one, and the best 3rd player for a duo. Only you see this tab.'],
     ['VOD review','Opens the VOD review page: the videos of our sets, map by map, with moments marked on a timeline.'],
     ['Games','Every game as it comes from the API, to check names and tags or add a missing game. Only you see this tab.'],
@@ -15887,6 +15959,10 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#detail .rsb-kp'),t:'Four lists',d:'<b>Trios playing</b>, <b>New trios</b>, <b>Roster changes</b> and <b>Players discovered</b>. Click a box to see its list.'},
       {el:()=>$v('#detail .rs6-bar'),t:'Filters',d:'Search a player, then region, subregion, activity, type of games, minimum sets and kind of team.'},
       {el:()=>$v('#detail .rs6-box'),t:'The list',d:'Sets, days played, last played and win rate of every trio. Click a column title to sort. <b>See stats</b> opens the trio in Team Stats.'}],
+    'Tournaments':[
+      {el:()=>$v('#detail .mtt-bar'),t:'Filters',d:'Region, how many days back and a search for a tournament, team or player.'},
+      {el:()=>$v('#detail .mtt-l'),t:'Tournaments',d:'Every tournament with tracked players, newest first, with the best place of a tracked team. Click one to open it.'},
+      {el:()=>$v('#detail .mtt-r .mt-tabs')||$v('#detail .mtt-g'),t:'The tournament',d:'<b>Bracket</b> (follow one team, Top 8/16/32), <b>Teams</b> with their players (click a player for Brawlify, + Track to follow them) and <b>Path</b> of one team.'}],
     'Player Lab':[
       {el:()=>$v('#detail .pl-mode'),t:'Two tools',d:'<b>Similar players</b> finds players with a profile like another one. <b>Best 3rd for a duo</b> finds the player that fits best with two others.'},
       {el:()=>$v('#detail .pl7-l'),t:'The player and filters',d:'Choose the player, then status (free agents, tracked, shortlist), region and minimum sets.'},
@@ -18996,4 +19072,50 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .pl7-tb .mt-trkr>td{text-a
 html body .twev-rg{font-style:normal;font-size:10px;font-weight:600;letter-spacing:.06em;padding:0 4px;margin-right:6px;border:1px solid #3b3850;color:#c9c6da}
 html body .twdd.twdd-lock{cursor:default;opacity:.8}
 html body .twdd.twdd-lock i{white-space:nowrap}
+/* player chips open their Brawlify profile (Hugo 21 Dec) */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) a.mt-bf{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) a.mt-bf:hover,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) a.mt-bf:focus-visible{color:#facc15;text-decoration:underline;text-underline-offset:2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) a.rs-p.mt-bf:hover{border-color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) a.mt-bfn{display:inline-block}
+/* bracket: follow a team + Top 8/16/32 (Hugo 21 Dec) */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-bar{margin-bottom:16px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-fl{margin-left:auto;display:flex;align-items:center;gap:10px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-fl>span{font-size:11px;letter-spacing:.12em;color:#8a86a6;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-fl .mtb-fs{margin-left:0;width:300px;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c{transition:opacity .15s}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c.dim{opacity:.22}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c.dim:hover{opacity:.7}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c.fo{border-color:#facc15;box-shadow:0 0 0 1px #facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-c .s.me span,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-l span.me{color:#facc15;font-weight:700}
+@media (max-width:760px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-fl{margin-left:0;width:100%}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtb-fl .mtb-fs{width:100%}}
+/* Tournaments tab (Hugo 21 Dec): list left, the chosen tournament right */
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt{padding:4px 0 30px;text-align:left}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-sub{display:flex;border-bottom:1px solid #2e2b3e;margin:0 0 18px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-ch{display:flex;flex-wrap:wrap}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-ch .chip{margin:0 -1px 0 0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-ch .chip.on{background:#facc15;color:#111;border-color:#facc15;position:relative}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-q{margin-left:auto;width:340px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-g{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;align-items:start}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-l{background:#14131c;border:1px solid #2e2b3e}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-lh{display:flex;justify-content:space-between;padding:13px 16px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a86a6;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-d{padding:10px 16px 6px;border-top:1px solid #2e2b3e;font-size:11px;letter-spacing:.12em;color:#6d6a86;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-i{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;padding:11px 16px;border:0;border-top:1px solid #24222f;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-i:hover{background:#1a1924}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-i:focus-visible{outline:2px solid #a855f7;outline-offset:-2px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-i.on{background:#1d1b28;box-shadow:inset 3px 0 0 #facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-i img{width:22px;height:22px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-tx{min-width:0}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-tx b{display:block;font-size:14px;color:#e5e3f0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-tx small{display:block;margin-top:3px;font-size:12px;color:#8a86a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-tx em{font-style:normal;color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-pc{text-align:center;max-width:96px}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-pc b{display:block;font-size:16px;color:#e5e3f0;font-weight:600}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-pc b.p1,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-pc b.p2,html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-pc b.p3{color:#facc15}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-pc small{display:block;font-size:11px;color:#8a86a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-r .mt-card.mt-inl{width:auto;box-shadow:none;border-color:#2e2b3e}
+@media (max-width:1100px){html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-g{grid-template-columns:1fr}html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mtt-q{margin-left:0;width:100%}}
+/* one more top tab (Tournaments): tabs 1px tighter each side so the bar still fits 1920 px */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #sheetbar .sb-t{padding-left:5px!important;padding-right:5px!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #sheetbar .sb-grp+.sb-t{padding-left:12px!important}
 </style>
