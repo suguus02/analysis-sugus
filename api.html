@@ -17714,6 +17714,9 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #userBadge
 
 /* Dec 2026: tabs hidden by role (Player Lab, Games, Twitter, Data) stay hidden: the display:flex!important above was showing them to players */
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sheetbar .sb-t[hidden]{display:none!important}
+
+/* Dec 2026: team logo in the Match Selector team box stays inside its 34px box (was 42px and stuck out) */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) .msx-team .msb-btn .msb-l{width:24px!important;height:24px!important;max-height:calc(100% - 6px)!important;object-fit:contain!important;flex:none!important}
 </style><script>// Dec 2026: accent colour for the compact top bar and Match Selector bits (follows the theme; the theme engine recolours at runtime)
 (function(){function go(){const r=document.documentElement,s=getComputedStyle(r);let a='';
   const t=r.getAttribute('data-theme')||'';const M={noche:'#ffb000',papel:'#8f5e00'};a=M[t]||'#ffb000';
