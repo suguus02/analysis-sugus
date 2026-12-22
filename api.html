@@ -1626,7 +1626,7 @@ td.pkd{font-family:var(--mono,monospace);font-size:12px;color:#cfcce0}
     </div>
     <nav class="mainnav" role="tablist" aria-label="Section">
     <button type="button" class="mnav" role="tab" data-view="stats" aria-selected="true"><span>Team Stats</span><small>Brawlers, combos, rivals and match-by-match results.</small></button>
-    <button type="button" class="mnav" role="tab" data-view="draft" aria-selected="false"><span>Draft</span><small>Save drafts or get pick and ban suggestions.</small></button>
+    <button type="button" class="mnav" role="tab" data-view="draft" aria-selected="false"><span>Draft</span><small>Get pick and ban suggestions or practise against a bot.</small></button>
     <button type="button" class="mnav" role="tab" data-view="pred" aria-selected="false"><span>Team Predictor</span><small>Win probability per map and for the whole series.</small></button>
 <button type="button" class="mnav" role="tab" data-view="bal" aria-selected="false"><span>Balance</span><small>How balance patches changed a team's picks.</small></button>
     <button type="button" class="mnav" role="tab" data-view="check" aria-selected="false"><span>Data check</span><small>Is the sheet data complete and up to date?</small></button>
@@ -2487,7 +2487,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   const t=document.querySelector('#sheetbar [data-sb="1"]');if(t)t.click();window.scrollTo(0,0)});
 // Dec 2026: the tab menus (261-js-pestanas.js) choose the section before the tab is drawn, so it is drawn once
 window.sbPre=(t,k)=>{if(t==='Team Stats'){TSS=k;store.set('tvt:tss',k)}else if(t==='Tier List'){TL.view=k;store.set('tvt:tlview',k)}
-  else if(t==='Draft'){DR.sim=k==='sim';DR.live=k==='live';if(k==='draft'||k==='suggest')store.set('tvt:drsub',k)}else if(t==='Data'){DX.sec=k;store.set('tvt:dxsec',k)}};
+  else if(t==='Draft'){DR.sim=k==='sim';store.set('tvt:drsub',k==='sim'?'sim':'suggest')}else if(t==='Data'){DX.sec=k;store.set('tvt:dxsec',k)}};
 // rev169: loading bar: the click is drawn first (bar on top), then the page is built
 (function(){let replay=false;const bar=document.createElement('div');bar.id='ldBar';bar.innerHTML='<i></i>';document.body.appendChild(bar);
   document.addEventListener('click',e=>{if(replay)return;const t=e.target.closest&&e.target.closest('#sheetbar [data-sb],[data-tss]');if(!t)return;
@@ -2571,10 +2571,26 @@ document.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRi
   const w=[...document.querySelectorAll('.cd-wrap')].find(x=>x.dataset.cdo!=null&&x.querySelector('.sx-nav')&&x.offsetParent);if(!w)return;
   const i=+w.dataset.cdo+(e.key==='ArrowLeft'?-1:1);if(i<0||i>=CDL.length)return;e.preventDefault();cdOpen(w,i)});
 const MXMSG={};
+// the ban picker of Match Selector
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!document.getElementById('mxbpOv'))return;
+  const b=t.closest('[data-mxbpb]');if(b){if(!b.disabled)mxBanPick(b.dataset.mxbpb);return}
+  if(t.closest('[data-mxbpclear]')){mxBanPick('');return}
+  if(t.closest('[data-mxbpx]')&&(t.dataset.mxbpx!==undefined||t.closest('button'))){MXBP.key='';mxBanPop()}});
+document.addEventListener('input',e=>{if(e.target.id!=='mxbpQ')return;MXBP.q=e.target.value;const q=MXBP.q.trim().toLowerCase();document.querySelectorAll('#mxbpOv .mxbp-b').forEach(b=>{b.style.display=!q||b.dataset.n.includes(q)?'':'none'})});
+document.addEventListener('keydown',e=>{if(!document.getElementById('mxbpOv'))return;if(e.key==='Escape'){MXBP.key='';mxBanPop()}
+  else if(e.key==='Enter'&&e.target.id==='mxbpQ'){const b=[...document.querySelectorAll('#mxbpOv .mxbp-b')].find(x=>x.style.display!=='none'&&!x.disabled);if(b)mxBanPick(b.dataset.mxbpb)}});
+document.addEventListener('change',e=>{const i=e.target;if(!(i&&i.matches&&i.matches('[data-mxshot]')))return;const k=i.closest('[data-mxk]').dataset.mxk;mxShot(k,i.files&&i.files[0]);i.value=''});
+// paste an end-of-game screenshot while exactly one set with editable bans is open
+document.addEventListener('paste',e=>{const L=[...document.querySelectorAll('.mx-s.open [data-mxshot]')].filter(x=>x.closest('.mx-s').offsetParent);if(L.length!==1)return;
+  const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();mxShot(L[0].closest('[data-mxk]').dataset.mxk,f)});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('.bz-bnc'))e.preventDefault()});
+document.addEventListener('drop',e=>{const c=e.target.closest&&e.target.closest('.bz-bnc');if(!c)return;e.preventDefault();const f=[...e.dataTransfer.files].find(x=>/^image\//.test(x.type));if(f)mxShot(c.closest('[data-mxk]').dataset.mxk,f)});
 window.mpkSide=mpkSide;
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const mp=t.closest('[data-mxmp]');if(mp){const k=mp.closest('[data-mxk]').dataset.mxk;mxDoMP(k,mp.dataset.mxmp);return}
   const f=t.closest('[data-mxf]');if(f){const k=f.closest('[data-mxk]').dataset.mxk;MXE=null;mxDo(k,f.dataset.mxf,null);return}
+  const bn=t.closest('[data-mxban]');if(bn){const k=bn.closest('[data-mxk]').dataset.mxk,v=bn.dataset.mxban;MXBP.key=k;MXBP.s=v[0];MXBP.i=+v[1];MXBP.q='';mxBanPop();return}
+  const sf=t.closest('[data-mxshflip]');if(sf){const k=sf.closest('[data-mxk]').dataset.mxk;if(MXSH[k]){MXSH[k].flip=!MXSH[k].flip;mxShotApply(k)}return}
   const o=t.closest('[data-mxord]');if(o){const k=o.closest('[data-mxk]').dataset.mxk;MXE=o.dataset.mxord==='edit'?{key:k,list:[],err:''}:null;mxRedraw(k);return}
   const p=t.closest('[data-mxpk]');if(p&&MXE){const k=p.closest('[data-mxk]').dataset.mxk;if(k!==MXE.key)return;const r=MXM[k],I=setInfo(r.m),b=p.dataset.mxpk;
     const i=MXE.list.indexOf(b);if(i>=0){MXE.list=MXE.list.slice(0,i);MXE.err='';mxRedraw(k);return}
@@ -2620,7 +2636,7 @@ document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='st
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const s=t.closest('[data-mxs]');if(s){const it=s.parentNode,on=it.classList.contains('open'),box=it.closest('.mx-list');if(box)box.querySelectorAll('.mx-s.open').forEach(x=>x.classList.remove('open'));if(!on)it.classList.add('open');return}
   const o=t.closest('[data-mxo]');if(o){mxModal(MXL[+o.dataset.mxo])}});
-document.querySelector('.mainnav').addEventListener('click',e=>{const b=e.target.closest('.mnav');if(!b)return;view=b.dataset.view;if(view==='draft'&&store.get('tvt:drsub')==='suggest')view='suggest';if(view!=='tour')store.set('tvt:view',view);applyView()});
+document.querySelector('.mainnav').addEventListener('click',e=>{const b=e.target.closest('.mnav');if(!b)return;view=b.dataset.view;if(view==='draft'){if(store.get('tvt:drsub')==='sim')DR.sim=true;else{view='suggest';DR.sim=false}}if(view!=='tour')store.set('tvt:view',view);applyView()});
 // ===== Balance patches =====
 let balMode=store.get('tvt:balM')==='league'?'league':'team';let BAL=null,BALst=0,BALerr='',balTeam=store.get('tvt:balT')||'',balDay=store.get('tvt:balD')||'',balCache=null,balLG=null,balOpp=store.get('tvt:balO')||'',balFMap=store.get('tvt:balFM')||'',balFMode='',balFSide=store.get('tvt:balFS')||'';
 const balND=s=>{s=String(s==null?'':s).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
@@ -3530,9 +3546,6 @@ const drUnk=d=>d.kind==='mq'||!!d.su; // side (coin) unknown
 const drOrdUnk=d=>drUnk(d)||!!d.po; // the real order of the picks is not known
 const drTagged=d=>{const t=(d.kind?`[[${d.kind.toUpperCase()}|${d.km||''}${d.dc?'|C':''}${d.kind!=='mq'&&d.su?'|U':''}${d.kind!=='mq'&&!d.su&&d.po?'|O':''}]]`:(d.su?'[[SU]]':d.po?'[[PO]]':''))+(d.mp?`[[PK|${String(d.mp).replace(/[\]|]/g,'')}]]`:'');return t+(t&&d.notes?' ':'')+d.notes}
 const drKindLbl=d=>d.kind?KIND_NAME[d.kind]+(d.km?' '+MON[+d.km.slice(5,7)-1]+' '+d.km.slice(0,4):''):'';
-const drLinkHTML=()=>{const L=DR.link;if(!L)return '';if(L.err)return `<p class="dr-msg bad">${esc(L.err)}</p>`;
-  if(!L.days.length)return `<p class="dr-msg">No tournament game with these teams, picks and map was found in that month. Keep the date you have, or check the picks.</p>`;
-  return `<div class="dr-linkbox"><span class="msg">${L.days.length===1?'Found a match (press it to fill in the date, winner, score and any missing team names):':'Found several possible dates:'}</span> ${L.days.map(x=>`<button type="button" class="btn quiet" data-duse="${x.d}">Use ${fmtDate(x.d)}${x.vs&&x.vs.length?' · vs '+esc(x.vs.join(', ')):''}${x.w?' · '+x.w+' won':''}${x.hit&&x.hit.sc?' '+x.hit.sc:''}${x.hit?(!DR.cur.blue&&x.hit.nb?' · blue: '+esc(x.hit.nb):'')+(!DR.cur.red&&x.hit.nr?' · red: '+esc(x.hit.nr):''):''}${x.n>1?' ('+x.n+' sets)':''}</button>`).join(' ')}</div>`};
 const drAll=()=>[...DR.list,...DR.local.filter(l=>!DR.list.some(x=>x.id===l.id)).map(x=>Object.assign({_local:true},x))]
   .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.saved||'').localeCompare(a.saved||''));
 // sets whose bans came from the API (each player's ban), as drafts with unknown pick order; a set already saved by hand (same day, map and teams) is not counted twice
@@ -3554,11 +3567,11 @@ const rarOf=n=>RAR_SHEET[mkey(n)]||RARITY[mkey(n)]||'OTHER';
 DR.sort=store.get('tvt:drsort')==='az'?'az':'rarity';
 
 const drNextPick=d=>{const o=drOrdUnk(d)?drPos(d.coin).flat():[1,2,3,4,5,6];for(const n of o)if(!d.picks[n-1])return n;return 0};
-const drLastPick=d=>{for(let n=6;n>=1;n--)if(d.picks[n-1])return n;return 0};
 const drSlotOK=(d,slot)=>{const p=slot.split(':');if(p[0]!=='pick'||drOrdUnk(d))return true;const n=+p[1];return n===1||!!d.picks[n-2]||!!d.picks[n-1]};
 const drCanClear=(d,slot)=>true;
 const drImg=(v,cls)=>bimg(v,cls)||`<span class="dr-tx">${esc(v)}</span>`;
-const drSubHTML=()=>`<div class="dr-sub"><div class="seg2" role="group" aria-label="Draft mode"><button type="button" data-vsub="draft" aria-pressed="${!DR.sug&&!DR.sim&&!DR.live}">Save Draft</button><button type="button" data-vsub="suggest" aria-pressed="${DR.sug&&!DR.sim}">Draft Suggestion</button><button type="button" data-dsim="1" aria-pressed="${!!DR.sim&&!DR.live}">Practice vs bot</button><button type="button" data-dlive="1" class="lv-tab" aria-pressed="${!!DR.live}">● Live draft</button></div></div>`;
+// Dec 2026 (Hugo): Save Draft and Live draft removed; sets are completed in Match Selector (1st pick, order, map pick, bans)
+const drSubHTML=()=>`<div class="dr-sub"><div class="seg2" role="group" aria-label="Draft mode"><button type="button" data-vsub="suggest" aria-pressed="${!DR.sim}">Draft Suggestion</button><button type="button" data-dsim="1" aria-pressed="${!!DR.sim}">Practice vs bot</button></div></div>`;
 // ===== saved drafts (Team Stats): set which team had the 1st pick
 const DRCE={};
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-dce]');if(!b)return;const [id,coin]=b.dataset.dce.split('|');const o=drAll().find(x=>String(x.id)===id);if(!o)return;
@@ -3571,9 +3584,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
 // ===== coin estimate from the bans (side unknown drafts) =====
 const drPatchOf=dt=>{const ds=((typeof BAL!=='undefined'&&BAL&&BAL.days)||[]).map(x=>x.d).filter(x=>x&&x<=dt).sort();return ds.length?ds[ds.length-1]:''};
 let _ceK='',_ceM={};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-coinset]');if(!b||!DR.cur)return;const d=DR.cur,op=drPos(d.coin),bl=op[0].map(n=>d.picks[n-1]),rd=op[1].map(n=>d.picks[n-1]);
-  d.coin=b.dataset.coinset;d.su='';d.po='O';const np=drPos(d.coin);d.picks=['','','','','',''];np[0].forEach((n,i)=>d.picks[n-1]=bl[i]||'');np[1].forEach((n,i)=>d.picks[n-1]=rd[i]||'');
-  DR.msg='Coin set, with “Pick order unknown” ticked: every brawler stays with its team and the draft counts for everything by coin, but not for Pick 1 / Pick 6. If you know the real order, put the picks in order and untick it. Then press Save draft.';DR.bad=false;drRender()});
 // long lists of drafts: 20 at a time, newest first, 'show more' adds 20
 const DRPG={};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-drmore]');if(!b)return;const P=DRPG[b.dataset.drmore];if(!P)return;P.n=b.dataset.all?1e9:P.n+20;const y=window.scrollY;if(b.dataset.drmore==='main'&&typeof drRender==='function')drRender();else renderDetail();window.scrollTo(0,y)});
@@ -3581,38 +3591,13 @@ const drInPer=d=>{if(!FULL||!FULL.matches||!FULL.matches.length)return true;cons
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-drord]');if(b){DR.fOrder=b.dataset.drord;drRender()}});
 
 // ===== LIVE DRAFT: fill bans and picks as they happen, get suggestions for the next step
-const LV={us:'',rival:'',map:'',first:'us',bans:{us:['','',''],them:['','','']},picks:['','','','','',''],hist:[],q:''};
-try{const x=JSON.parse(store.get('tvt:live')||'null');if(x)Object.assign(LV,x,{hist:[]})}catch(e){}
-const lvSave=()=>{try{store.set('tvt:live',JSON.stringify({us:LV.us,rival:LV.rival,map:LV.map,first:LV.first,bans:LV.bans,picks:LV.picks}))}catch(e){}};
-const lvK=x=>String(x||'').toUpperCase();
-const lvOrd=()=>LV.first==='us'?{us:[1,4,5],them:[2,3,6]}:{us:[2,3,6],them:[1,4,5]};
-let LVED='';
-document.addEventListener('keydown',e=>{const i=e.target;if(!i||i.id!=='lvIn')return;if(e.key==='Escape'){LVED='';drRender();return}if(e.key!=='Enter')return;e.preventDefault();const m=lvMatch(i.dataset.lvk,i.value);if(!m){i.classList.add('bad');return}lvSet(i.dataset.lvk,m);LVED='';drRender()});
-document.addEventListener('change',e=>{const i=e.target;if(!i||i.id!=='lvIn')return;const k=i.dataset.lvk,L=k==='us'||k==='rival'?allTeams():k==='map'?[...new Set(ds.matches.map(m=>m.m))]:drNames();const ex=L.find(x=>x.toUpperCase()===String(i.value).trim().toUpperCase());if(ex){lvSet(k,ex);LVED='';drRender()}});
-document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
-  const lv=t.closest('[data-dlive]');if(lv){DR.live=true;DR.sim=false;if(view!=='draft'){view='draft';store.set('tvt:view',view);applyView()}drRender();return}
-  if(!DR.live)return;
-  const p=t.closest('[data-lvput]');if(p){lvPut(p.dataset.lvput);return}
-  const f=t.closest('[data-lvfirst]');if(f){LV.first=f.dataset.lvfirst;lvSave();drRender();return}
-  const x=t.closest('[data-lvx]');if(x){lvSet(x.dataset.lvx,'');LVED='';drRender();return}
-  const ed=t.closest('[data-lvedit]');if(ed){LVED=ed.dataset.lvedit;drRender();return}
-  if(t.closest('[data-lvflip]')){const O=lvOrd(),u=O.us.map(n=>LV.picks[n-1]),h=O.them.map(n=>LV.picks[n-1]);LV.first=LV.first==='us'?'them':'us';const N2=lvOrd();LV.picks=['','','','','',''];N2.us.forEach((n,i)=>LV.picks[n-1]=u[i]||'');N2.them.forEach((n,i)=>LV.picks[n-1]=h[i]||'');LV.hist=[];lvSave();drRender();return}
-  if(LVED&&!t.closest('.lv-ed')){LVED='';drRender()}
-  if(t.closest('[data-lvundo]')){const h=LV.hist.pop();if(h){if(h.k==='ban')LV.bans[h.s][h.i]='';else LV.picks[h.n-1]=''}lvSave();drRender();return}
-  if(t.closest('[data-lvnew]')){LV.bans={us:['','',''],them:['','','']};LV.picks=['','','','','',''];LV.hist=[];lvSave();drRender();return}
-  if(t.closest('[data-lvsave]')){const d=drNew();d.map=LV.map;d.blue=LV.us;d.red=LV.rival;d.coin=LV.first==='us'?'blue':'red';d.bans={b:LV.bans.us.slice(),r:LV.bans.them.slice()};
-    d.picks=LV.picks.slice();
-    DR.cur=d;DR.live=false;DR.sim=false;DR.msg='Live draft loaded here: check it and press Save draft.';drRender();window.scrollTo(0,0);return}});
-document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-lvset]');if(!s||!DR.live)return;LV[s.dataset.lvset]=s.value;lvSave();drRender()});
-document.addEventListener('input',e=>{if(e.target.id!=='lvQ')return;LV.q=e.target.value;const q=lvK(LV.q);document.querySelectorAll('.lv-pool .lv-p').forEach(b=>{b.style.display=!q||b.dataset.nm.includes(q)?'':'none'})});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lvQ'){const b=[...document.querySelectorAll('.lv-pool .lv-p')].find(x=>x.style.display!=='none'&&!x.disabled);if(b){LV.q='';lvPut(b.dataset.lvput)}}});
 document.addEventListener('keydown',e=>{const i=e.target;if(!i.classList||!i.classList.contains('tyIn'))return;if(e.key==='Enter'){e.preventDefault();tyApply(i)}else if(e.key==='Escape'){DR.active='';drRender()}else i.classList.remove('bad')});
 document.addEventListener('input',e=>{const i=e.target;if(!i.classList||!i.classList.contains('tyIn')||e.inputType)return;if(drNames().includes(String(i.value).trim().toUpperCase()))setTimeout(()=>tyApply(i),0)});
 document.addEventListener('click',e=>{if(e.target.classList&&e.target.classList.contains('tyIn'))e.stopPropagation()},true);
 $('draftview').addEventListener('click',e=>{
   const t=e.target;
-  const sm=t.closest('[data-dsim]');if(sm){DR.sim=true;DR.live=false;if(view!=='draft'){view='draft';store.set('tvt:view',view);applyView()}drRender();return}
-  const vs=t.closest('[data-vsub]');if(vs){DR.sim=false;DR.live=false;view=vs.dataset.vsub;store.set('tvt:drsub',view);store.set('tvt:view',view);applyView();return}
+  const sm=t.closest('[data-dsim]');if(sm){DR.sim=true;store.set('tvt:drsub','sim');if(view!=='draft'){view='draft';store.set('tvt:view',view);applyView()}drRender();return}
+  const vs=t.closest('[data-vsub]');if(vs){DR.sim=false;view='suggest';store.set('tvt:drsub',view);store.set('tvt:view',view);applyView();return}
   if(t.closest('[data-pclose]')||(t.dataset&&t.dataset.ov)){drClosePop();return}
   const sc=t.closest('[data-sclear]');if(sc){drSet(DR.cur,sc.dataset.sclear,'');DR.active='';if(DR.pop)DR.pop=null;drPopRender();drRender();return}
   const pc=t.closest('[data-pclear]');if(pc){drSet(DR.cur,DR.pop.slot,'');drClosePop();drRender();return}
@@ -3630,33 +3615,12 @@ $('draftview').addEventListener('click',e=>{
   const dm=t.closest('[data-dmode]');if(dm){DR.mode=dm.dataset.dmode;store.set('tvt:drmode',DR.mode);drRender();return}
   const co=t.closest('[data-coin]');if(co){const d=DR.cur;if(drOrdUnk(d)&&d.coin!==co.dataset.coin){const op=drPos(d.coin),bl=op[0].map(n=>d.picks[n-1]),rd=op[1].map(n=>d.picks[n-1]);d.coin=co.dataset.coin;const np=drPos(d.coin);d.picks=['','','','','',''];np[0].forEach((n,i)=>d.picks[n-1]=bl[i]||'');np[1].forEach((n,i)=>d.picks[n-1]=rd[i]||'')}else d.coin=co.dataset.coin;drRender();return}
   const wn=t.closest('[data-win]');if(wn){DR.cur.winner=wn.dataset.win;drRender();return}
-  if(t.closest('[data-dsave]')){drSave();return}
-  if(t.closest('[data-dfind]')){DR.link=drFindMatch(DR.cur);drRender();return}
-  if(t.closest('[data-dexact]')){DR.cur.dc='C';DR.link=null;drRender();return}
-  const du=t.closest('[data-duse]');if(du){DR.cur.date=du.dataset.duse;DR.cur.km=du.dataset.duse.slice(0,7);DR.cur.dc='C';const fx=DR.link&&DR.link.days?DR.link.days.find(z=>z.d===du.dataset.duse):null,hh=fx&&fx.hit,c=DR.cur;let got=[];
-    if(fx&&fx.w){c.winner=fx.w;got.push('winner')}
-    if(hh){if(hh.sc&&!/set score/i.test(c.notes||'')){c.notes=(c.notes?c.notes+'\n':'')+'Set score '+hh.sc+' (blue-red)';got.push('set score')}
-      const known=new Set((M?allTeams():[]).map(x=>x.toUpperCase()));
-      if(!c.blue&&hh.nb){c.blue=hh.nb;got.push('blue team name')}if(!c.red&&hh.nr){c.red=hh.nr;got.push('red team name')}}
-    DR.link=null;DR.msg='Date'+(got.length?', '+got.join(', '):'')+' set from the match of '+fmtDate(du.dataset.duse)+'. Press Save draft to keep it.';DR.bad=false;drRender();return}
-  if(t.closest('[data-dnext]')){const o=DR.cur,n=drNew();n.date=o.date;n.blue=o.blue;n.red=o.red;n.coin=o.coin;n.gb=drClone(o.gb);n.kind=o.kind;n.km=o.km;n.su=o.su;n.po=o.po;DR.link=null;DR.cur=n;DR.active='';DR.msg='Ready for the next map.';DR.bad=false;drRender();return}
-  if(t.closest('[data-dclear]')){DR.shot='';DR.banshot=null;DR.fsKey='';DR.cur=drNew();DR.active='';DR.msg='';DR.bad=false;drRender();return}
-  const ed=t.closest('[data-dedit]');if(ed){const d=drAll().find(x=>x.id===ed.dataset.dedit);if(d){DR.cur=drClone(d);delete DR.cur._local;DR.active='';DR.msg='Editing a saved draft. Press Update draft to save the changes.';DR.bad=false;drRender();window.scrollTo({top:0,behavior:'smooth'})}return}
-  const dk=t.closest('[data-ddelask]');if(dk){DR.confirm=dk.dataset.ddelask;drRender();return}
-  const dd=t.closest('[data-ddel]');if(dd){drDelete(dd.dataset.ddel);return}
-  if(t.closest('[data-dno]')){DR.confirm=null;drRender();return}
-  if(t.closest('[data-dcfg]')){store.set('tvt:drurl',($('drUrl').value||'').trim());store.set('tvt:drtok',($('drTok').value||'').trim());DR.msg='Connection saved in this browser.';DR.bad=false;drRender();return}
 });
 $('draftview').addEventListener('input',e=>{const t=e.target;
   if(t.id==='drQ'){const q=t.value.trim().toLowerCase();document.querySelectorAll('#drpopbox .dr-b').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q)});return}
   if(t.id==='drGQ'){DR.gq=t.value.trim();const q=DR.gq.toLowerCase();document.querySelectorAll('#drmain .dr-pb').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q)});return}
-  if(t.id==='drNotes'){DR.cur.notes=t.value}});
+  });
 $('draftview').addEventListener('change',e=>{const t=e.target;
-  if(t.id==='drDate'){DR.cur.date=t.value;DR.cur.dc='';DR.link=null;if(DR.cur.kind)drRender();return}
-  if(t.id==='drMP'){DR.cur.mp=t.value;return}
-  if(t.id==='drSU'){DR.cur.su=t.checked?'U':'';DR.cur.po=t.checked?'':'O';DR.link=null;drRender();return}
-  if(t.id==='drPO'){DR.cur.po=t.checked?'O':'';DR.link=null;drRender();return}
-  if(t.id==='drKind'){DR.cur.kind=t.value;if(t.value==='mq')DR.cur.su='';if(!t.value){DR.cur.km='';DR.cur.dc=''}DR.link=null;drRender();return}
   if(t.id==='drFTeam'){drSetFTeam(t.value);return}
   if(t.id==='drFMap'){DR.fMap=t.value;drRender()}});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-drfteamclear]')){DR.fTeam='';DR.fOrder='';DR.fTeamErr='';drRender()}});
@@ -3674,7 +3638,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR.pop)drClosePop()
 // ===== Draft: practice against a bot that drafts like a chosen rival =====
 const DS={me:store.get('tvt:dsme')||'',opp:store.get('tvt:dsopp')||'',map:store.get('tvt:dsmap')||'',first:store.get('tvt:dsfirst')||'me',diff:store.get('tvt:dsdiff')||'normal',
   phase:'setup',d:null,myBans:[],log:[],hist:[],sug:true,q:'',busy:false};
-DR.sim=false;
+// the 'draft' view is only Practice vs bot now; Draft Suggestion is the 'suggest' view
+DR.sim=false;if(view==='draft'){if(store.get('tvt:drsub')==='sim')DR.sim=true;else view='suggest'}
 const dsSave=()=>{try{store.set('tvt:dsme',DS.me);store.set('tvt:dsopp',DS.opp);store.set('tvt:dsmap',DS.map);store.set('tvt:dsfirst',DS.first);store.set('tvt:dsdiff',DS.diff)}catch(e){}};
 const dsTeams=()=>(M&&M.D&&M.D.off||[]).slice().sort();
 const dsMaps=()=>{const c={};for(const m of ((FULL&&FULL.matches)||[]))if(m.m)c[m.m]=(c[m.m]||0)+1;return Object.keys(c).filter(k=>c[k]>=20).sort()};
@@ -3837,32 +3802,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-chkcopy]')
 // The picks, the teams and the set come from the API data (skins do not matter). The ban icons are learnt:
 // the first time an icon shows up you fill that ban by hand, and the page recognises it from then on.
 const SH_DX=[-.680,-.425,-.168,.209,.465,.722],SH_NX=[-.693,-.444,-.195,.206,.455,.693],SH_N=16;
-const SH_TZ={'North America':'America/Chicago','South America':'America/Sao_Paulo','EMEA':'Europe/Madrid','APAC':'Asia/Tokyo','CHINA':'Asia/Shanghai'};
-const SHOT={list:[],lib:[],busy:0,msg:'',ocr:null,key:''};
-try{SHOT.list=JSON.parse(store.get('tvt:shots')||'[]')}catch(e){SHOT.list=[]}
-try{SHOT.lib=JSON.parse(store.get('tvt:banlib')||'[]')}catch(e){SHOT.lib=[]}
-const shSave=()=>{try{store.set('tvt:shots',JSON.stringify(SHOT.list.slice(-40)))}catch(e){}};
-const shLibSave=()=>{try{store.set('tvt:banlib',JSON.stringify(SHOT.lib))}catch(e){}};
 const shB64=a=>{let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)};
 const shUnB64=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
-// ---- matching with the API data
-const shNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-const shSim=(a,b)=>{a=shNorm(a);b=shNorm(b);if(!a||!b)return 0;return 1-shLev(a,b)/Math.max(a.length,b.length)};
-let _shNI=null,_shNK='';
-let _shPI=null,_shPK='';
-const shSetKey=m=>m.d+'|'+m.m+'|'+m.t+'|'+(m.ta||[]).join(',');
-const shPicks=m=>[...(m.ba||[]),...(m.bb||[])].filter(Boolean).map(mkey).sort().join(',');
-const shOkC=it=>shCandidates(it).filter(c=>c.ok);
-// the time of a set in ms (any region): for 'is the picture much later than the set'
-const shSetGap=(m,ft)=>{let d=m.d;if(m.t<5*3600){const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+1);d=x.toISOString().slice(0,10)}return ft-(Date.parse(d+'T00:00:00Z')+m.t*1000)};
-document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-shsel]');if(!s)return;const it=SHOT.list.find(x=>x.id===s.dataset.shsel);if(!it)return;
-  if(!s.value){it.pick='';return}it.pick=s.value;it.set=null;it.st='wait';it.check=0;if(DR.shot===it.id)DR.shot='';SHOT.key='';shMatchAll();shSave();drRender()});
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='shFile'){shAdd(e.target.files);e.target.value=''}});
-document.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('[data-shpick]');if(!k)return;const [id,key]=k.dataset.shpick.split('§');const it=SHOT.list.find(x=>x.id===id);if(!it)return;it.pick=key;it.check=0;SHOT.key='';shMatchAll();shSave();drRender()});
-document.addEventListener('click',e=>{const o=e.target.closest&&e.target.closest('[data-shopen]');if(o){shOpen(o.dataset.shopen);return}const x=e.target.closest&&e.target.closest('[data-shdel]');if(x)shDel(x.dataset.shdel)});
-document.addEventListener('paste',e=>{if(view!=='draft'||DR.sug)return;const fs=[...((e.clipboardData&&e.clipboardData.files)||[])].filter(f=>/^image\//.test(f.type));if(fs.length){e.preventDefault();fsBans(fs[0])}});
-document.addEventListener('dragover',e=>{if(view==='draft'&&e.target.closest&&e.target.closest('.sh-bar'))e.preventDefault()});
-document.addEventListener('drop',e=>{if(view!=='draft'||!(e.target.closest&&e.target.closest('.sh-bar')))return;e.preventDefault();shAdd(e.dataTransfer.files)});
 
 // ===== Worlds bracket prediction (core: format, simulation, drawing) =====
 const WB_FMT=[
@@ -3926,28 +3867,10 @@ document.addEventListener('click',e=>{if(view!=='worlds')return;const t=e.target
     try{store.set('tvt:wbres',JSON.stringify(WB_RES))}catch(_){}renderWB();return}
   const z=t.closest&&t.closest('[data-wbtz]');if(z){WB_TZ=z.dataset.wbtz;try{store.set('tvt:wbtz',WB_TZ)}catch(_){}renderWB();return}
   if(t.closest&&t.closest('[data-wbclear]')){WB_RES={};try{store.set('tvt:wbres','{}')}catch(_){}renderWB()}});
-// ===== Draft: fill from a set of the API (+ bans from the end-of-game screenshot) =====
-// 1) You pick the set (day, team or player): teams, map, picks, winner and the set score come from the API, so they
-//    cannot be wrong. 2) The bans: by hand, or from the screenshot; only the icons the page knows for sure are put, the
-//    rest stay empty ('Who is it?') and are learnt when you save.
-const FS={day:'',q:'',forget:0};try{const s=JSON.parse(store.get('tvt:fs')||'{}');FS.day=s.day||'';FS.q=s.q||''}catch(e){}
-const fsSave=()=>{try{store.set('tvt:fs',JSON.stringify({day:FS.day,q:FS.q}))}catch(e){}};
+// ===== ban icons learnt from end-of-game screenshots (used by Match Selector, Dec 2026)
 let FS_LIB=[];try{FS_LIB=JSON.parse(store.get('tvt:banlib2')||'[]')||[]}catch(e){FS_LIB=[]}
 const fsLibSave=()=>{try{store.set('tvt:banlib2',JSON.stringify(FS_LIB))}catch(e){}};
-const fsHM=t=>String(Math.floor(t/3600)%24).padStart(2,'0')+':'+String(Math.floor(t%3600/60)).padStart(2,'0');
-const fsNm=t=>String((FULL&&FULL.names&&FULL.names[t])||t).replace(/[​-‏]/g,'').trim();
-const fsLab=(m,s)=>{const l=s==='a'?m.a:m.b;return l?String(l).replace(/^ext:/,''):''};
-document.addEventListener('click',e=>{if(view!=='draft')return;const t=e.target;
-  const f=t.closest&&t.closest('[data-fsfill]');if(f){const [k,s]=f.dataset.fsfill.split('§');fsFill(k,s);return}
-  if(t.closest&&t.closest('[data-fsflip]')){if(DR.banshot){DR.banshot.flip=!DR.banshot.flip;fsApply();DR.msg='Bans swapped between the two teams.';drRender()}return}
-  if(t.closest&&t.closest('[data-fsforget]')){if(FS.forget){FS_LIB=[];fsLibSave();FS.forget=0;DR.msg='The learnt ban icons were forgotten.'}else FS.forget=1;drRender()}});
-document.addEventListener('change',e=>{const t=e.target;if(!t)return;
-  if(t.matches&&t.matches('[data-fsday]')){FS.day=t.value;fsSave();drRender();return}
-  if(t.id==='fsFile'){fsBans(t.files&&t.files[0]);t.value=''}});
-let _fsT=0;document.addEventListener('input',e=>{const t=e.target;if(!(t&&t.matches&&t.matches('[data-fsq]')))return;FS.q=t.value;fsSave();clearTimeout(_fsT);
-  _fsT=setTimeout(()=>{const pos=t.selectionStart;drRender();const n=document.querySelector('[data-fsq]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},250)});
-document.addEventListener('dragover',e=>{if(view==='draft'&&e.target.closest&&e.target.closest('.fs-bar'))e.preventDefault()});
-document.addEventListener('drop',e=>{if(view!=='draft'||!(e.target.closest&&e.target.closest('.fs-bar')))return;e.preventDefault();const f=[...e.dataTransfer.files].find(x=>/^image\//.test(x.type));if(f)fsBans(f)});
+
 
 // ===== Team report (Team stats > Report) =====
 // One report per team: automatic sections from the data + a notes box in each section. Notes are kept in this browser
@@ -5074,23 +4997,6 @@ function drTag(o){let n=o.notes||'';const m=/^\[\[(MQ|MF|TR)\|(\d{4}-\d{2})?(\|C
   const po=/^\[\[PO\]\]\s*/.exec(n);if(po){o.po='O';n=n.slice(po[0].length)}
   const su=/^\[\[SU\]\]\s*/.exec(n);if(su){if(o.kind!=='mq')o.su='U';n=n.slice(su[0].length)}
   const pk=/^\[\[PK\|([^\]]*)\]\]\s*/.exec(n);o.mp='';if(pk){o.mp=pk[1].trim().toUpperCase()==='-'?'-':pk[1].trim().toUpperCase();n=n.slice(pk[0].length)}o.notes=n;return o}
-function drFindMatch(d){
-  const src=(FULL&&FULL.matches)||[];if(!src.length)return {err:'The matches are not loaded yet.'};
-  if(!d.date)return {err:'Choose the date (any day of the month) first.'};
-  const km=d.date.slice(0,7);
-  const pos=drPos(d.coin),bl=pos[0].map(n=>d.picks[n-1]).filter(Boolean).map(mkey).sort().join(','),rd=pos[1].map(n=>d.picks[n-1]).filter(Boolean).map(mkey).sort().join(',');
-  if(!d.map||bl.split(',').length<3||rd.split(',').length<3)return {err:'Choose the map and the six picks first (the team names are optional).'};
-  const mp=mkey(d.map),days={},known=new Set((M?allTeams():[]).map(x=>x.toUpperCase()));known.has=(f=>t=>f.call(known,String(t).toUpperCase()))(Set.prototype.has);
-  for(const m of src){if(!m.d||m.d.slice(0,7)!==km||!/tourn/i.test(m.ty||''))continue;if(mkey(m.m||'')!==mp)continue;
-    const A=(m.ba||[]).map(mkey).sort().join(','),B=(m.bb||[]).map(mkey).sort().join(',');
-    // teams that are not in the Picks sheet cannot be matched by name: for them only the picks and the map decide
-    const ok=(x,t)=>!known.has(t)||x===t;let hit=false,aBlue=true;
-    if(A===bl&&B===rd&&ok(m.a,d.blue)&&ok(m.b,d.red))hit=true;else if(A===rd&&B===bl&&ok(m.a,d.red)&&ok(m.b,d.blue)){hit=true;aBlue=false}
-    if(hit){const o=days[m.d]||(days[m.d]={n:0,vs:new Set(),w:new Set(),hits:[]});o.n++;const win=m.y===1?(aBlue?'blue':'red'):m.y===0?(aBlue?'red':'blue'):'';if(win)o.w.add(win);else o.w.add('?');
-      const nm=tg=>(tg||[]).map(g=>(FULL.names&&FULL.names[g])||g).filter(Boolean).join(' / ');
-      const sc=m.sc?(aBlue?m.sc:m.sc.split('-').reverse().join('-')):'';
-      o.hits.push({win,sc,nb:nm(aBlue?m.ta:m.tb),nr:nm(aBlue?m.tb:m.ta)});o.vs.add(known.has(d.blue)&&!known.has(d.red)?(m.a===d.blue?m.b:m.a):!known.has(d.blue)&&known.has(d.red)?(m.a===d.red?m.b:m.a):'')}}
-  return {days:Object.keys(days).sort().map(x=>({d:x,n:days[x].n,vs:[...days[x].vs].filter(Boolean),w:days[x].w.size===1?[...days[x].w][0].replace('?',''):'',hit:days[x].hits.length===1?days[x].hits[0]:null}))}}
 function drFromRow(r){const g=i=>String(r[i]==null?'':r[i]).trim();const up=i=>g(i).toUpperCase();
   return drTag({id:g(0),date:g(1),mode:g(2),map:g(3),coin:g(4)==='red'?'red':'blue',blue:up(5),red:up(6),
     bans:{b:[up(7),up(8),up(9)],r:[up(10),up(11),up(12)]},picks:[13,14,15,16,17,18].map(up),gb:{b:[up(19),up(20)],r:[up(21),up(22)]},
@@ -5121,34 +5027,6 @@ async function drLoad(){
 function drGet(d,slot){const p=slot.split(':');return p[0]==='pick'?d.picks[+p[1]-1]:p[0]==='ban'?d.bans[p[1]][+p[2]]:d.gb[p[1]][+p[2]]}
 function drSet(d,slot,v){const p=slot.split(':');if(p[0]==='pick')d.picks[+p[1]-1]=v;else if(p[0]==='ban')d.bans[p[1]][+p[2]]=v;else d.gb[p[1]][+p[2]]=v}
 function drUsed(d,except){const c=drClone(d);if(except)drSet(c,except,'');const bs=drBanSide(except),gs=drGbSide(except);return new Set([...c.picks,...(bs!=='r'?c.bans.b:[]),...(bs!=='b'?c.bans.r:[]),...(gs!=='r'?c.gb.b:[]),...(gs!=='b'?c.gb.r:[])].filter(Boolean).map(mkey))}
-function drValid(d){if(!d.map)return 'Choose a map first.';if((!d.blue||!d.red)&&!d.kind)return 'Write both teams.';if(d.blue&&d.blue===d.red)return 'The two teams must be different.';return ''}
-async function drSave(){
-  const d=DR.cur;d.blue=canonTeam(d.blue);d.red=canonTeam(d.red);
-  const v=drValid(d);if(v){DR.msg=v;DR.bad=true;drRender();return}
-  if(!d.id)d.id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-  if(d.kind)d.km=(d.date||'').slice(0,7);
-  d.saved=new Date().toISOString();DR.bad=false;
-  const cfg=drCfg();
-  if(!cfg.url){const i=DR.local.findIndex(x=>x.id===d.id);const c=drClone(d);if(i>=0)DR.local[i]=c;else DR.local.push(c);
-    store.set('tvt:drlocal',JSON.stringify(DR.local));shAfterSave(d);DR.msg='Saved in this browser only. Connect the sheet (bottom of this page) to share drafts with the team.';drRender();return}
-  DR.busy=true;DR.msg='Saving…';drRender();
-  try{
-    const j=await drSend(cfg,{token:cfg.token,action:'save',row:drToRow(d)});if(!j.ok)throw new Error(j.error||'rejected');
-    const c=drClone(d),i=DR.list.findIndex(x=>x.id===c.id);if(i>=0)DR.list[i]=c;else DR.list.push(c);
-    DR.local=DR.local.filter(x=>x.id!==c.id);store.set('tvt:drlocal',JSON.stringify(DR.local));store.set('tvt:drafts',JSON.stringify(DR.list));
-    shAfterSave(d);DR.msg='Saved.'}
-  catch(e){DR.msg='Could not save: '+(e&&e.message||e)+'. Nothing was lost, press Save again.';DR.bad=true}
-  DR.busy=false;drRender()}
-async function drDelete(id){
-  const cfg=drCfg(),isLocal=DR.local.some(x=>x.id===id)&&!DR.list.some(x=>x.id===id);
-  if(!isLocal){
-    if(!cfg.url){DR.msg='Connect the sheet to delete shared drafts.';DR.bad=true;drRender();return}
-    try{const j=await drSend(cfg,{token:cfg.token,action:'delete',id});if(!j.ok)throw new Error(j.error||'rejected');DR.list=DR.list.filter(x=>x.id!==id);store.set('tvt:drafts',JSON.stringify(DR.list))}
-    catch(e){DR.msg='Could not delete: '+(e&&e.message||e);DR.bad=true;DR.confirm=null;drRender();return}
-  }
-  DR.local=DR.local.filter(x=>x.id!==id);store.set('tvt:drlocal',JSON.stringify(DR.local));
-  if(DR.cur.id===id)DR.cur=drNew();
-  DR.confirm=null;DR.msg='Draft deleted.';DR.bad=false;drRender()}
 function drSorted(){const n=drNames();if(DR.sort==='az')return n;const ix=x=>{const i=RAR_ORDER.indexOf(rarOf(x));return i<0?99:i};return n.sort((a,b)=>ix(a)-ix(b)||a.localeCompare(b))}
 function drTarget(){const d=DR.cur;if(DR.active&&drSlotOK(d,DR.active))return DR.active;const n=drNextPick(d);return n?'pick:'+n:''}
 function drUsedMap(d,slot){const m={},bs=drBanSide(slot);d.picks.forEach(x=>{if(x)m[mkey(x)]='PICKED'});[...(bs!=='r'?d.bans.b:[]),...(bs!=='b'?d.bans.r:[])].forEach(x=>{if(x)m[mkey(x)]='BANNED'});const gs=drGbSide(slot);[...(gs!=='r'?d.gb.b:[]),...(gs!=='b'?d.gb.r:[])].forEach(x=>{if(x)m[mkey(x)]='GLOBAL'});return m}
@@ -5156,52 +5034,24 @@ function drAssign(slot,val){const d=DR.cur;drSet(d,slot,val);const p=slot.split(
   if(p[0]==='pick'){const nx=drNextPick(d);DR.active=nx?'pick:'+nx:''}
   else{const arr=p[0]==='ban'?d.bans[p[1]]:d.gb[p[1]];const i=arr.findIndex(x=>!x);DR.active=i>=0?p[0]+':'+p[1]+':'+i:''}}
 function drBanSlot(s,i){const d=DR.cur,slot='ban:'+s+':'+i,v=d.bans[s][i];
-  const sb=shBanOf(s,i);
-  if(!v&&sb)return `<div class="dr-sl ban shq${DR.active===slot?' act':''}" data-slot="${slot}" role="button" tabindex="0" aria-label="Ban ${i+1}" title="Not known yet: click this box and then the brawler; the page will learn this icon"><span class="dr-imgw"><img class="bi lg shimg" src="${sb.ic}" alt=""></span><b class="shwho">Who is it?</b></div>`;
   return `<div class="dr-sl ban${v?' fill':''}${DR.active===slot?' act':''}" data-slot="${slot}" role="button" tabindex="0" aria-label="Ban ${i+1}">${v?`<span class="dr-imgw">${drImg(v,'bi lg')}<u class="dr-no"></u></span><b>${esc(v)}</b>${sb?`<span class="dr-ed" title="Read from the screenshot. Wrong? Click here and then the right brawler">✎</span>`:`<span class="dr-x" data-sclear="${slot}" title="Clear">×</span>`}`:`<small>Ban ${i+1}</small><span class="ph0">+</span>`}</div>`}
 function drGbSlot(s,i){const d=DR.cur,slot='gb:'+s+':'+i,v=d.gb[s][i];
   return `<div class="dr-sl gb${v?' fill':''}${DR.active===slot?' act':''}" data-slot="${slot}" role="button" tabindex="0" aria-label="Global ban ${i+1}">${v?`<span class="dr-imgw">${drImg(v,'bi lg')}<u class="dr-no"></u></span><b>${esc(v)}</b><span class="dr-x" data-sclear="${slot}" title="Clear">×</span>`:`<small>Global</small><span class="ph0">+</span>`}</div>`}
 function drPickCard(n,side){const d=DR.cur,slot='pick:'+n,v=d.picks[n-1],ok=drSlotOK(d,slot),nx=drNextPick(d)===n;
   return `<div class="dr-pk ${side}${v?' fill':''}${ok?'':' lock'}${DR.active===slot?' act':''}" data-slot="${slot}"${ok?'':' data-lock="1"'} role="button" tabindex="0" aria-label="Pick ${n}">${drOrdUnk(d)?'':`<span class="dr-pn">${n}</span>`}${nx&&!drOrdUnk(d)?'<span class="dr-next">NEXT</span>':''}${v?drImg(v,'bi lg'):'<span class="ph0">?</span>'}<b>${v?esc(v):'&nbsp;'}</b>${v&&drCanClear(d,slot)?`<span class="dr-x" data-sclear="${slot}" title="Clear">×</span>`:''}</div>`}
 function drTeamBtn(full){const t=DR.cur[full];return `<div class="dr-tn ${full}"><button type="button" class="dr-tbtn ${full}${t?'':' empty'}" data-tpop="${full}">${t?logo(t,'l28')+`<span class="nm" style="color:${tcol(t)}">${esc(t)}</span>`:`<span>Choose ${full} team</span>`}</button></div>`}
-function drPoolHTML(){const d=DR.cur,tg=drTarget(),um=drUsedMap(d,tg),q=DR.gq.toLowerCase();
-  const label=tg?(tg.startsWith('pick')?(drOrdUnk(d)?(pickSide(d.coin,+tg.split(':')[1])==='blue'?'a blue pick':'a red pick'):'Pick '+tg.split(':')[1]):tg.startsWith('ban')?'Ban':'Global ban'):'';
-  return `<div class="dr-pool"><div class="dr-poolh"><b>Brawlers</b><input class="dr-input" id="drGQ" placeholder="Search brawler" value="${esc(DR.gq)}" autocomplete="off"><div class="seg2" style="margin-top:0" role="group" aria-label="Sort brawlers"><button type="button" data-dsort="rarity" aria-pressed="${DR.sort==='rarity'}">By rarity</button><button type="button" data-dsort="az" aria-pressed="${DR.sort==='az'}">A–Z</button></div><span class="msg">${tg?'Filling: <b>'+label+'</b>':'All six picks done'}</span></div>${DR.sort==='rarity'?`<div class="dr-leg">${RAR_ORDER.map(r=>`<span><i style="background:${RAR_COL[r]}"></i>${RAR_NAME[r]}</span>`).join('')}</div>`:''}
-   <div class="dr-pgrid">${drSorted().map(n=>{const st=um[mkey(n)];const hide=q&&!n.toLowerCase().includes(q);return `<button type="button" class="dr-pb${st?' used':''}" data-rar="${rarOf(n)}" data-gb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${st?' disabled':''}${hide?' hidden':''}>${bimg(n,'bi lg')}<span>${esc(n)}</span>${st?`<em class="${st==='PICKED'?'':'bn'}">${st==='GLOBAL'?'BANNED':st}</em>`:''}</button>`}).join('')}</div></div>`}
 function drEditorHTML(){
   const d=DR.cur,pos=drPos(d.coin);
   const head=`<div class="dr-head5">${drTeamBtn('blue')}<div class="dr-gbs">${[0,1].map(i=>drGbSlot('b',i)).join('')}</div>
     <div class="dr-coins" role="group" aria-label="Coin: who picks first">${drUnk(d)?`<span class="dr-unk" title="The 1st pick side is not known">side unknown</span>`:`<button type="button" class="dr-coin" data-coin="blue" aria-pressed="${d.coin==='blue'}" title="Blue coin: blue picks first"><img src="${COIN.blue}" alt="Blue coin"></button><button type="button" class="dr-coin" data-coin="red" aria-pressed="${d.coin==='red'}" title="Red coin: red picks first"><img src="${COIN.red}" alt="Red coin"></button>`}</div>
     <div class="dr-gbs">${[0,1].map(i=>drGbSlot('r',i)).join('')}</div>${drTeamBtn('red')}</div>`;
   const center=`<div class="dr-center"><button type="button" class="dr-mapbtn" data-mappop="1" aria-label="Change map">${d.map?mimg(d.map,'th')+`<b>${esc(d.map)}</b>${d.mode?`<span class="dr-badge">${esc(d.mode)}</span>`:''}`:'<span class="ph0">Choose map</span>'}</button>
-    ${DR.sug?'':`<div class="dr-grp"><div class="lbl" style="text-align:center">Winner</div><div class="seg2" role="group" aria-label="Winner"><button type="button" data-win="blue" aria-pressed="${d.winner==='blue'}">Blue</button><button type="button" data-win="red" aria-pressed="${d.winner==='red'}">Red</button><button type="button" data-win="" aria-pressed="${d.winner===''}">–</button></div></div>`}
     </div>`;
   const stage=`<div class="dr-stagewrap"><div class="dr-stage"><div class="dr-bans">${[0,1,2].map(i=>drBanSlot('b',i)).join('')}</div>
     <div class="dr-picks">${pos[0].map(n=>drPickCard(n,'blue')).join('')}</div>${center}<div class="dr-picks">${pos[1].map(n=>drPickCard(n,'red')).join('')}</div>
     <div class="dr-bans">${[0,1,2].map(i=>drBanSlot('r',i)).join('')}</div></div></div>`;
-  const isSaved=d.id&&(DR.list.some(x=>x.id===d.id)||DR.local.some(x=>x.id===d.id));
-  const below=`<div class="dr-below"><div class="dr-row1"><label class="dr-field"><span class="lbl">Date</span><input type="date" class="dr-input" id="drDate" value="${esc(d.date)}"></label>
-    <label class="dr-field notes"><span class="lbl">Notes</span><textarea class="dr-input" id="drNotes" rows="3">${esc(d.notes)}</textarea></label></div>
-    <div class="dr-row1"><label class="dr-field"><span class="lbl">Draft type</span><select class="dr-input" id="drKind"><option value="">Normal</option><option value="mq"${d.kind==='mq'?' selected':''}>Monthly Qualifier</option><option value="mf"${d.kind==='mf'?' selected':''}>Monthly Final</option><option value="tr"${d.kind==='tr'?' selected':''}>Tournament</option></select></label>
-      
-      ${d.kind!=='mq'?`<label class="chk" style="align-self:end;margin-bottom:6px" title="For drafts copied from the end-of-game screen: you know the bans and picks of each team but not who picked first"><input type="checkbox" id="drSU"${d.su?' checked':''}> Side unknown (no pick order)</label>`:''}${d.kind!=='mq'&&!d.su?`<label class="chk" style="align-self:end;margin-bottom:6px" title="You know the coin but not the real order of the picks: the draft counts for everything by coin, and not for Pick 1 / Pick 6"><input type="checkbox" id="drPO"${d.po?' checked':''}> Pick order unknown (only the coin is known)</label>`:''}
-      ${d.kind?`<div class="dr-field"><span class="lbl">Date</span><div class="dr-find"><button type="button" class="btn quiet" data-dfind="1">Find the match date</button>${d.dc?'':'<button type="button" class="btn quiet" data-dexact="1">The date is exact</button>'}${d.dc?'<span class="dr-badge ok">date confirmed</span>':'<span class="dr-badge">date not confirmed</span>'}</div></div>`:''}</div>
-    ${d.su&&d.kind!=='mq'?`<p class="msg" style="margin:0 0 6px">Side unknown: put each team's 3 picks on its side in any order (the numbers don't matter) and its bans. This draft counts for picks and bans, and is left out of the 1st / last pick figures.</p>${drCoinEstHTML(d)}`:''}${d.kind?`<p class="msg" style="margin:0">${d.kind==='tr'?'Tournament: the 1st pick side is recorded as usual and the global bans are optional (leave them empty if that tournament has none), and you can tick “Side unknown” if the 1st pick side is not known (then the draft is left out of the 1st/last pick figures). ':''}${d.kind==='mq'?'Monthly qualifier: write the whole draft; the 1st pick side is not recorded, so this draft is left out of the 1st/last pick figures. ':''}“Find the match date” looks for a tournament game with these picks and this map in the month of the date (teams that are not in the Picks sheet are matched by their picks only), and asks you before changing the date.</p>${DR.link?drLinkHTML():''}`:''}
-    <div class="dr-btns"><button type="button" class="btn" data-dsave="1"${DR.busy?' disabled':''}>${isSaved?'Update draft':'Save draft'}</button><button type="button" class="btn quiet" data-dnext="1">Next map (keep teams and global bans)</button><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></div>
-    <p class="dr-msg${DR.bad?' bad':''}" role="status" style="margin-top:8px">${esc(DR.msg)}</p>`;
-  if(DR.sug)return `<section class="panel">${drSubHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Draft Suggestion</h2></div>
-    ${head}${stage}${drWPHTML()}<div class="dr-btns" style="margin-top:10px"><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></section>`;
-  // Dec 2026 (Hugo, option B): the board in the centre with one column per team (like Live draft),
-  // the API sets on the left and the brawlers on the right; details and buttons under the board
-  const fs=fsBarHTML(),grid=DR.mode==='grid';
-  const col=(s,full,ps)=>`<div class="drb-tm ${full}">${drTeamBtn(full)}<div class="drb-ln"><span class="lbl">Bans</span><div class="dr-bans">${[0,1,2].map(i=>drBanSlot(s,i)).join('')}</div></div>
-      <div class="drb-ln"><span class="lbl">Global</span><div class="dr-gbs">${[0,1].map(i=>drGbSlot(s,i)).join('')}</div></div><div class="dr-picks">${ps.map(n=>drPickCard(n,full)).join('')}</div></div>`;
-  const coins=`<div class="dr-coins" role="group" aria-label="Coin: who picks first">${drUnk(d)?`<span class="dr-unk" title="The 1st pick side is not known">side unknown</span>`:`<button type="button" class="dr-coin" data-coin="blue" aria-pressed="${d.coin==='blue'}" title="Blue coin: blue picks first"><img src="${COIN.blue}" alt="Blue coin"></button><button type="button" class="dr-coin" data-coin="red" aria-pressed="${d.coin==='red'}" title="Red coin: red picks first"><img src="${COIN.red}" alt="Red coin"></button>`}</div>`;
-  const board=`<div class="drb-board">${col('b','blue',pos[0])}<div class="drb-mid"><span class="lbl">1st pick</span>${coins}${center}</div>${col('r','red',pos[1])}</div>`;
-  return `<section class="panel drb-p">${drSubHTML()}<div class="drb${fs?'':' nofs'}${grid?'':' nopool'}">${fs?`<aside class="drb-l">${fs}</aside>`:''}
-    <div class="drb-c"><div class="dr-hd"><h2 class="ttl" style="margin:0">Save Draft</h2><div class="seg2" style="margin-top:0" role="group" aria-label="How to choose brawlers"><button type="button" data-dmode="grid" aria-pressed="${grid}">Brawler rows</button><button type="button" data-dmode="list" aria-pressed="${!grid}">Pop-up list</button></div></div>
-    <div class="drb-bd">${board}${drWPHTML()}</div><div class="drb-dt">${below}</div></div>
-    ${grid?`<aside class="drb-r">${drPoolHTML()}</aside>`:''}</div></section>`}
+  return `<section class="panel">${drSubHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Draft Suggestion</h2></div>
+    ${head}${stage}${drWPHTML()}<div class="dr-btns" style="margin-top:10px"><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></section>`}
 function drTI(n,kind,badge){
   if(!n)return `<div class="dr-ti${kind==='gb'?' gbi':''}"><span class="dr-t2"><span class="dr-tx">${badge||'–'}</span></span><small>&nbsp;</small></div>`;
   return `<div class="dr-ti${kind==='gb'?' gbi':''}"><span class="dr-t2 ${kind||''}">${drImg(n,'bi')}${kind==='ban'||kind==='gb'?'<u class="dr-no"></u>':''}${badge?`<i>${badge}</i>`:''}</span><small>${esc(n)}</small></div>`}
@@ -5247,92 +5097,15 @@ function drCoinEst(d){if(!d||!drUnk(d))return null;const bb=d.bans.b.filter(Bool
   const pc=(x,n)=>n?Math.round(100*x/n)+'%':'–';
   why.forEach(w=>{const k=mkey(w.b);w.txt=`${w.b} (banned by the 1st-pick team ${pc(M.F[k]||0,M.nF)}, by the last-pick team ${pc(M.L[k]||0,M.nL)})`});
   return {p,why:why.filter(w=>Math.abs(w.v)>=.4).sort((x,y)=>Math.abs(y.v)-Math.abs(x.v)).slice(0,4),M}}
-function drCoinEstHTML(d){const E=drCoinEst(d);if(!E)return '';
-  const btns=`<span class="dr-cest-b"><button type="button" class="btn quiet" data-coinset="blue">I know it: ${esc(d.blue||'blue team')} had the 1st pick</button><button type="button" class="btn quiet" data-coinset="red">I know it: ${esc(d.red||'red team')} had the 1st pick</button></span>`;
-  if(E.few)return `<div class="dr-cest"><b>Coin estimate:</b> not enough saved drafts with the coin known yet (it needs a few of each coin).${btns}</div>`;
-  const blueFirst=E.p>=.5,q=blueFirst?E.p:1-E.p,firstT=blueFirst?d.blue:d.red,lastT=blueFirst?d.red:d.blue,sure=q>=.8?'very likely':q>=.65?'probably':'maybe (unclear)';
-  return `<div class="dr-cest${q<.65?' weak':''}"><div><b>Coin estimate:</b> <b style="color:${tcol(firstT)}">${esc(firstT||'Blue team')}</b> ${sure} had the <b>1st pick</b> and <b style="color:${tcol(lastT)}">${esc(lastT||'Red team')}</b> the last pick · <b>${Math.round(100*q)}%</b></div>
-    ${(()=>{const pro=E.why.filter(w=>blueFirst?w.v>0:w.v<0),con=E.why.filter(w=>blueFirst?w.v<0:w.v>0),f=L=>L.map(w=>`${esc(w.team||'')} banned ${esc(w.txt)}`).join(' · ');return (pro.length?`<small>Why: ${f(pro)}</small>`:'')+(con.length?`<small>Against it: ${f(con)}</small>`:'')})()}
-    <small>From ${plural(E.M.n,'saved draft')} with the coin known${E.M.nP?' ('+E.M.nP+' of this balance patch, they weigh more)':''}. Only a guess: the draft keeps “side unknown” unless you set the coin.</small>
-    ${btns}</div>`}
 function drPage(list,k,f){const L=list.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.saved||'').localeCompare(String(a.saved||'')));
   const sig=L.length+'|'+(L[0]&&L[0].id);let P=DRPG[k];if(!P||P.sig!==sig)P=DRPG[k]={sig,n:20};
   const more=L.length-P.n;return L.slice(0,P.n).map(f).join('')+(more>0?`<div class="dr-more"><button type="button" class="btn" data-drmore="${k}">Show ${Math.min(20,more)} more</button><span class="msg">${P.n} of ${L.length} drafts shown</span><button type="button" class="btn quiet" data-drmore="${k}" data-all="1">Show all</button></div>`:'')}
-function drListHTML(){
-  const all=drAll(),teams=[...new Set(all.flatMap(d=>[d.blue,d.red]))].filter(Boolean).sort(),maps=[...new Set(all.map(d=>d.map))].filter(Boolean).sort();
-  const rg=FULL&&FULL.matches&&FULL.matches.length?rangeOf(FULL):null,perOn=DR.fPer!=='all'&&!!rg,inPer=d=>!perOn||(d.date>=rg.from&&d.date<=rg.to);
-  const base=all.filter(d=>inPer(d)&&(!DR.fTeam||d.blue===DR.fTeam||d.red===DR.fTeam)&&(!DR.fMap||d.map===DR.fMap));
-  const perSeg=rg?`<div class="seg2" role="group" aria-label="Dates" style="align-self:flex-end"><button type="button" data-drper="" aria-pressed="${perOn}" title="The dates of the calendar at the top of the page">${esc(fmtDate(rg.from))} – ${esc(fmtDate(rg.to))}</button><button type="button" data-drper="all" aria-pressed="${!perOn}">All dates</button></div>`:'';
-  const hasFirst=d=>d.coin===(d.blue===DR.fTeam?'blue':'red');
-  const list=(DR.fTeam&&DR.fOrder)?base.filter(d=>!drUnk(d)&&(DR.fOrder==='first'?hasFirst(d):!hasFirst(d))):base;
-  const ordSeg=DR.fTeam?`<div class="seg2" role="group" aria-label="Pick order" style="align-self:flex-end"><button type="button" data-drord="" aria-pressed="${!DR.fOrder}">Any pick order</button><button type="button" data-drord="first" aria-pressed="${DR.fOrder==='first'}">${esc(DR.fTeam)} has 1st pick</button><button type="button" data-drord="last" aria-pressed="${DR.fOrder==='last'}">${esc(DR.fTeam)} has last pick</button></div>`:'';
-  const opt=(arr,v)=>`<option value="">All</option>`+arr.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x)}</option>`).join('');
-  return `<section class="panel"><h2>Saved drafts</h2>
-   <div class="dr-filters"><label class="dr-field"><span class="lbl">Team</span><input class="dr-input" id="drFTeam" list="drFTeamL" autocomplete="off" placeholder="All teams · type a name and press Enter" value="${esc(DR.fTeam)}" style="min-width:260px"><datalist id="drFTeamL">${teams.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>${DR.fTeam?'<button type="button" class="btn quiet" data-drfteamclear="1">All teams</button>':''}${mapBoxHTML(DR.fMap,'data-drmapopen="f" data-x',"Map")}${DR.fMap?'<button type="button" class="btn quiet" data-drmappick="" data-drk="f">All maps</button>':''}${perSeg}${ordSeg}<span class="msg">${plural(list.length,'draft')}${perOn&&all.length>base.length&&!DR.fTeam&&!DR.fMap?' of '+all.length+' (the rest are outside these dates)':''}${DR.fOrder&&DR.fTeam?' · side unknown drafts are left out':''}${DR.fTeamErr?' · '+esc(DR.fTeamErr):''}</span></div>
-   ${DR.err&&!all.length?`<p class="dr-msg" style="margin-top:10px">${esc(DR.err)}</p>`:''}
-   <div class="dr-list">${list.length?drPage(list,'main',d=>drCard(d,DR.fTeam,true)):`<p class="msg">${!DR.loaded?'Loading drafts…':all.length&&perOn?'No saved drafts between these dates.':'No drafts yet.'}</p>`}</div>${drOrderTable(DR.fTeam,base)}</section>`}
-// what a team (or, with no team selected, every team) bans and picks when it has the 1st pick (blue coin) and when it has the last pick (red coin)
-function drOrderTable(team,list){
-  const known=list.filter(d=>!drUnk(d)),unk=list.length-known.length;
-  const groups={first:[],last:[]};
-  for(const d of known)for(const side of ['blue','red']){if(team&&d[side]!==team)continue;groups[d.coin===side?'first':'last'].push({d,side})}
-  const who=team?esc(team):'All teams';
-  if(!groups.first.length&&!groups.last.length)return `<div class="tc-sec" style="margin-top:14px"><div class="lbl" style="text-align:center">${who} by pick order</div><p class="msg">No drafts with a known pick order for this selection${unk?' ('+unk+' with side unknown)':''}.</p></div>`;
-  const col=o=>{const E=groups[o],N=E.length,bn={},pk={},slot={};
-    for(const {d,side} of E){const s_=side==='blue'?'b':'r';
-      for(const b of d.bans[s_])if(b)bn[b]=(bn[b]||0)+1;
-      for(let i=1;i<=6;i++){if(pickSide(d.coin,i)!==side)continue;const b=d.picks[i-1];if(!b)continue;pk[b]=(pk[b]||0)+1;if(!d.po&&i===(o==='first'?1:6))slot[b]=(slot[b]||0)+1}}
-    const names=[...new Set([...Object.keys(bn),...Object.keys(pk)])];
-    const rows=names.map(b=>({b,bn:bn[b]||0,pk:pk[b]||0,sl:slot[b]||0})).sort((x,y)=>y.bn-x.bn||y.pk-x.pk||x.b.localeCompare(y.b)).slice(0,15);
-    const pc=v=>N?Math.round(100*v/N)+'%':'–',c=v=>v?v:'<span class="msg">–</span>';
-    const coin=`<img class="coinm" style="width:18px;height:18px;vertical-align:middle" src="${o==='first'?COIN.blue:COIN.red}" alt="">`;
-    const body=rows.map(r=>`<tr><td class="ic">${bimg(r.b,'bi')||''}<span class="nmx">${esc(r.b)}</span></td><td class="num">${c(r.bn)}</td><td class="num">${r.bn?pc(r.bn):''}</td><td class="num">${c(r.pk)}</td><td class="num">${r.pk?pc(r.pk):''}</td><td class="num">${c(r.sl)}</td></tr>`).join('');
-    return `<div class="sc-mc" style="min-width:0"><p class="msg" style="margin:0 0 6px;display:flex;align-items:center;gap:6px">${coin}<b>${o==='first'?'1st pick':'last pick'}</b><span>· ${plural(N,'draft')}${team?'':' (teams counted separately)'}</span></p>
-      <div class="tablewrap"><table class="rank tiny"><thead><tr><th>Brawler</th><th class="num">Banned</th><th class="num">%</th><th class="num">Picked</th><th class="num">%</th><th class="num" title="${o==='first'?'Picked as the opening pick (pick 1)':'Picked as the closing pick (pick 6)'}">${o==='first'?'Pick 1':'Pick 6'}</th></tr></thead><tbody>${body||'<tr><td colspan="6" class="msg">No data.</td></tr>'}</tbody></table></div></div>`};
-  // global bans: made before the series, so pick order does not apply; counted once per series (same day, same two teams)
-  const gbH=(()=>{const ser={};
-    for(const d of list)for(const side of ['blue','red']){if(team&&d[side]!==team)continue;const g=((d.gb&&d.gb[side==='blue'?'b':'r'])||[]).filter(Boolean);if(!g.length)continue;
-      const k=[balND(d.date)||d.date,[d.blue,d.red].sort().join('/'),d[side],[...g].sort().join('+')].join('|'),e=ser[k]||(ser[k]={g,maps:new Set()});if(d.map)e.maps.add(d.map)}
-    const S={},D={},add=(o,k,e)=>{const x=o[k]||(o[k]={n:0,maps:{}});x.n++;for(const m of e.maps)x.maps[m]=(x.maps[m]||0)+1};
-    const SE=Object.values(ser);
-    for(const e of SE){e.g.forEach(b=>add(S,b,e));for(let i=0;i<e.g.length;i++)for(let j=i+1;j<e.g.length;j++)add(D,[e.g[i],e.g[j]].sort().join(' + '),e)}
-    const srt=m=>Object.entries(m).sort((a,b)=>b[1].n-a[1].n||(a[0]<b[0]?-1:1)).slice(0,15);
-    const ics=k=>k.split(' + ').length===2?duoH(k.split(' + ')):k.split(' + ').map(b=>`${bimg(b,'bi')||''}<span class="nmx">${esc(b)}</span>`).join('<span class="pl"> + </span>');
-    const mps=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).map(([n,c])=>`<span class="dmc"${mapCol(n)}>${esc(n)}${c>1?' ×'+c:''}</span>`).join('');
-    const tb=(t,m,h1)=>`<div class="sc-mc" style="min-width:0"><p class="msg" style="margin:0 0 6px"><b>${t}</b></p><div class="tablewrap"><table class="rank tiny"><thead><tr><th>${h1}</th><th class="num">Series</th><th class="num">%</th><th>Maps played</th></tr></thead><tbody>${srt(m).map(([k,e])=>`<tr><td class="ic">${ics(k)}</td><td class="num">${e.n}</td><td class="num">${Math.round(100*e.n/SE.length)}%</td><td class="dmaps">${mps(e.maps)}</td></tr>`).join('')||'<tr><td colspan="4" class="msg">No data.</td></tr>'}</tbody></table></div></div>`;
-    if(!SE.length)return `<div class="lbl" style="align-self:stretch;display:block;text-align:center;margin-top:14px">${who} · global bans</div><p class="msg">No global bans saved for this selection.</p>`;
-    return `<div class="lbl" style="align-self:stretch;display:block;text-align:center;margin-top:14px">${who} · global bans${DR.fMap?' · '+esc(DR.fMap):''}</div>
-      <div class="sc-mg" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))">${tb('One by one',S,'Brawler')}${tb('Pairs (banned together)',D,'Duo')}</div>
-      <p class="msg" style="font-size:11.5px;margin:6px 0 0">Global bans are made before the series, so the pick order does not apply. Each series counts once (same day and same two teams${team?'':', each team on its own'}): ${SE.length} series. Maps played = the maps of the saved drafts of those series.</p>`})();
-  return `<div class="tc-sec" style="margin-top:14px"><div class="lbl" style="align-self:stretch;display:block;text-align:center">${who} by pick order${DR.fMap?' · '+esc(DR.fMap):''}</div>
-    <div class="sc-mg" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))">${col('first')}${col('last')}</div>
-    <p class="msg" style="font-size:11.5px;margin:6px 0 0">Banned / Picked = number of drafts and % of the drafts of that pick order (${team?esc(team)+' only':'both teams of every draft, each counted on its own pick order'}). Pick 1 = opening pick (1st pick); Pick 6 = closing pick (last pick)${unk?`. ${plural(unk,'draft')} with side unknown ${unk===1?'is':'are'} left out`:''}. Top 15.</p>${gbH}</div>`}
-function drSettingsHTML(){const c=drCfg();
-  return `<section class="panel"><details><summary>Where drafts are saved</summary><div class="how"><p>${c.url?'Drafts are saved for the whole team, so everybody with this page sees them.':'No sheet connected yet: drafts are kept only in this browser.'}</p>
-   <label class="dr-field"><span class="lbl">Web app address</span><input class="dr-input" id="drUrl" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-   <label class="dr-field"><span class="lbl">Password (the word you put in the script)</span><input class="dr-input" id="drTok" value="${esc(c.token)}" autocomplete="off"></label>
-   <div><button type="button" class="btn quiet" data-dcfg="1">Save connection</button></div><p class="note">This only changes this browser. To make it permanent for everybody, ask for the address to be built into the page.</p></div></details></section>`}
-function lvNext(){for(const s of ['us','them']){const i=LV.bans[s].indexOf('');if(i>=0)return {k:'ban',s,i}}
-  const O=lvOrd();for(let n=1;n<=6;n++)if(!LV.picks[n-1])return {k:'pick',s:O.us.includes(n)?'us':'them',n};return null}
-function lvUsed(){return new Set([...LV.bans.us,...LV.bans.them,...LV.picks].filter(Boolean).map(lvK))}
-function lvPut(b){const N=lvNext();if(!N||lvUsed().has(lvK(b)))return;if(N.k==='ban')LV.bans[N.s][N.i]=b;else LV.picks[N.n-1]=b;LV.hist.push(N);lvSave();drRender()}
-// data: every set; tournament sets weigh twice
-function lvData(){const map=LV.map,VS={},ON={},WITH={},add=(O,a,b,w,k)=>{const e=(O[a]||(O[a]={}))[b]||(O[a][b]={n:0,w:0});e.n+=k;e.w+=w*k};
-  for(const m of ds.matches){if(m.s||m.y==null)continue;const k=m.ty==='tournament'?2:1,A=(m.ba||[]).filter(Boolean).map(lvK),B=(m.bb||[]).filter(Boolean).map(lvK);
-    for(const a of A)for(const b of B){add(VS,a,b,m.y,k);add(VS,b,a,1-m.y,k)}
-    if(m.m===map){for(const a of A){const e=ON[a]||(ON[a]={n:0,w:0});e.n+=k;e.w+=m.y*k}for(const b of B){const e=ON[b]||(ON[b]={n:0,w:0});e.n+=k;e.w+=(1-m.y)*k}}
-    for(const [L,y] of [[A,m.y],[B,1-m.y]])for(const a of L)for(const b of L)if(a!==b)add(WITH,a,b,y,k)}
-  return {VS,ON,WITH}}
-function lvUse(team){const c={},w={};let T=0;for(const x of scSets(team)){const k=(x.m===LV.map?3:1)*(x.ty==='tournament'?2:1);T+=k;for(const b of x.mine||[]){if(!b)continue;const q=lvK(b);c[q]=(c[q]||0)+k;w[q]=(w[q]||0)+k*x.win}}return {c,w,T}}
-function lvRivalBans(){const o={};let T=0;for(const d of drAll()){const side=d.blue===LV.rival?'b':d.red===LV.rival?'r':'';if(!side)continue;const k=(d.map===LV.map?3:1)*(d.kind==='tournament'||d.kind==='T'?2:1);T+=k;for(const b of (d.bans||{})[side]||[])if(b){const q=lvK(b);o[q]=(o[q]||0)+k}}return {o,T}}
-function lvSet(k,v){if(k==='us'||k==='rival'||k==='map'){if(v)LV[k]=v}else if(k[0]==='p'){LV.picks[+k.slice(1)-1]=v;if(v)LV.hist.push({k:'pick',n:+k.slice(1)})}else{const sd=k.slice(1,-1),i=+k.slice(-1);LV.bans[sd][i]=v;if(v)LV.hist.push({k:'ban',s:sd,i})}lvSave()}
-function lvMatch(k,v){v=String(v||'').trim();if(!v)return '';const L=k==='us'||k==='rival'?allTeams():k==='map'?[...new Set(ds.matches.map(m=>m.m).filter(Boolean))]:drNames().filter(n=>!lvUsed().has(n));
-  const q=v.toUpperCase(),ex=L.find(x=>x.toUpperCase()===q);if(ex)return ex;const st=L.filter(x=>x.toUpperCase().startsWith(q));if(st.length)return st[0];const inc=L.filter(x=>x.toUpperCase().includes(q));return inc[0]||''}
 function drRender(){const el=$('drmain');if(!el||(view!=='draft'&&view!=='suggest'))return;
+  if(!M){DR.wait=true;el.className='sugm';el.innerHTML='';return}
   const pg=el.querySelector('.dr-pgrid'),sl=pg?pg.scrollLeft:0;
   el.className='sugm';
-  setTimeout(()=>{const i=document.getElementById('lvIn');if(i)i.focus()},0);
-  el.innerHTML=DR.live&&view==='draft'?liveHTML():DR.sim&&view==='draft'?simHTML():DR.sug?drEditorHTML()+sgHTML():drEditorHTML()+drListHTML()+drSettingsHTML();
+  if(view==='draft')DR.sim=true;else if(!DR.sug)drSwitch();
+  el.innerHTML=view==='draft'?simHTML():drEditorHTML()+sgHTML();
   const pg2=el.querySelector('.dr-pgrid');if(pg2)pg2.scrollLeft=sl;try{tyMount(el)}catch(e){}}
 function drPopRender(){const box=$('drpopbox');if(!box)return;const p=DR.pop;if(!p){box.innerHTML='';return}
   const d=DR.cur;let inner='',focusId='';
@@ -5544,48 +5317,6 @@ function gbSectionHTML(R,U,hasM,sec){
 // the brawler of a ban icon, only when it is clear: close to what was learnt, and clearly closer than any other brawler
 function fsRecog(ft){if(!ft)return '';const best={};for(const e of FS_LIB){const d=shDist(ft,e);if(best[e.b]==null||d<best[e.b])best[e.b]=d}
   const L=Object.entries(best).sort((a,b)=>a[1]-b[1]);if(!L.length)return '';const [b,d]=L[0],d2=L[1]?L[1][1]:999;return d<=26&&d2-d>=10?b:''}
-function fsDays(){const s=new Set();for(const m of ((FULL&&FULL.matches)||[]))if(!m.sh&&m.d)s.add(m.d);return [...s].sort().reverse().slice(0,45)}
-function fsBarHTML(){if(!FULL||!FULL.matches)return '';const days=fsDays();if(!days.length)return '';if(!days.includes(FS.day))FS.day=days[0];
-  const q=FS.q.trim().toLowerCase(),has=(m,s)=>{if(!q)return true;const t=s==='a'?m.ta:m.tb;return (fsLab(m,s).toLowerCase().includes(q))||(t||[]).some(x=>fsNm(x).toLowerCase().includes(q))};
-  const L=FULL.matches.filter(m=>!m.sh&&m.d===FS.day&&m.ta&&m.tb&&(has(m,'a')||has(m,'b'))).sort((a,b)=>a.t-b.t);
-  const side=(m,s,key)=>{const t=(s==='a'?m.ta:m.tb)||[],lb=fsLab(m,s),nm=t.map(fsNm).join(' · ');
-    return `<button type="button" class="fs-tm${q&&has(m,s)?' hit':''}" data-fsfill="${esc(key)}§${s}" title="Fill the draft with this team on the left (blue)"><b>${esc(lb||nm)}</b>${lb?`<small>${esc(nm)}</small>`:''}</button>`};
-  const rows=L.slice(0,120).map(m=>{const key=shSetKey(m),sv=shSavedSet(m),on=DR.fsKey===key;
-    return `<div class="fs-row${sv?' sv':''}${on?' on':''}"><span class="fs-t">${fsHM(m.t)}</span><span class="fs-mp">${esc(m.m)}</span>${side(m,'a',key)}<span class="fs-sc">${m.w||0}-${m.l||0}</span>${side(m,'b',key)}<span class="fs-st">${on?'in the draft ↓':sv?'saved ✓':''}</span></div>`}).join('');
-  const bs=DR.banshot,known=bs?bs.bans.filter(f=>fsRecog(f)).length:0,nb=new Set(FS_LIB.map(e=>e.b)).size;
-  return `<div class="fs-bar"><div class="fs-hd"><b class="fs-n">1</b><span class="fs-ttl">Fill from a set of the API</span>
-      <select data-fsday aria-label="Day">${days.map(d=>`<option value="${d}"${d===FS.day?' selected':''}>${esc(fmtDate(d))}</option>`).join('')}</select>
-      <input type="search" data-fsq value="${esc(FS.q)}" placeholder="Team or player (TE, Kuru, HMBLE…)" aria-label="Team or player">
-      </div>
-    <div class="fs-list">${rows||`<p class="msg" style="margin:6px 2px">No sets${q?' with “'+esc(FS.q)+'”':''} on ${esc(fmtDate(FS.day))}.</p>`}</div>
-    <div class="fs-hd fs-b"><b class="fs-n">2</b><span class="fs-ttl">Bans</span>
-      <label class="btn"><input type="file" accept="image/*" hidden id="fsFile">📷 From the end-of-game screenshot</label>
-      ${bs?`<span class="fs-ok">${known} of 6 recognised${known<6?' · the rest say “Who is it?”':''}</span><button type="button" class="btn quiet" data-fsflip title="If the bans came out on the wrong team">⇄ Swap the bans of the two teams</button>`:''}
-      <span class="fs-lib">${nb?plural(nb,'brawler')+' learnt':'nothing learnt yet'}${nb?` <button type="button" class="btn quiet" data-fsforget>${FS.forget?'Click again to forget them':'Forget'}</button>`:''}</span></div></div>`}
-function fsFill(key,s){const m=shFindSet(key);if(!m)return;const L=s==='a',d=drNew(),pos=drPos('blue');
-  d.date=m.d;d.map=m.m;d.mode=modeOfMap(m.m)||'';d.su='U';d.coin='blue';d.kind=m.ty==='tournament'?'tr':'';
-  const team=(lb,t)=>lb||(t||[]).map(fsNm).join(' / ');d.blue=team(fsLab(m,L?'a':'b'),L?m.ta:m.tb);d.red=team(fsLab(m,L?'b':'a'),L?m.tb:m.ta);
-  const pl=(L?m.ba:m.bb)||[],pr=(L?m.bb:m.ba)||[];pos[0].forEach((n,i)=>d.picks[n-1]=pl[i]?shBr(pl[i]):'');pos[1].forEach((n,i)=>d.picks[n-1]=pr[i]?shBr(pr[i]):'');
-  if(m.y===1||m.y===0)d.winner=(m.y===1)===L?'blue':'red';
-  const sc=L?(m.w||0)+'-'+(m.l||0):(m.l||0)+'-'+(m.w||0);d.notes='Set score '+sc+' (blue-red)';
-  DR.cur=d;DR.fsKey=key;DR.banshot=null;DR.shot='';DR.active='';DR.link=null;DR.bad=false;
-  DR.msg=`Filled from the set of ${fmtDate(m.d)} ${fsHM(m.t)} on ${m.m}. Now the bans: the end-of-game screenshot (step 2) or by hand. Then Save draft.`;
-  drRender();const el=document.querySelector('.dr-hd');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
-function fsApply(){const d=DR.cur,bs=DR.banshot;if(!d||!bs)return;for(let i=0;i<6;i++){const f=bs.bans[bs.flip?(i+3)%6:i],b=fsRecog(f),s=i<3?'b':'r';d.bans[s][i%3]=b?shBr(b):''}}
-async function fsBans(file){if(!file)return;DR.msg='Reading the bans…';DR.bad=false;drRender();
-  try{const img=await createImageBitmap(file);if(img.width<img.height*1.2||img.height<300)throw new Error('this does not look like an end-of-game screen');
-    const G=shGeom(img);if(!G.ok)throw new Error('the 6 bans were not found in this picture (it must be the Victory / Defeat screen with the bans at the bottom)');
-    const bans=SH_DX.map((_,i)=>shBanFeat(img,i,G));img.close&&img.close();
-    DR.banshot={bans,flip:false};fsApply();const k=bans.filter(f=>fsRecog(f)).length;
-    DR.msg=k===6?'The 6 bans were recognised. Check them (✎ to change one) and press Save draft.':`${k} of 6 bans recognised. Fill the ones that say “Who is it?”: click the box and then the brawler. The page learns them when you save.`}
-  catch(e){DR.msg='Could not read the bans: '+(e&&e.message||e);DR.bad=true}
-  drRender()}
-// learn the icons of the saved draft; a correction also removes the icons that gave the wrong brawler
-function fsLearn(d){const bs=DR.banshot;if(!bs)return;
-  for(let i=0;i<6;i++){const f=bs.bans[bs.flip?(i+3)%6:i],v=(i<3?d.bans.b:d.bans.r)[i%3];if(!f||!v)continue;const r=fsRecog(f);if(r===v)continue;
-    if(r)FS_LIB=FS_LIB.filter(e=>!(e.b===r&&shDist(f,e)<22));
-    FS_LIB.push({b:v,f:f.f,m:f.m});const same=FS_LIB.filter(e=>e.b===v);if(same.length>6)FS_LIB.splice(FS_LIB.indexOf(same[0]),1)}
-  fsLibSave()}
 
 // ---- Drafts tab inside Team Stats
 function draftTeams(){return scope==='one'?[curOne()]:scope==='pool'?(poolTeams||[]):[sel.a,sel.b].filter(Boolean)}
@@ -6384,6 +6115,44 @@ async function setSave(m,first,order){const old=setDraft(m);
   if(!old){d.blue=blueA?(m.a||''):(m.b||'');d.red=blueA?(m.b||''):(m.a||'')}
   d.winner=m.y===.5?'':((m.y===1)===(col('a')==='blue'))?'blue':'red';
   return drPersist(d)}
+// ===== bans of a set set by hand or from the screenshot (Dec 2026, moved here from Save Draft)
+const MXSH={},MXBP={key:'',s:'',i:0,q:''};
+function mxBanEd(m){return !isVw()&&!noDraft(m)&&setBans(m).src!=='api'}
+// which colour of the saved draft is side a of the set
+function setBlueA(m,d){if(!d)return true;const p=drPos(d.coin),bl=brKey(p[0].map(n=>d.picks[n-1]));return bl===brKey(m.ba)?true:bl===brKey(m.bb)?false:(d.blue===m.a)}
+// ch: {a:[3], b:[3]}; undefined keeps a ban, '' clears it
+async function setSaveBans(m,ch){const old=setDraft(m);
+  let d=old?drClone(old):{id:setId(m),date:m.d,mode:modeOfMap(m.m),map:m.m,coin:'blue',blue:m.a||'',red:m.b||'',bans:{b:['','',''],r:['','','']},picks:Array(6).fill(''),gb:{b:['',''],r:['','']},winner:'',notes:'',saved:'',kind:'',km:'',dc:'',su:'U',po:'O',mp:''};
+  if(!old){if(m.ty==='tournament'){d.kind='tr';d.km=m.d.slice(0,7)}const pk=Array(6).fill('');(m.ba||[]).forEach((b,i)=>pk[[1,4,5][i]-1]=b);(m.bb||[]).forEach((b,i)=>pk[[2,3,6][i]-1]=b);d.picks=pk}
+  const blueA=setBlueA(m,old);d.bans={b:((d.bans&&d.bans.b)||[]).concat(['','','']).slice(0,3),r:((d.bans&&d.bans.r)||[]).concat(['','','']).slice(0,3)};
+  for(const s of ['a','b']){const L=ch[s];if(!L)continue;const c=(s==='a')===blueA?'b':'r';L.forEach((v,i)=>{if(v!==undefined)d.bans[c][i]=v})}
+  if(!d.winner&&m.y!==.5)d.winner=((m.y===1)===blueA)?'blue':'red';
+  return drPersist(d)}
+async function mxBanDo(key,ch,ok){const r=MXM[key];if(!r)return;MXMSG[key]='Saving…';mxRedraw(key);
+  try{const w=await setSaveBans(r.m,ch);MXMSG[key]=w==='local'?'Saved in this browser only':ok||'Bans saved'}catch(e){MXMSG[key]='Could not save: '+(e&&e.message||e)}
+  mxRedraw(key);setTimeout(()=>{delete MXMSG[key]},6000)}
+// the end-of-game screenshot: its 3 bans on the left go to the left side of the set (⇄ swaps them)
+async function mxShot(key,file){const r=MXM[key];if(!r||!file)return;MXMSG[key]='Reading the bans…';mxRedraw(key);
+  try{const img=await createImageBitmap(file);if(img.width<img.height*1.2||img.height<300)throw new Error('this does not look like an end-of-game screen');
+    const G=shGeom(img);if(!G.ok)throw new Error('the 6 bans were not found in this picture (it must be the Victory / Defeat screen with the bans at the bottom)');
+    const f=SH_DX.map((_,i)=>shBanFeat(img,i,G));img.close&&img.close();MXSH[key]={f,flip:false};await mxShotApply(key)}
+  catch(e){MXMSG[key]='Could not read the bans: '+(e&&e.message||e);mxRedraw(key)}}
+function mxShotSide(key,idx){const r=MXM[key],left=r.L?'a':'b';return idx<3?{s:left,i:idx}:{s:left==='a'?'b':'a',i:idx-3}}
+async function mxShotApply(key){const S=MXSH[key];if(!S)return;const ch={a:['','',''],b:['','','']};let k=0;
+  for(let i=0;i<6;i++){const b=fsRecog(S.f[S.flip?(i+3)%6:i]),p=mxShotSide(key,i);if(b){ch[p.s][p.i]=shBr(b);k++}}
+  await mxBanDo(key,ch,k===6?'The 6 bans were recognised and saved':`${k} of 6 bans recognised and saved · click the boxes with ? to choose the rest`)}
+// a ban chosen by hand on a box of the screenshot teaches the page that icon
+function mxShotLearn(key,s,i,v){const S=MXSH[key];if(!S||!v)return;let idx=-1;for(let j=0;j<6;j++){const p=mxShotSide(key,j);if(p.s===s&&p.i===i)idx=j}if(idx<0)return;
+  const f=S.f[S.flip?(idx+3)%6:idx];if(!f)return;const r=fsRecog(f);if(r===v)return;if(r)FS_LIB=FS_LIB.filter(e=>!(e.b===r&&shDist(f,e)<22));
+  FS_LIB.push({b:v,f:f.f,m:f.m});const same=FS_LIB.filter(e=>e.b===v);if(same.length>6)FS_LIB.splice(FS_LIB.indexOf(same[0]),1);fsLibSave()}
+function mxBanPop(){let ov=document.getElementById('mxbpOv');const r=MXBP.key&&MXM[MXBP.key];
+  if(!r){if(ov)ov.remove();return}if(!ov){ov=document.createElement('div');ov.id='mxbpOv';document.body.appendChild(ov)}
+  const m=r.m,SB=setBans(m),cur=(SB[MXBP.s]||[])[MXBP.i]||'',team=(MXBP.s==='a'?m.a:m.b)||((MXBP.s==='a'?m.ta:m.tb)||[]).map(g=>sheetName(g,(ds.names||{})[g])||g).join(' / ');
+  const used=new Set([...(m.ba||[]),...(m.bb||[]),...(SB[MXBP.s]||[]).filter(x=>x!==cur)].filter(Boolean).map(mkey)),q=MXBP.q.trim().toLowerCase();
+  ov.innerHTML=`<div class="mxbp-ov" data-mxbpx><div class="mxbp" role="dialog" aria-label="Choose the ban"><div class="mxbp-h"><b>Ban ${MXBP.i+1} · ${esc(team)}</b><input class="dr-input" id="mxbpQ" placeholder="Search brawler" value="${esc(MXBP.q)}" autocomplete="off">${cur?'<button type="button" class="btn quiet" data-mxbpclear>Clear</button>':''}<button type="button" class="btn quiet" data-mxbpx aria-label="Close">✕</button></div>
+    <div class="mxbp-g">${drSorted().map(n=>{const u=used.has(mkey(n)),hide=q&&!n.toLowerCase().includes(q);return `<button type="button" class="mxbp-b${n===cur?' on':''}" data-mxbpb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${u?' disabled':''}${hide?' style="display:none"':''} title="${esc(n)}">${bimg(n,'bi lg')}<span>${esc(n)}</span></button>`}).join('')}</div></div></div>`;
+  const i=document.getElementById('mxbpQ');if(i)setTimeout(()=>i.focus(),0)}
+function mxBanPick(v){const key=MXBP.key,s=MXBP.s,i=MXBP.i;MXBP.key='';mxBanPop();if(!key)return;const ch={};ch[s]=[undefined,undefined,undefined];ch[s][i]=v;mxShotLearn(key,s,i,v);mxBanDo(key,ch,v?'Ban saved':'Ban removed')}
 // stats of a set (all its games): per player tag
 function setStats(m){const G=(m.gs||[]).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean);if(!G.length)return null;
   const P={};let dur=0;for(const q of G){dur+=+q.d||0;for(const g in q.p){const v=q.p[g],e=P[g]||(P[g]={n:0,k:0,d:0,dm:0,h:0,tk:0,ms:0,mt:v[6]||'',st:0});e.n++;e.k+=+v[0]||0;e.d+=+v[1]||0;e.dm+=+v[2]||0;e.h+=+v[3]||0;e.tk+=+v[4]||0;e.ms+=+v[5]||0;objGame(e,v,m.m)}
@@ -6399,7 +6168,13 @@ function mxSet(m,L,open){const key=mxKey(m);MXM[key]={m,L};const nm=g=>sheetName
     <b>${q.k}/${q.d}</b><span>${fmtK(q.dm/q.n)} dmg</span>${q.h/q.n>=1000?`<span>${fmtK(q.h/q.n)} heal</span>`:''}${q.st?`<span class="bz-star">★${q.st>1?q.st:''}</span>`:''}${objTxt(q)}</div>`};
   const card=(n,g,bn)=>{const p=num(n);return `<div class="bz-cw"><div class="mx-c${E?' bz-pick':''}${E&&p?' on':''}"${E?` data-mxpk="${esc(n)}"`:''}>${bimg(n,'mx-ci')}${p?`<span class="bz-n">${p}</span>`:''}<span class="mx-cn">${esc(nm(g))}</span></div>${stat(g)}</div>`};
   // bans and picks columns between the players and the map
-  const bansCol=S=>`<div class="bz-xc"><div class="bz-xh">Bans</div>${[0,1,2].map(i=>{const x=S.bn[i];return x?`<span class="bz-xb" title="${esc(nm(S.tg[i]))} banned ${esc(x)}">${bimg(x,'bz-xi')}</span>`:'<span class="bz-xb e"></span>'}).join('')}</div>`;
+  // Dec 2026: a set without bans from the API gets them here, by hand or from the end-of-game screenshot (Save Draft was removed)
+  const banEd=open&&mxBanEd(m),SHq=MXSH[key];
+  // the camera (bans from the end-of-game screenshot) is a small icon on the left Bans title only (Hugo: no clutter)
+  let camDone=false;const cam=()=>{if(!banEd||camDone)return '';camDone=true;return `<span class="bz-bnc"><label class="bz-cam" title="Bans from the end-of-game screenshot (Victory / Defeat screen). You can also paste it with Ctrl+V while this set is open." aria-label="Bans from the screenshot">📷<input type="file" accept="image/*" hidden data-mxshot></label>${SHq?'<button type="button" class="bz-cam" data-mxshflip title="Swap the bans between the two teams" aria-label="Swap the bans">⇄</button>':''}</span>`};
+  const bansCol=S=>`<div class="bz-xc"><div class="bz-xh">Bans${cam()}</div>${[0,1,2].map(i=>{const x=S.bn[i];
+    if(banEd)return `<button type="button" class="bz-xb ed${x?'':' e'}${!x&&SHq?' q':''}" data-mxban="${S.s}${i}" title="${x?esc(x)+' · click to change it':SHq?'Not recognised: click and choose the brawler (the page learns this icon)':'Click to choose the ban'}" aria-label="Ban ${i+1}">${x?bimg(x,'bz-xi'):`<span class="bz-xq">${SHq?'?':'+'}</span>`}</button>`;
+    return x?`<span class="bz-xb" title="${esc(nm(S.tg[i]))} banned ${esc(x)}">${bimg(x,'bz-xi')}</span>`:'<span class="bz-xb e"></span>'}).join('')}</div>`;
   const picksCol=S=>{const L_=S.b.map((n,i)=>({n,p:num(n)}));if(!E&&I.first&&!I.po)L_.sort((x,y)=>(x.p||9)-(y.p||9));
     return `<div class="bz-xc"><div class="bz-xh">Picks</div>${L_.map(x=>`<span class="bz-xp${E?' bz-pick':''}${E&&x.p?' on':''}"${E?` data-mxpk="${esc(x.n)}"`:''}>${bimg(x.n,'bz-xi')}${x.p?`<span class="bz-n">${x.p}</span>`:''}</span>`).join('')}</div>`};
   // coin prediction from the bans (same model as the Draft tab), while the 1st pick is unknown
@@ -6467,10 +6242,10 @@ async function setSaveMP(m,v){const old=setDraft(m);if(!old&&!v)return;
   if(!old){if(m.ty==='tournament'){d.kind='tr';d.km=m.d.slice(0,7)}const pk=Array(6).fill('');(m.ba||[]).forEach((b,i)=>pk[[1,4,5][i]-1]=b);(m.bb||[]).forEach((b,i)=>pk[[2,3,6][i]-1]=b);d.picks=pk}
   d.mp=v==='-'?'-':v==='a'?(m.a||''):v==='b'?(m.b||''):'';return drPersist(d)}
 async function mxDoMP(key,v){const r=MXM[key];if(!r)return;MXMSG[key]='Saving…';mxRedraw(key);
-  try{const w=await setSaveMP(r.m,v);MXMSG[key]=w==='local'?'Saved in this browser only (connect the sheet in the Draft tab to share it)':'Map pick saved'}catch(e){MXMSG[key]='Could not save: '+(e&&e.message||e)}
+  try{const w=await setSaveMP(r.m,v);MXMSG[key]=w==='local'?'Saved in this browser only':'Map pick saved'}catch(e){MXMSG[key]='Could not save: '+(e&&e.message||e)}
   mxRedraw(key);setTimeout(()=>{delete MXMSG[key]},6000)}
 async function mxDo(key,first,order){const r=MXM[key];if(!r)return;MXMSG[key]='Saving…';mxRedraw(key);
-  try{const w=await setSave(r.m,first,order);MXMSG[key]=w==='local'?'Saved in this browser only (connect the sheet in the Draft tab to share it)':first?'Saved · seen in Set log, Match Selector and Results':'Pick order removed'}
+  try{const w=await setSave(r.m,first,order);MXMSG[key]=w==='local'?'Saved in this browser only':first?'Saved · seen in Set log, Match Selector and Results':'Pick order removed'}
   catch(e){MXMSG[key]='Could not save: '+(e&&e.message||e)}
   mxRedraw(key);setTimeout(()=>{delete MXMSG[key]},6000)}
 function setModal(m,L){if(!m)return;const A=L?m.a:m.b,B=L?m.b:m.a,nm=g=>sheetName(g,(ds.names||{})[g])||g;
@@ -7440,58 +7215,11 @@ function updateSheetInfo(){
   const el=$('sheetInfo');if(!el)return;
   el.textContent=FULL&&FULL.source==='Google Sheets'?`Page synced ${hhmm(FULL.syncedAt||Date.now())} · checked ${hhmm(lastCheck||FULL.syncedAt||Date.now())} · checks every ${SHEET.poll/60000} min`+(FULL.missing&&FULL.missing.length?` · no players linked yet for: ${FULL.missing.join(', ')} (write their 3 tags next to the team in the Picks sheet, columns J to U)`:'')+(FULL.syncNote?` · last refresh: ${FULL.syncNote}`:''):'';
 }
-function liveHTML(){
-  const T=allTeams();if(!LV.us||!T.includes(LV.us))LV.us=(oneTeam&&T.includes(oneTeam))?oneTeam:(T[0]||'');if(!LV.rival||!T.includes(LV.rival)||LV.rival===LV.us)LV.rival=T.find(t=>t!==LV.us)||'';
-  const maps=[...new Set(ds.matches.map(m=>m.m).filter(Boolean))].sort();if(!LV.map||!maps.includes(LV.map))LV.map=maps[0]||'';
-  const N=lvNext(),used=lvUsed(),D=lvData(),sh=(e,k)=>e?(e.w+k*.5)/(e.n+k):.5,pc=x=>Math.round(100*x),col=p=>p>=.6?'#4ade80':p>=.53?'#86efac':p>.47?'#a8a4c8':p>.4?'#fca5a5':'#f87171';
-  const O=lvOrd(),usP=O.us.map(n=>LV.picks[n-1]).filter(Boolean).map(lvK),thP=O.them.map(n=>LV.picks[n-1]).filter(Boolean).map(lvK),names=drNames().filter(n=>!used.has(n));
-  const RU=lvUse(LV.rival);
-  // our options (pick or ban)
-  const sugPick=()=>names.map(b=>{const on=D.ON[b],mS=sh(on,8),c=thP.map(t=>({t,e:(D.VS[b]||{})[t]})),cS=c.length?c.reduce((a,x)=>a+sh(x.e,10),0)/c.length:.5,w=usP.map(t=>({t,e:(D.WITH[b]||{})[t]})),wS=w.length?w.reduce((a,x)=>a+sh(x.e,10),0)/w.length:.5;
-    const W=[[.35,mS]];if(c.length)W.push([.45,cS]);if(w.length)W.push([.2,wS]);const sc=W.reduce((x,y)=>x+y[0]*y[1],0)/W.reduce((x,y)=>x+y[0],0)-((on?on.n:0)<3?.04:0);
-    const why=[];const bc=c.filter(x=>x.e&&x.e.n>=6).sort((a,b)=>sh(b.e,10)-sh(a.e,10))[0];if(bc)why.push([`vs ${bc.t} ${pc(bc.e.w/bc.e.n)}%`,bc.e.w/bc.e.n]);
-    if(on&&on.n>=6)why.push([`${LV.map} ${pc(on.w/on.n)}%`,on.w/on.n]);const bw=w.filter(x=>x.e&&x.e.n>=6).sort((a,b)=>sh(b.e,10)-sh(a.e,10))[0];if(bw)why.push([`with ${bw.t} ${pc(bw.e.w/bw.e.n)}%`,bw.e.w/bw.e.n]);
-    return {b,sc,why}}).sort((a,b)=>b.sc-a.sc).slice(0,8);
-  const sugBan=()=>{const mx=Math.max(1,...names.map(b=>RU.c[b]||0));return names.map(b=>{const u=(RU.c[b]||0)/mx,wr=RU.c[b]?RU.w[b]/RU.c[b]:.5,on=D.ON[b],mS=sh(on,8);const sc=.55*u*(.6+.8*Math.max(0,wr-.3))+.45*Math.max(0,mS-.4)*2.5;
-    const why=[];if(RU.c[b])why.push([`${LV.rival} plays it ${pc(RU.c[b]/RU.T)}% · ${pc(wr)}%`,wr]);if(on&&on.n>=4)why.push([`${LV.map} ${pc(on.w/on.n)}%`,on.w/on.n]);return {b,sc,why}}).sort((a,b)=>b.sc-a.sc).slice(0,8)};
-  // what the rival will likely do
-  const theirPick=()=>{const E=names.map(b=>{let s=(RU.c[b]||0)/(RU.T||1);const c=usP.map(t=>sh((D.VS[b]||{})[t],10));if(c.length)s*=(.6+.8*(c.reduce((a,x)=>a+x,0)/c.length));return {b,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,6);const S=E.reduce((a,x)=>a+x.s,0)||1;return E.map(x=>({b:x.b,p:x.s/S}))};
-  const theirBan=()=>{const B=lvRivalBans(),E=Object.entries(B.o).filter(([b])=>!used.has(b)).sort((a,b)=>b[1]-a[1]).slice(0,6),S=E.reduce((a,x)=>a+x[1],0)||1;return {E:E.map(([b,c])=>({b,p:c/S})),T:B.T}};
-  const ourTurn=N&&N.s==='us',isBan=N&&N.k==='ban';
-  const mine=ourTurn?(isBan?sugBan():sugPick()):sugPick();
-  const tb=isBan?theirBan():null,tp=!isBan?theirPick():null;
-  const sel=(id,v,L)=>`<select class="dr-input lv-sel" data-lvset="${id}">${L.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  const step=!N?'<b class="lv-done">Draft complete</b>':N.k==='ban'?`Bans · <b>${N.s==='us'?esc(LV.us):esc(LV.rival)}</b> (${3-LV.bans[N.s].filter(Boolean).length} left)`:`Pick ${N.n} · <b class="${N.s==='us'?'lv-you':''}">${N.s==='us'?'your turn':esc(LV.rival)}</b>`;
-  const ed=(k,ph,list)=>`<span class="lv-ed"><input id="lvIn" class="dr-input" data-lvk="${k}" list="lvDL" placeholder="${ph}" autocomplete="off"><datalist id="lvDL">${list.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>${k[0]==='p'||k[0]==='b'?`<button type="button" class="lv-x" data-lvx="${k}" title="Clear">✕</button>`:''}</span>`;
-  const bl=drNames().filter(n=>!used.has(n));
-  const slot=(n,side)=>{const b=LV.picks[n-1],cur=N&&N.k==='pick'&&N.n===n,k='p'+n;if(LVED===k)return `<div class="lv-s ed">${b?bimg(b,'lv-si'):'<span class="lv-q">?</span>'}<span class="lv-n">${n}</span>${ed(k,'Type a brawler…',bl)}</div>`;
-    return `<div class="lv-s${b?' f':''}${cur?' cur':''}" data-lvedit="${k}" title="Click to type a brawler">${b?bimg(b,'lv-si'):'<span class="lv-q">?</span>'}<span class="lv-n">${n}</span>${b?`<b>${esc(b)}</b>`:cur?'<b class="lv-now">picking… <small>click to type</small></b>':'<b class="lv-e">–</b>'}</div>`};
-  const bans=side=>`<div class="lv-bans">${LV.bans[side].map((b,i)=>{const k='b'+side+i;if(LVED===k)return `<span class="lv-bed">${ed(k,'Ban…',bl)}</span>`;return b?`<span class="lv-b" data-lvedit="${k}" title="${esc(b)} · click to change">${bimg(b,'lv-bi')}</span>`:`<span class="lv-b0${N&&N.k==='ban'&&N.s===side&&N.i===i?' cur':''}" data-lvedit="${k}" title="Click to type a ban">+</span>`}).join('')}</div>`;
-  const tname=(side,t)=>LVED===side?ed(side,'Type a team…',T.filter(x=>x!==(side==='us'?LV.rival:LV.us))):`<b class="lv-tn" data-lvedit="${side}" title="Click to change the team">${esc(t)} <i>✎</i></b>`;
-  const team=(t,side)=>`<div class="lv-team ${side}"><div class="lv-th">${logo(t,'lv-lg')}<div>${tname(side==='us'?'us':'rival',t)}<small>${(LV.first==='us')===(side==='us')?'1st pick':'last pick'}</small></div></div><small class="lv-lab">Bans</small>${bans(side)}<small class="lv-lab">Picks</small>${lvOrd()[side].map(n=>slot(n,side)).join('')}</div>`;
-  const strip=[1,2,3,4,5,6].map(n=>`<span class="lv-o ${O.us.includes(n)?'us':'th'}${LV.picks[n-1]?' d':''}${N&&N.k==='pick'&&N.n===n?' cur':''}">${n}</span>`).join('');
-  const row=(x,i,btn)=>`<div class="u-row lv-r"><span class="u-rk">${i+1}</span>${bimg(x.b,'u-ic')}<div class="u-nm"><b>${esc(x.b)}</b><span class="lv-why">${x.why.map(w=>`<i style="color:${col(w[1])}">${esc(w[0])}</i>`).join('')||'<i>few sets</i>'}</span></div><div class="lv-sc"><b>${Math.round(100*x.sc)}</b><span><i style="width:${Math.max(4,Math.min(100,(x.sc-.3)*250))}%"></i></span></div>${btn&&ourTurn?`<button type="button" class="lv-pick" data-lvput="${esc(x.b)}">${isBan?'Ban':'Pick'}</button>`:'<span></span>'}</div>`;
-  const prow=(x,i)=>`<div class="u-row lv-r2"><span class="u-rk">${i+1}</span>${bimg(x.b,'u-ic')}<div class="u-nm"><b>${esc(x.b)}</b></div><div class="u-wr"><b style="color:#c4b5fd">${pc(x.p)}%</b><span><i style="width:${pc(x.p)}%;background:#a855f7"></i></span></div>${!ourTurn&&N?`<button type="button" class="lv-pick alt" data-lvput="${esc(x.b)}">${isBan?'Ban':'Pick'}</button>`:'<span></span>'}</div>`;
-  const leftT=!N?'Draft complete':isBan?(ourTurn?'✦ Best bans for you':'✦ What you would ban'):(ourTurn?'✦ Best picks for you now':'✦ Your best picks (after their pick)');
-  const leftS=isBan?`what ${esc(LV.rival)} plays (on ${esc(LV.map)} ×3, tournament ×2) and what is strong on the map`:`${thP.length?'vs their '+thP.join(' + ')+' · ':''}on ${esc(LV.map)}${usP.length?' · with your '+usP.join(' + '):''} · tournament sets count double`;
-  const tip=(()=>{if(isBan||!tp||!tp.length||!ourTurn)return '';const c=mine.map(x=>({b:x.b,e:(D.VS[x.b]||{})[tp[0].b]})).filter(x=>x.e&&x.e.n>=4).sort((a,b)=>b.e.w/b.e.n-a.e.w/a.e.n)[0];return c?`<div class="lv-tip">Of your top picks, <b>${esc(c.b)}</b> does best against their likely <b>${esc(tp[0].b)}</b> (${pc(c.e.w/c.e.n)}% in ${Math.round(c.e.n)} sets, tournament ×2).</div>`:''})();
-  const right=isBan?`<section class="u-panel"><header><span class="u-hd">${logo(LV.rival,'l20')} They will probably ban</span><small>${tb.T?`from the saved drafts of ${esc(LV.rival)} (on ${esc(LV.map)} ×3)`:'no saved drafts of this team yet'}</small></header>${tb.E.map(prow).join('')||'<p class="msg u-none">No data</p>'}</section>`
-    :`<section class="u-panel"><header><span class="u-hd">${logo(LV.rival,'l20')} ${N&&!ourTurn?'Their pick now':'Their next pick'} · most likely</span><small>${esc(LV.rival)} on ${esc(LV.map)} ×3 · tournament ×2 · what beats your picks</small></header>${(tp||[]).map(prow).join('')||'<p class="msg u-none">No data</p>'}${tip}</section>`;
-  return drSubHTML()+`<div class="lv">
-    <div class="lv-board">${team(LV.us,'us')}<div class="lv-mid"><span class="lv-live">● LIVE</span>
-      <button type="button" class="lv-coinb" data-lvflip title="Click to change who has the 1st pick">${LV.first==='us'?'◀ ':''}${coinI(true,'lv-coinbig')}${LV.first==='us'?'':' ▶'}<small>1st pick · click to swap</small></button>
-      ${LVED==='map'?`<div class="lv-mapEd">${ed('map','Type a map…',maps)}</div>`:`<button type="button" class="lv-mapb" data-lvedit="map" title="Click to change the map">${mimg(LV.map,'lv-map')}<span>${esc(LV.map||'Choose a map')} ✎</span></button>`}
-      <div class="lv-strip">${strip}</div><span class="lv-step">${step}</span>
-      <div class="lv-act"><button type="button" class="btn quiet" data-lvundo${LV.hist.length?'':' disabled'}>↶ Undo</button><button type="button" class="btn quiet" data-lvnew>New set</button><button type="button" class="btn" data-lvsave${LV.picks.some(Boolean)?'':' disabled'}>Save as draft</button></div></div>${team(LV.rival,'them')}</div>
-    ${N?`<div class="lv-grid"><section class="u-panel"><header><span class="u-hd">${leftT}</span><small>${leftS}</small></header>${mine.map((x,i)=>row(x,i,1)).join('')||'<p class="msg u-none">No data</p>'}</section>${right}</div>`:''}
-    <section class="u-panel lv-all"><header><span class="u-hd">All brawlers</span><small>click one to put it in the next slot${N?` (${N.k==='ban'?'ban of '+esc(N.s==='us'?LV.us:LV.rival):'pick '+N.n})`:''} · click a filled slot to clear it <input class="dr-input" id="lvQ" placeholder="Search…" autocomplete="off" value="${esc(LV.q)}" style="width:170px;padding:5px 10px;margin-left:8px"></small></header>
-      <div class="lv-pool">${drNames().map(n=>`<button type="button" class="lv-p${used.has(n)?' x':''}" data-lvput="${esc(n)}" data-nm="${esc(n)}" title="${esc(n)}"${used.has(n)?' disabled':''}>${bimg(n,'lv-pi')||`<span>${esc(n)}</span>`}</button>`).join('')}</div></section></div>`}
 // typing a brawler in a box: the active slot of the editor, the current box of Practice vs bot
 function tyMatch(v,used){v=String(v||'').trim().toUpperCase();if(!v)return '';const L=drNames().filter(n=>!used||!used.has(mkey(n)));return L.find(x=>x===v)||L.find(x=>x.startsWith(v))||L.find(x=>x.includes(v))||''}
 function tyApply(i){const k=i.dataset.tyk;if(k==='ds'){const u=DS.d?drUsedMap(DS.d):{},m=tyMatch(i.value,new Set(Object.keys(u).filter(x=>!(DS.phase==='bans'&&DS.myBans.map(mkey).includes(x)))));if(!m){i.classList.add('bad');return}dsClick(m);return}
   const m=tyMatch(i.value,null);if(!m){i.classList.add('bad');return}drAssign(k,m);drRender()}
 function tyMount(el){if(!document.getElementById('tyDL')){const d=document.createElement('datalist');d.id='tyDL';d.innerHTML=drNames().map(n=>`<option value="${esc(n)}">`).join('');document.body.appendChild(d)}
-  if(!DR.sim&&!DR.live&&!DR.sug&&DR.mode==='grid'&&DR.active){const sl=el.querySelector(`[data-slot="${CSS.escape(DR.active)}"]`);if(sl&&!sl.querySelector('.tyIn')){const i=document.createElement('input');i.className='dr-input tyIn';i.dataset.tyk=DR.active;i.setAttribute('list','tyDL');i.autocomplete='off';i.placeholder='Type…';sl.classList.add('tyOn');sl.appendChild(i)}}
   const f=el.querySelector('.tyIn');if(f&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type!=='checkbox'&&!document.activeElement.classList.contains('tyIn')))setTimeout(()=>f.focus({preventScroll:true}),0)}
 function simHTML(){const teams=dsTeams(),maps=dsMaps();
   const opt=(L,v,ph)=>`<option value="">${ph}</option>`+L.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
@@ -8276,7 +8004,7 @@ function build(newDs,isCustom){
       FULL=newDs;ds=f;custom=isCustom;applyTeamMeta(FULL);
       M=Engine.buildModel(noSh(ds),{lamT:LAM_T,lamTM:LAM_TM,boots:0});M.pending=true;VAL=null;
       DESC=Engine.describe(noSh(ds),M);
-      setup();syncFilterUI();updateSheetInfo();setStatus('');render();deferModel(my);shTick();if(view==='worlds')renderWB();try{warmCaches()}catch(e){}
+      setup();syncFilterUI();updateSheetInfo();setStatus('');render();deferModel(my);if(view==='worlds')renderWB();try{warmCaches()}catch(e){}
     }catch(err){setStatus('The model could not be calculated: '+err.message,true)}
     busy=false;
   },30);
@@ -8284,6 +8012,8 @@ function build(newDs,isCustom){
 function render(){
   if(!M)return;
   if(view==='bal')renderBal();
+  // Dec 2026: the Draft tab opened straight (saved view) waits for the data, then draws here
+  if((view==='draft'||view==='suggest')&&DR.wait){DR.wait=false;drRender()}
   $('h2hpanel').hidden=true;
   const D=M.D;
   document.querySelectorAll('.chip[data-map]').forEach(c=>c.setAttribute('aria-pressed',sel.maps.includes(c.dataset.map)?'true':'false'));
@@ -8453,7 +8183,7 @@ function renderBal(){
   const banChips=o=>top(o).map(([b,c])=>`<span class="bal-pill" title="${esc(b)}: ${c} of ${AL.n} drafts">${bimg(b,'bi')||esc(b)} <b>${c}</b><small>/${AL.n}</small></span>`).join('')||'<span class="msg">–</span>';
   let bansH;
   if(isL){
-    bansH=`${bsec('bansL',`Bans in saved drafts`,'')}${AL.n?`<p class="msg" style="margin:0 0 6px"><b>${AL.n}</b> saved draft${AL.n===1?'':'s'} (latest ${fmtDate(AL.last)})${AL.n<5?' <span class="flag">low data</span>':''}. A ban is counted once per team and draft.</p><div class="bal-pills"><div><span class="lbl">Most banned brawlers</span>${banChips(AL.b)}</div><div></div></div>`:'<p class="msg">No saved drafts yet. Drafts saved in the Draft tab (DRAFTS sheet) will show real bans here.</p>'}`;
+    bansH=`${bsec('bansL',`Bans in saved drafts`,'')}${AL.n?`<p class="msg" style="margin:0 0 6px"><b>${AL.n}</b> saved draft${AL.n===1?'':'s'} (latest ${fmtDate(AL.last)})${AL.n<5?' <span class="flag">low data</span>':''}. A ban is counted once per team and draft.</p><div class="bal-pills"><div><span class="lbl">Most banned brawlers</span>${banChips(AL.b)}</div><div></div></div>`:'<p class="msg">No saved drafts yet. Bans set in Match Selector will show here.</p>'}`;
   }else{
     const OPP=balOpp&&balOpp!==balTeam&&teams.includes(balOpp)?balOpp:'';
     const FL=balFlt();
@@ -8475,7 +8205,7 @@ function renderBal(){
       <p class="msg" style="margin:6px 0 10px;font-size:12px">A ban can belong to several types at once, so the shares do not add up to 100%. Rival and own data are only available when the rival is a team with sets in the data.</p>
       <div class="bal-wrap"><table class="rank fit bal-tbl"><thead><tr><th>Since</th><th class="num">Drafts</th><th class="num">Bans</th><th class="num">Meta</th><th class="num">Rival</th><th class="num">Own</th><th>Most banned</th></tr></thead><tbody>${prow}</tbody></table></div>`;
     }else if(FA&&AL.n)prof=`<p class="msg" style="margin:0 0 6px">No saved draft of ${esc(balTeam)} matches this filter (${AL.n} saved in total).</p>`;
-    else prof=`<p class="msg" style="margin:0 0 6px">No saved drafts for ${esc(balTeam)} yet. Drafts saved in the Draft tab (DRAFTS sheet) will show real bans here.</p>`;
+    else prof=`<p class="msg" style="margin:0 0 6px">No saved drafts for ${esc(balTeam)} yet. Bans set in Match Selector will show here.</p>`;
     const oside=FL.side==='first'?'last':FL.side==='last'?'first':'',E1=balExpect(balTeam,OPP,C,FL,FL.side),E2=OPP?balExpect(OPP,balTeam,C,FL,oside):null;
     const lab=v=>v>=65?['Very likely','d']:v>=40?['Likely','d']:['Possible','z'];
     const erows=(E,me)=>E.out.map(x=>{const l=lab(x.sc);return `<tr><td class="ic"><span class="bnc">${bimg(x.b,'bi')||''}<span class="bnm">${esc(x.b)}</span></span></td><td class="num"><span class="bal-sbar"><i style="width:${Math.round(Math.min(100,x.sc))}%"></i></span> ${Math.round(x.sc)}</td><td class="num">${E.hasH?x.hab+'/'+E.HN:'–'}</td><td class="num">${E.hasR?balPct(x.orr):'–'}</td><td class="num">${balPct(x.lr)}</td><td class="num">${E.trN>=8?balPct(x.tr):'–'}</td><td class="bal-ex ${l[1]}">${l[0]}</td></tr>`}).join('');
@@ -8826,7 +8556,6 @@ function sgCols(p){const h=x=>{x=x.replace('#','');return [0,2,4].map(i=>parseIn
   const L=[p.c1,mix(p.c1,p.base,.3),mix(p.c1,p.base,.55),p.base];
   return {TP:L.map(c=>`linear-gradient(135deg,${lt(c,.45)},${c})`),FA:L.map(c=>`linear-gradient(180deg,${lt(c,.2)} 0%,${c} 45%,${dk(c,.65)} 100%)`),FB:L.map(c=>`linear-gradient(180deg,${dk(c,.15)} 0%,${dk(c,.5)} 55%,${dk(c,.8)} 100%)`),
     PC:[p.hi,p.dark?lt(L[1],.35):L[1],p.dark?lt(L[2],.35):L[2],p.ink],RING:[L[0],L[1],L[2],p.line3]}}
-function shBanOf(s,i){if(DR.banshot){const k=(s==='b'?0:3)+i;return DR.banshot.bans[DR.banshot.flip?(k+3)%6:k]||null}const it=DR.shot&&SHOT.list.find(x=>x.id===DR.shot);return it?it.bans[(s==='b'?0:3)+i]||null:null}
 function sgSrc(w){ // w: 'p' = selected period, 'a' = all data (same game type)
   if(SGC.ds!==ds||SGC.full!==FULL){SGC.ds=ds;SGC.full=FULL;SGC.nosh=null;SGC.src={p:{own:{},meta:{}},a:{own:{},meta:{}}}}
   if(w==='p')return {ds:SGC.nosh||(SGC.nosh=noSh(ds)),c:SGC.src.p};
@@ -8961,153 +8690,12 @@ function shBanFeat(img,i,G){const H=G.H,x=G.cx+SH_DX[i]*H,y=G.top+.957*H,x0=x-.0
 function shDist(a,b){const fa=shUnB64(a.f),fb=shUnB64(b.f),ma=shUnB64(a.m),mb=shUnB64(b.m);let s=0,n=0;
   for(let k=0;k<ma.length;k++){if(!ma[k]||!mb[k])continue;n++;s+=Math.abs(fa[k*3]-fb[k*3])+Math.abs(fa[k*3+1]-fb[k*3+1])+Math.abs(fa[k*3+2]-fb[k*3+2])}
   return n<40?999:s/n/3}
-function shRecognise(ft){let best=null,bd=999;for(const e of SHOT.lib){const d=shDist(ft,e);if(d<bd){bd=d;best=e}}return bd<25&&best?best.b:''}
-function shThresh(c){const g=c.getContext('2d'),im=g.getImageData(0,0,c.width,c.height),d=im.data;
-  for(let k=0;k<d.length;k+=4){const v=Math.min(d[k],d[k+1],d[k+2])>195?0:255;d[k]=d[k+1]=d[k+2]=v;d[k+3]=255}g.putImageData(im,0,0);
-  const p=Math.round(c.height*.4),o=shCanvas(c.width+2*p,c.height+2*p),og=o.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,o.width,o.height);og.drawImage(c,p,p);return o}
-function shOCRLoad(){if(SHOT.ocr)return SHOT.ocr;
-  SHOT.ocr=new Promise((res,rej)=>{const go=()=>window.Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0',gzip:true})
-      .then(async w=>{await w.setParameters({tessedit_pageseg_mode:'7'});res(w)}).catch(rej);
-    if(window.Tesseract)return go();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=go;s.onerror=()=>rej(new Error('the text reader could not be loaded (check the internet connection)'));document.head.appendChild(s)});
-  SHOT.ocr.catch(()=>{SHOT.ocr=null});return SHOT.ocr}
-async function shRead(file){
-  const img=await createImageBitmap(file);
-  if(img.width<img.height*1.2||img.height<300)throw new Error('this does not look like an end-of-game screen (the picture must be landscape and not too small)');
-  const G=shGeom(img),H=G.H,cx=G.cx,T=G.top;
-  if(!G.ok)throw new Error('the 6 bans were not found in this picture (it must be the Victory / Defeat screen with the bans at the bottom)');
-  const W0=await shOCRLoad(),txt=async c=>{const r=await W0.recognize(c);return String(r.data.text||'').replace(/\s+/g,' ').trim()};
-  const names=[];for(const nx of SH_NX){const c=shCrop(img,cx+nx*H-.125*H,T+.452*H,cx+nx*H+.125*H,T+.492*H);names.push(await txt(shThresh(shCrop(c,0,0,c.width,c.height,c.width*2,c.height*2))))}
-  const mc=shCrop(img,cx-.04*H,T+.05*H,cx+.2*H,T+.1*H),mapTxt=await txt(shThresh(shCrop(mc,0,0,mc.width,mc.height,mc.width*2,mc.height*2)));
-  const tl=shCrop(img,cx-.78*H,T+.005*H,cx-.5*H,T+.07*H,40,20).getContext('2d').getImageData(0,0,40,20).data;let r=0,b=0;for(let k=0;k<tl.length;k+=4){if(tl[k+2]>tl[k]+50)b++;else if(tl[k]>tl[k+2]+50&&tl[k+1]<120)r++}
-  const bans=SH_DX.map((_,i)=>shBanFeat(img,i,G));
-  // a ban icon must sit on the red "no" sign: check the sign is there
-  const okSign=SH_DX.map(dx=>{const x=cx+dx*H,y=T+.957*H,c=shCrop(img,x-.022*H,y-.022*H,x+.022*H,y+.022*H,12,12).getContext('2d').getImageData(0,0,12,12).data;let n=0;for(let k=0;k<c.length;k+=4)if(c[k]>180&&c[k+1]<80&&c[k+2]<80)n++;return n>=8});
-  if(okSign.filter(Boolean).length<4)throw new Error('the 6 bans were not found in this picture (it must be the Victory / Defeat screen with the bans at the bottom)');
-  img.close&&img.close();
-  return {names,mapTxt,res:r>b*.6?'L':'W',bans}}
-function shLev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);
-  for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
-function shNameIdx(){const F=FULL;if(!F||!F.names)return [];const k=Object.keys(F.names).length;if(_shNK===k&&_shNI)return _shNI;_shNK=k;_shNI=Object.entries(F.names).map(([t,n])=>[t,shNorm(n)]).filter(x=>x[1].length>=3);return _shNI}
-function shTagsFor(name){const q=shNorm(name);const o=[];if(q.length>=3)for(const [t,n] of shNameIdx()){const s=1-shLev(q,n)/Math.max(q.length,n.length);if(s>=.7)o.push([t,s])}
-  // the name cannot be read (other alphabets): use the team prefix before the '|', e.g. 'TE | ...'
-  if(!o.length){const m=/^\s*([A-Za-z0-9]{2,5})\s*[|lI1!\]\[]/.exec(String(name||''));if(m){const pf=m[1].toUpperCase();for(const [t,n] of shPrefIdx())if(n===pf)o.push([t,.6])}}
-  return o.sort((a,b)=>b[1]-a[1]).slice(0,o[0]&&o[0][1]>=.7?6:40)}
-function shPrefIdx(){const F=FULL;if(!F||!F.names)return [];const k=Object.keys(F.names).length;if(_shPK===k&&_shPI)return _shPI;_shPK=k;
-  _shPI=Object.entries(F.names).map(([t,n])=>{const m=/^\s*([^|]{2,5})\s*\|/.exec(String(n||''));return [t,m?m[1].trim().toUpperCase():'']}).filter(x=>x[1]);return _shPI}
-function shMapOf(txt){let best='',bs=0;for(const [,ms] of (MODELIST||[]))for(const m of ms){const s=shSim(txt,m);if(s>bs){bs=s;best=m}}
-  if(!best){const all=[...new Set(((FULL&&FULL.matches)||[]).slice(-3000).map(m=>m.m))];for(const m of all){const s=shSim(txt,m);if(s>bs){bs=s;best=m}}}
-  return bs>=.7?best:''}
-function shTzOff(tz,ms){try{const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms)),g=t=>+p.find(x=>x.type===t).value;
-  return Date.UTC(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'))-ms}catch(e){return 0}}
-function shSetDist(m,ft){if(!ft||m.t==null)return 1e12;let d=m.d;if(m.t<5*3600){const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+1);d=x.toISOString().slice(0,10)}
-  const base=Date.parse(d+'T00:00:00Z')+m.t*1000;let best=1e12;for(const tz of Object.values(SH_TZ)){const u=base-shTzOff(tz,base);best=Math.min(best,Math.abs(ft-u))}return best}
-function shSavedDraft(m){const pk=shPicks(m);return drAll().find(d=>d.date===m.d&&mkey(d.map)===mkey(m.m)&&d.picks.filter(Boolean).map(mkey).sort().join(',')===pk)||null}
-function shSavedSet(m){const pk=shPicks(m);return drAll().some(d=>d.date===m.d&&mkey(d.map)===mkey(m.m)&&d.picks.filter(Boolean).map(mkey).sort().join(',')===pk)}
-function shCandidates(it){const F=FULL;if(!F||!F.matches)return [];const L=it.names.slice(0,3).map(shTagsFor),R=it.names.slice(3).map(shTagsFor);
-  // per team: names that match a player of the set (st), names that only match by team prefix (pf), names that cannot be read (un)
-  const side=(cs,tags)=>{let st=0,pf=0,un=0,sc=0;for(const c of cs){let b=0;for(const [t,s] of c)if(tags.includes(t))b=Math.max(b,s);sc+=b;if(b>=.7)st++;else if(b>0)pf++;if(!c.length||c[0][1]<.7)un++}return {st,pf,un,sc}};
-  const good=(x,y)=>x.st+y.st>=4||(x.st>=2&&(y.st+y.pf>=2||(y.un===3&&x.st===3)))||(y.st>=2&&(x.st+x.pf>=2||(x.un===3&&y.st===3)));
-  const fair=(x,y)=>Math.max(x.st,y.st)>=1&&x.st+y.st+.5*(x.pf+y.pf)>=2;
-  const out=[],cut=Date.now()-21*864e5;
-  for(const m of F.matches){if(m.sh||!m.ta||!m.tb)continue;if(it.map&&m.m!==it.map)continue;if(Date.parse(m.d)<cut)continue;
-    const la=side(L,m.ta),rb=side(R,m.tb),lb=side(L,m.tb),ra=side(R,m.ta),gA=good(la,rb),gB=good(lb,ra),sA=la.sc+rb.sc,sB=lb.sc+ra.sc;
-    const left=gA!==gB?(gA?'a':'b'):(sA>=sB?'a':'b'),ok=gA||gB;if(!ok&&!fair(la,rb)&&!fair(lb,ra))continue;
-    const tw=left==='a'?(m.w||0):(m.l||0),tl=left==='a'?(m.l||0):(m.w||0),fit=!it.res||(it.res==='W'?tw>0:tl>0);
-    out.push({m,left,score:Math.max(sA,sB),ok,fit,dist:shSetDist(m,it.ft)})}
-  return out}
-function shMatchAll(){if(!FULL)return false;let ch=false;const used=new Set(SHOT.list.filter(x=>x.set).map(x=>x.set));
-  for(const it of SHOT.list){if(it.set&&!shFindSet(it.set)){used.delete(it.set);it.set=null;it.st='wait';ch=true}
-    // linked by the page (not by you) to a set whose players are not the ones in the picture: link again
-    else if(it.set&&it.pick!==it.set&&!shOkC(it).some(c=>shSetKey(c.m)===it.set)){used.delete(it.set);it.set=null;it.st='wait';it.check=0;if(DR.shot===it.id)DR.shot='';ch=true}}
-  for(const it of SHOT.list.slice().sort((a,b)=>a.ft-b.ft)){if(it.set)continue;
-    const CA=shOkC(it),C=CA.filter(c=>!shSavedSet(c.m));
-    if(!C.length){const sv=CA.filter(c=>c.dist<=75*60e3||Date.now()-it.ft>2*3600e3).sort((a,b)=>a.dist-b.dist).map(c=>shSavedDraft(c.m)).find(Boolean);
-      if(sv){const tx=fmtDate(sv.date)+' · '+(sv.blue||'?')+' vs '+(sv.red||'?')+' · '+sv.map;if(it.st!=='saved'||it.savedTxt!==tx){it.st='saved';it.savedTxt=tx;ch=true}}
-      else if(it.st!=='wait'){it.st='wait';ch=true}continue}
-    // the same set as an earlier picture (same game set, other game): same names and same bans
-    const near=C.filter(c=>c.dist<=75*60e3).sort((a,b)=>(b.fit-a.fit)||a.dist-b.dist||b.score-a.score);
-    let pick=it.pick?null:near.find(c=>!used.has(shSetKey(c.m)))||near.find(c=>SHOT.list.some(o=>o!==it&&o.set===shSetKey(c.m)&&shSameBans(o,it)));
-    // a picture copied or downloaded later (its time is hours after the sets): only when one set clearly fits
-    if(!pick&&!it.pick){const late=C.filter(c=>c.fit&&!used.has(shSetKey(c.m))&&shSetGap(c.m,it.ft)>3*3600e3);const best=late.length?Math.max(...late.map(c=>c.score)):0,top=late.filter(c=>c.score>=best-.3);
-      if(top.length===1&&late.length===C.filter(c=>c.fit&&!used.has(shSetKey(c.m))).length){pick=top[0];it.check=1}}
-    if(it.pick){const c=C.find(c=>shSetKey(c.m)===it.pick)||shCandidates(it).find(c=>shSetKey(c.m)===it.pick);const m=shFindSet(it.pick);if(c)pick=c;else if(m)pick={m,left:'a',score:0,fit:true}}
-    if(!pick){const op=C.filter(c=>!used.has(shSetKey(c.m))).sort((a,b)=>a.m.d<b.m.d?1:a.m.d>b.m.d?-1:b.m.t-a.m.t).slice(0,6).map(c=>shSetKey(c.m)+'§'+c.left);const ok=JSON.stringify(op);
-      if(it.st!=='wait'||JSON.stringify(it.opts||[])!==ok){it.st='wait';it.opts=op;ch=true}continue}
-    it.set=shSetKey(pick.m);it.left=pick.left;it.st='ready';it.opts=null;used.add(it.set);ch=true}
-  if(ch)shSave();return ch}
-function shSameBans(a,b){let n=0;for(let i=0;i<6;i++)if(a.bans[i]&&b.bans[i]&&shDist(a.bans[i],b.bans[i])<25)n++;return n>=4}
-function shDone(it,m){if(!m)return false;return Math.max(m.w||0,m.l||0)>=2||Date.now()-it.ft>40*60e3}
-function shFindSet(key){return ((FULL&&FULL.matches)||[]).find(m=>!m.sh&&shSetKey(m)===key)||null}
-function shTick(){try{const k=FULL?FULL.matches.length+'|'+SHOT.list.length:'';if(k===SHOT.key)return;SHOT.key=k;if(shMatchAll()&&(view==='draft'))drRender()}catch(e){}}
 // ---- adding pictures
 // the time in the file name, if it has one (it survives copies and downloads, the file date does not)
-function shNameTime(n){const m=/(20\d\d)[-._ ]?(\d\d)[-._ ]?(\d\d)\D{0,4}(\d\d)[-._:h ]?(\d\d)(?:[-._:m ]?(\d\d))?/.exec(String(n||''));if(!m)return 0;
-  const t=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime();return t>Date.parse('2026-01-01')&&t<=Date.now()+60e3&&+m[4]<24&&+m[5]<60?t:0}
-async function shAdd(files){files=[...files].filter(f=>/^image\//.test(f.type));if(!files.length)return;
-  SHOT.busy+=files.length;SHOT.msg='Reading '+plural(files.length,'picture')+'… (the first time the text reader takes a few seconds to load)';drRender();
-  let ok=0,bad=[],dup=0;
-  for(const f of files){try{const r=await shRead(f),mp=shMapOf(r.mapTxt),ft=f.lastModified||Date.now();
-      const same=SHOT.list.find(o=>Math.abs(o.ft-ft)<90e3&&o.names.every((n,i)=>shSim(n,r.names[i])>=.8)&&o.bans.every((b,i)=>r.bans[i]&&shDist(b,r.bans[i])<15));
-      if(same){dup++;SHOT.busy--;continue}
-      SHOT.list.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ft:shNameTime(f.name)||ft,added:Date.now(),names:r.names,map:mp,mapTxt:r.mapTxt,res:r.res,bans:r.bans,st:'wait'});ok++}
-    catch(e){bad.push((f.name||'picture')+': '+(e&&e.message||e))}
-    SHOT.busy--}
-  shSave();SHOT.key='';shMatchAll();
-  const sv=SHOT.list.filter(x=>x.st==='saved'&&Date.now()-x.added<60e3).length;
-  SHOT.msg=(ok?plural(ok,'picture')+' read. ':'')+(dup?(dup===1?'1 picture was':dup+' pictures were')+' already in the list, not added again. ':'')+(sv?(sv===1?'1 picture belongs':sv+' pictures belong')+' to a set that is already saved in Saved drafts. ':'')+(bad.length?'Could not read: '+bad.join(' · '):'');drRender()}
 // ---- opening a set in the editor
 function shBr(n){const k=mkey(n);return drNames().find(x=>mkey(x)===k)||String(n).toUpperCase()}
-function shTeamName(label,names){if(label)return String(label).replace(/^ext:/,'');const pre={};names.forEach(n=>{const m=/^\s*([A-Z0-9]{2,5})\s*\|/i.exec(n);if(m)pre[m[1].toUpperCase()]=(pre[m[1].toUpperCase()]||0)+1});
-  const g=Object.entries(pre).sort((a,b)=>b[1]-a[1])[0];return g&&g[1]>=2?g[0]:(names[0]||'Unknown')}
-function shOpen(id){const it=SHOT.list.find(x=>x.id===id);if(!it)return;const m=it.set&&shFindSet(it.set);if(!m){DR.msg='That set is not in the data any more.';DR.bad=true;drRender();return}
-  const L=it.left==='a',d=drNew(),tL=L?m.ta:m.tb,tR=L?m.tb:m.ta,bL=L?m.ba:m.bb,bR=L?m.bb:m.ba;
-  d.date=m.d;d.map=m.m;d.mode=modeOfMap(m.m)||'';d.su='U';d.coin='blue';d.kind=m.ty==='tournament'?'tr':'';
-  // each pick under its player, in the order of the picture
-  const order=(names,tags,brs)=>{const o=[],usedT=new Set();names.forEach(n=>{const c=shTagsFor(n).find(([t])=>tags.includes(t)&&!usedT.has(t));if(c){usedT.add(c[0]);o.push(tags.indexOf(c[0]))}else o.push(-1)});
-    const rest=tags.map((t,i)=>usedT.has(t)?-1:i).filter(i=>i>=0),ix=o.map(x=>x>=0?x:(rest.length?rest.shift():-1));
-    return {b:ix.map(i=>i>=0?brs[i]||'':''),t:ix.map(i=>i>=0?tags[i]:'').filter(Boolean)}};
-  const oL=order(it.names.slice(0,3),tL||[],bL||[]),oR=order(it.names.slice(3),tR||[],bR||[]),pl=oL.b,pr=oR.b,pos=drPos('blue');
-  const team=(label,tags)=>label?String(label).replace(/^ext:/,''):tags.map(t=>(FULL.names&&FULL.names[t])||t).join(' / ');
-  d.blue=team(L?m.a:m.b,oL.t);d.red=team(L?m.b:m.a,oR.t);
-  pos[0].forEach((n,i)=>d.picks[n-1]=pl[i]?shBr(pl[i]):'');pos[1].forEach((n,i)=>d.picks[n-1]=pr[i]?shBr(pr[i]):'');
-  const all=SHOT.list.filter(x=>x.set===it.set);
-  for(let i=0;i<6;i++){let b='';for(const x of all){if(x.bans[i]){b=shRecognise(x.bans[i]);if(b)break}}const s=i<3?'b':'r';d.bans[s][i%3]=b?shBr(b):''}
-  if(m.y===1||m.y===0)d.winner=(m.y===1)===L?'blue':'red';
-  d.notes=(m.sc?'Set score '+(L?m.sc:m.sc.split('-').reverse().join('-'))+' (blue-red)':'');
-  DR.cur=d;DR.shot=it.id;DR.active='';DR.link=null;const miss=6-[...d.bans.b,...d.bans.r].filter(Boolean).length;
-  DR.msg='Filled from the screenshot and the API'+(it.check?' (the picture is old: check it is the right set)':'')+'. '+(miss?`${miss} ${miss===1?'ban is':'bans are'} not known yet (“Who is it?”): click the box and then the brawler, and the page will learn ${miss===1?'that icon':'those icons'}. `:'')+'If a ban is wrong, click its ✎ and then the right brawler. Check everything and press Save draft.';DR.bad=false;drRender();window.scrollTo({top:0,behavior:'smooth'})}
-function shAfterSave(d){if(DR.banshot){fsLearn(d);DR.banshot=null;DR.fsKey='';return}const id=DR.shot;if(!id)return;const it=SHOT.list.find(x=>x.id===id);DR.shot='';if(!it)return;const all=SHOT.list.filter(x=>x.set===it.set);
-  for(let i=0;i<6;i++){const b=(i<3?d.bans.b:d.bans.r)[i%3];if(!b)continue;for(const x of all){const f=x.bans[i];if(!f)continue;if(shRecognise(f)===b)continue;
-    SHOT.lib.push({b,f:f.f,m:f.m});const same=SHOT.lib.filter(e=>e.b===b);if(same.length>4)SHOT.lib.splice(SHOT.lib.indexOf(same[0]),1)}}
-  shLibSave();SHOT.list=SHOT.list.filter(x=>x.set!==it.set);shSave()}
-function shDel(id){const it=SHOT.list.find(x=>x.id===id);SHOT.list=SHOT.list.filter(x=>x!==it&&!(it&&it.set&&x.set===it.set&&x.st!=='ready'));if(DR.shot===id)DR.shot='';shSave();drRender()}
 // ---- what is shown
 // the sets this picture could be (same players, same map), newest first; the chosen one is selected
-function shSetSelHTML(it){const all=shCandidates(it).filter(c=>shSetKey(c.m)===it.set||!shSavedSet(c.m));
-  const srt=L=>L.sort((a,b)=>(b.fit-a.fit)||Math.round(b.score*2)-Math.round(a.score*2)||(a.m.d<b.m.d?1:a.m.d>b.m.d?-1:b.m.t-a.m.t));
-  if(it.set&&!all.some(c=>shSetKey(c.m)===it.set)){const m=shFindSet(it.set);if(m)all.push({m,left:it.left||'a',score:0,ok:true,fit:true})}
-  const G=srt(all.filter(c=>c.ok||shSetKey(c.m)===it.set)).slice(0,10),W=G.length?[]:srt(all.filter(c=>!c.ok)).slice(0,8);
-  if(!G.length&&!W.length)return '';const hm=t=>String(Math.floor(t/3600)%24).padStart(2,'0')+':'+String(Math.floor(t%3600/60)).padStart(2,'0');
-  const nm=t=>String((FULL.names&&FULL.names[t])||t).replace(/[\u200b-\u200f]/g,'').trim();
-  const opt=c=>{const k=shSetKey(c.m),sc=c.left==='a'?(c.m.sc||''):String(c.m.sc||'').split('-').reverse().join('-'),ot=c.left==='a'?c.m.tb:c.m.ta;
-    return `<option value="${esc(k)}"${k===it.set?' selected':''}>${esc(fmtDate(c.m.d))} ${hm(c.m.t)} · ${esc(sc)} · vs ${esc((ot||[]).map(nm).join(', '))}${c.fit?'':' · ✗ no '+(it.res==='W'?'win':'loss')+' in this set'}</option>`};
-  return `<label class="sh-sel" title="The set of this picture: only sets with these players on this map. The page picks it by the time of the picture; change it if it is wrong.">Set <select data-shsel="${it.id}">${it.set?'':`<option value="" selected>— choose (${G.length?plural(G.length,'set'):'no clear set'}) —</option>`}${G.map(opt).join('')}${W.length?`<optgroup label="Not a clear match (other players)">${W.map(opt).join('')}</optgroup>`:''}</select></label>`}
-function shBarHTML(){shMatchAll();
-  const groups=[],seen=new Set();for(const it of SHOT.list.slice().sort((a,b)=>b.ft-a.ft)){if(it.set){if(seen.has(it.set))continue;seen.add(it.set)}groups.push(it)}
-  const hm=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-  const tn=n=>{const m=/^\s*([^|]{1,6})\|/.exec(n||'');return m?m[1].trim():(n||'?')};
-  const tns=L=>{const c={};L.forEach(n=>{const m=/^\s*([A-Za-z0-9]{1,6})\s*\|/.exec(n||'');if(m){const k=m[1].toUpperCase();c[k]=(c[k]||0)+1}});const k=Object.keys(c).sort((a,b)=>c[b]-c[a]);return k.length?k.join('/'):tn(L[0])};
-  const row=it=>{const n=SHOT.list.filter(x=>x.set&&x.set===it.set).length,m=it.set&&shFindSet(it.set);
-    const sc=m?(it.left==='a'?(m.sc||''):String(m.sc||'').split('-').reverse().join('-')):'';
-    const st=it.st==='ready'&&!shDone(it,m)?`<span class="sh-st">set in progress ${esc(sc)} · it updates by itself</span><button type="button" class="btn quiet" data-shopen="${it.id}" title="The set is not over in the API yet: the score and the winner may change">Open anyway</button>`
-      :it.st==='ready'?`<span class="sh-st ok">ready${it.check?' · check the set':''}</span><button type="button" class="btn" data-shopen="${it.id}">Open</button>`
-      :it.st==='saved'?`<span class="sh-st dup" title="${esc(it.savedTxt||'')}">already saved as a draft (${esc(it.savedTxt||'')}) · you can remove it</span>`:`<span class="sh-st">${shOkC(it).length?'choose the set':'waiting for the game in the API…'}</span>`;
-    const sel=it.st==='saved'?'':shSetSelHTML(it);
-    return `<div class="sh-it${it.id===DR.shot?' on':''}"><span class="sh-ics">${it.bans.map((b,i)=>`${i===3?'<i class="sh-vs">vs</i>':''}<img src="${b.ic}" alt="">`).join('')}</span><span class="sh-tx"><b title="Names read: ${esc(it.names.slice(0,3).join(', '))} vs ${esc(it.names.slice(3).join(', '))}">${esc(tns(it.names.slice(0,3)))} vs ${esc(tns(it.names.slice(3)))}</b><small>${hm(it.ft)} · ${esc(it.map||it.mapTxt||'map?')} · ${it.res==='W'?'Victory':'Defeat'}${n>1?' · '+n+' pictures of this set':''}${m?' · set '+esc(sc)+' at '+String(Math.floor(m.t/3600)%24).padStart(2,'0')+':'+String(Math.floor(m.t%3600/60)).padStart(2,'0'):''}</small></span>${sel}${st}<button type="button" class="btn quiet" data-shdel="${it.id}" title="Remove">✕</button></div>`};
-  return `<div class="sh-bar"><div class="sh-hd"><label class="btn"><input type="file" accept="image/*" multiple hidden id="shFile">📷 Add end-of-game screenshots</label><span class="msg">or paste one here (Ctrl+V). The picks, teams and set come from the API; the bans from the picture.</span>${SHOT.busy?'<span class="sh-st">reading…</span>':''}</div>
-    ${SHOT.msg?`<p class="msg" style="margin:6px 0 0">${esc(SHOT.msg)}</p>`:''}${groups.length?`<div class="sh-list">${groups.map(row).join('')}</div>`:''}</div>`}
-function shStripHTML(){const it=DR.shot&&SHOT.list.find(x=>x.id===DR.shot);if(!it)return '';
-  return `<div class="sh-strip"><span class="lbl">Bans in the screenshot</span><span class="sh-ics big">${it.bans.map((b,i)=>{const r=shRecognise(b);return `${i===3?'<i class="sh-vs">vs</i>':''}<span class="sh-ic${r?'':' new'}" title="${r?esc(r):'Not known yet: fill this ban by hand and the page will learn it'}"><img src="${b.ic}" alt=""><small>${r?esc(shBr(r)):'new'}</small></span>`}).join('')}</span></div>`}
 
 
 function lgRegOf(t){t=String(t||'').trim();if(!t)return '';const k0=(typeof ds!=='undefined'&&ds&&ds.matches?ds.matches.length:0);if(LGC.__k!==k0){for(const k in LGC)delete LGC[k];LGC.__k=k0}if(t in LGC)return LGC[t];let r='';
@@ -12655,7 +12243,7 @@ body{padding-bottom:50px}
   // [label, main section, Team Stats tab]
   const T=[['Team Stats','stats','stats','Brawlers, bans, players, comps and drafts of one team, two teams compared or several together'],['Match Selector','stats','match','Every scrim and match played, set by set, with bans, picks and player stats'],
            ['Next match','stats','scout','Everything to prepare the match of the week against one rival: set plan, bans, players and staff notes'],
-           ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Tournaments','stats','torneos','Matcherino tournaments of tracked players: bracket, teams, each team\'s path and prospects'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
+           ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Get draft suggestions or practise against a bot'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Tournaments','stats','torneos','Matcherino tournaments of tracked players: bracket, teams, each team\'s path and prospects'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
            ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (teams without recent sets, unknown maps…), each with a button to fix it'],['Data','datos','','Edit teams, players, maps, brawlers and more (only admins see this tab)','adm']];
   const VWNO=new Set(['Next match','Draft','Draft prep','Data check']);   // step 41: tabs to prepare matches or fix data, not for look-only accounts
   const bar=document.getElementById('sheetbar');if(!bar)return;
@@ -13697,39 +13285,6 @@ body{font-family:var(--body)!important;font-feature-settings:'tnum' 1,'cv11' 1}
 .bz-sp .bz-cp>div{font-size:13.5px;line-height:1.4}.bz-sp .bz-cp small{display:block;font-size:11.5px;line-height:1.45;color:#b4b1c7}
 .bz-sp .bz-cpc{width:22px!important;height:22px!important;vertical-align:-6px;margin-right:4px}
 @media (max-width:1400px){.bz-wrap{grid-template-columns:minmax(0,1fr)}.bz-sp:empty{display:none}.bz-sp{justify-content:center!important}}
-</style><style id="live">.lv{display:flex;flex-direction:column;gap:16px}
-.lv-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#121118;border:1px solid #2b2540;border-radius:16px;padding:12px 16px}
-.lv-live{color:#f87171;font-weight:800;letter-spacing:.1em;font-size:12px}.lv-chip{display:flex;align-items:center;gap:8px;background:#0d0c12;border:1px solid #2a2838;border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;color:#fff}
-.lv-cm{width:18px!important;height:24px!important;object-fit:cover;border-radius:3px}.lv-coin{width:20px!important;height:20px!important}
-.lv-step{margin-left:auto;font-size:14px;color:#cfcce0}.lv-step b{color:#facc15}.lv-act{display:flex;gap:6px}
-.lv-board{display:grid;grid-template-columns:1fr 260px 1fr;gap:16px;align-items:stretch}
-.lv-team{background:#121118;border:1px solid #24222f;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
-.lv-team.us{border-color:rgba(96,165,250,.45);background:linear-gradient(180deg,rgba(96,165,250,.08),#121118 40%)}.lv-team.them{border-color:rgba(248,113,113,.45);background:linear-gradient(180deg,rgba(248,113,113,.08),#121118 40%)}
-.lv-th{display:flex;align-items:center;gap:10px}.lv-th b{display:block;font-size:17px;color:#fff}.lv-th small{color:#a8a4c8;font-size:12px}.lv-th .lv-coin{margin-left:auto}.lv-lg{width:40px!important;height:40px!important;object-fit:contain}
-.lv-lab{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a78bfa;font-weight:700;margin-top:4px}
-.lv-bans{display:flex;gap:8px}.lv-b{position:relative;width:46px;height:46px;border-radius:10px;overflow:hidden;border:1px solid #f8717166}.lv-b:after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 46%,#f87171 47%,#f87171 53%,transparent 54%);opacity:.9}.lv-bi{width:100%!important;height:100%!important;filter:grayscale(.6)}
-.lv-s{display:flex;align-items:center;gap:12px;background:#0d0c12;border:1px solid #24222f;border-radius:12px;padding:8px 10px;min-height:64px;position:relative}
-.lv-s.cur{border:1.5px dashed #facc15;background:rgba(250,204,21,.05)}.lv-si{width:52px!important;height:52px!important;border-radius:10px}.lv-q{width:52px;height:52px;border-radius:10px;background:#1d1b27;display:flex;align-items:center;justify-content:center;color:#4a4660;font-size:22px;font-weight:800}
-.lv-n{position:absolute;left:4px;top:4px;font-size:10px;font-weight:800;background:#000a;color:#fff;border-radius:4px;padding:0 4px}.lv-s b{font-size:15px;color:#fff}.lv-now{color:#facc15!important}.lv-e{color:#4a4660!important}
-.lv-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#121118;border:1px solid #24222f;border-radius:16px;padding:14px}
-.lv-map{width:150px!important;height:210px!important;object-fit:cover;border-radius:12px}.lv-mid small{color:#8f8ba8;font-size:11px}
-.lv-strip{display:flex;gap:6px}.lv-o{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff;opacity:.35}.lv-o.us{background:#3b82f6}.lv-o.th{background:#ef4444}.lv-o.d{opacity:.7}.lv-o.cur{opacity:1;box-shadow:0 0 0 2px #facc15}
-.lv-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
-.lv-r{grid-template-columns:18px auto minmax(0,1fr) 90px 64px!important;height:68px!important}.lv-r2{grid-template-columns:18px auto minmax(0,1fr) 80px!important}
-.lv-why{display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}.lv-why i{font-style:normal;font-size:11.5px;font-weight:700}
-.lv-sc{text-align:right}.lv-sc b{font-size:18px;color:#fff}.lv-sc span{display:block;height:4px;background:#24222f;border-radius:3px;overflow:hidden;margin-top:5px}.lv-sc span i{display:block;height:100%;background:linear-gradient(90deg,#a855f7,#ec4899)}
-.lv-pick{background:#a855f7;border:0;color:#fff;font-weight:700;border-radius:999px;padding:7px 0;cursor:pointer}
-.lv-tip{margin:10px 16px 14px;padding:10px 12px;border-radius:10px;background:rgba(168,85,247,.10);border:1px solid rgba(168,85,247,.35);font-size:12.5px;color:#cfcce0}
-.lv-pool{display:flex;flex-wrap:wrap;gap:6px;padding:14px}.lv-pi{width:42px!important;height:42px!important;border-radius:8px}.lv-p.x{opacity:.18;filter:grayscale(1)}
-.lv-tab[aria-pressed="false"]{color:#f87171!important}
-.lv-f{display:flex;align-items:center;gap:6px}.lv-f small{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a78bfa;font-weight:700}.lv-sel{padding:6px 10px!important;max-width:220px}
-.lv-you{color:#facc15}.lv-done{color:#4ade80}
-.lv-b0{width:46px;height:46px;border-radius:10px;border:1px dashed #3b2a52;background:#0d0c12}.lv-b0.cur{border:1.5px dashed #facc15;background:rgba(250,204,21,.06)}
-.lv-b,.lv-s.f{cursor:pointer}.lv-b:hover,.lv-s.f:hover{outline:1px solid #f87171}
-.lv-r2{grid-template-columns:18px auto minmax(0,1fr) 80px 64px!important}
-.lv-pick.alt{background:transparent;border:1px solid #a855f7;color:#c4b5fd}
-.lv-p{background:none;border:0;padding:0;cursor:pointer;border-radius:8px}.lv-p:hover:not(:disabled){outline:2px solid #a855f7}.lv-p:disabled{cursor:default}.lv-p span{display:inline-block;font-size:10px;padding:4px;color:#cfcce0;width:42px;overflow:hidden}
-.lv-top .seg2 button{display:inline-flex;align-items:center;gap:6px}
 </style><style>.lv-top .lv-act{margin-left:0}.lv-top{row-gap:10px}</style><style id="rev115">
 .lv-mid{gap:12px!important;justify-content:flex-start!important;padding-top:16px!important}
 .lv-coinb{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:#0d0c12;border:1px solid #3b2a52;border-radius:14px;padding:8px 14px;color:#c4b5fd;font-weight:800;font-size:18px;cursor:pointer}
@@ -16033,7 +15588,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
     ['Next match','Prepare the match of the week: win chance, the plan for every set (maps fixed by the organisers, fearless), global bans, their brawlers and players, and staff notes.'],
     ['Tier List','A meta score from S to E for every brawler, plus Matchups and a Heatmap, from the drafts of the teams you choose.'],
     ['Team Predictor','Choose two teams and the maps of the series to see the win chance map by map and the most likely results.'],
-    ['Draft','Save the drafts we play, get pick suggestions while drafting, practise against a bot or follow a live draft.'],
+    ['Draft','Get pick and ban suggestions while drafting, or practise against a bot.'],
     ['Rosters','Who plays with whom in every region: trios playing together, new trios, roster changes and players we do not track yet.'],
     ['Tournaments','Matcherino tournaments of tracked players: the bracket, every team with its players, and the path of one team.'],
     ['Player Lab','Your lab: players with a profile similar to another one, and the best 3rd player for a duo. Only you see this tab.'],
@@ -16104,12 +15659,8 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#predview .cas-g5'),t:'Rivals and win rates',d:'Head to head, common rivals and the win rate of every team on these maps and modes.'},
       {opt:1,el:()=>$v('#h2hpanel'),t:'Head to head',d:'Every set between the two teams in the period, with players, bans and brawlers.'}],
     'Draft':[
-      {el:()=>{const b=$v('#draftview [data-vsub]');return b&&vis(b.parentElement)?b.parentElement:tabBtn('Draft')},t:'Four modes',d:'<b>Save Draft</b>, <b>Draft Suggestion</b>, <b>Practice vs bot</b> and <b>Live draft</b>. Click the Draft tab to choose one from its menu. A practice draft ends with a review: which picks were good and which had a better one free.'},
-      {el:()=>$v('#draftview .drb-l'),t:'Fill from a set',d:'Choose a day and a set of the API and the draft fills itself. Bans can be read from the end-of-game screenshot.'},
-      {el:()=>$v('#draftview .drb-bd'),t:'The draft',d:'Teams, bans, global bans, picks in order, map and winner. The win probability changes with every pick.'},
-      {el:()=>$v('#draftview .drb-dt'),t:'Save it',d:'Date, notes and type, then <b>Save draft</b>. <b>Next map</b> keeps the teams and the global bans.'},
-      {el:()=>$v('#draftview .drb-r'),t:'Brawlers',d:'Click a brawler to fill the next slot. Search, or sort by rarity or A–Z.'},
-      {el:()=>byHead(/^Saved drafts/i,'#draftview'),t:'Saved drafts',d:'Every draft saved by the team, by team, map and dates, and all teams by pick order.'}],
+      {el:()=>{const b=$v('#draftview [data-vsub]');return b&&vis(b.parentElement)?b.parentElement:tabBtn('Draft')},t:'Two modes',d:'<b>Draft Suggestion</b> and <b>Practice vs bot</b>. Click the Draft tab to choose one from its menu. A practice draft ends with a review: which picks were good and which had a better one free. The 1st pick, the order of the picks and the bans of a real set are set in <b>Match Selector</b>.'},
+      {el:()=>$v('#draftview .dr-stagewrap'),t:'The draft',d:'Teams, bans, picks and map. The suggestions and the win probability change with every pick.'}],
     'Rosters':[
       {el:()=>$v('#detail .rsb-kp'),t:'Four lists',d:'<b>Trios playing</b>, <b>New trios</b>, <b>Roster changes</b> and <b>Players discovered</b>. Click a box to see its list.'},
       {el:()=>$v('#detail .rs6-bar'),t:'Filters',d:'Search a player, then region, subregion, activity, type of games, minimum sets and kind of team.'},
@@ -17390,76 +16941,9 @@ html body #detail:not(#_a):not(#_b):not(#_c) :is(.mu-card,.hm-card){border-radiu
 html body #detail:not(#_a):not(#_b):not(#_c) :is(.mu-card,.hm-card)::before,html body #detail:not(#_a):not(#_b):not(#_c) :is(.mu-card,.hm-card)::after{display:none!important}
 </style><style id="redesign-draft">/* Draft option B (Hugo picked it, Dec 2026). Save draft: API sets left, the board centre (one column per team), brawlers right.
    All modes: flat blocks, square corners. Colours in the base purple palette so the theme engine recolours them. */
-html body #draftview:not(#_a):not(#_b):not(#_c) .panel :is(.dr-pk,.dr-sl,.dr-mapbtn,.dr-pool,.dr-pgrid,.dr-pb,.fs-row,.dr-tbtn,.dr-input,.btn){border-radius:0!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb{display:grid;grid-template-columns:270px minmax(0,1fr) 300px;gap:16px;align-items:start;margin-top:12px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb.nofs{grid-template-columns:minmax(0,1fr) 300px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb.nopool{grid-template-columns:270px minmax(0,1fr)}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb.nofs.nopool{grid-template-columns:1fr}
-html body #draftview:not(#_a):not(#_b):not(#_c) :is(.drb-l,.drb-r,.drb-bd,.drb-dt){background:#16151f;border:1px solid #24222f}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-c{display:flex;flex-direction:column;gap:16px;min-width:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-c>.dr-hd{margin:0}
-/* left: API sets, stacked */
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l{position:sticky;top:12px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-bar{background:transparent!important;border:0!important;padding:0!important;margin:0!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;border-bottom:1px solid #24222f}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd.fs-b{border-top:1px solid #24222f;border-bottom:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd>:is(select,input,.btn,label){width:100%;box-sizing:border-box;min-width:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-hd .msg{font-size:12px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-ttl{font-family:var(--display);font-size:18px;text-transform:uppercase}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-n{display:none}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-list{max-height:460px;gap:0;padding:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-row{grid-template-columns:minmax(0,1fr) auto!important;row-gap:2px;background:transparent!important;border:0!important;border-bottom:1px solid #24222f!important;padding:8px 12px!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-row.on{box-shadow:inset 3px 0 0 #a855f7}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-mp{grid-column:auto!important;text-align:right;font-size:12px;color:#a8a4c8}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-tm{text-align:left;min-width:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-tm small{display:none}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-st{display:block!important;text-align:right;font-size:11px;color:#a8a4c8}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-lib{font-size:11px;color:#a8a4c8}
-/* centre: the board */
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd{padding:16px;display:flex;flex-direction:column;gap:16px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-board{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:16px;align-items:start}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm{display:flex;flex-direction:column;gap:10px;min-width:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-tn{width:100%}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-tbtn{width:100%;min-height:44px;justify-content:center}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-ln{display:flex;align-items:center;gap:8px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-ln>.lbl{width:52px;flex:none;margin:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm.blue .drb-ln>.lbl{color:#a855f7}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm.red .drb-ln>.lbl{color:#f87171}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-bans{flex-direction:row;justify-content:flex-start;gap:6px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl{width:56px!important;min-height:56px;padding:3px!important;background:#13121b!important;border:1px dashed #3a3850!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl.fill{border-style:solid!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl.act{border:1px solid #a855f7!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl .bi.lg{width:34px!important;height:34px!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl small{font-size:9px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl b{font-size:9px;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-picks{display:flex!important;flex-direction:column;gap:8px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk{min-height:0!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:12px;padding:8px 12px 8px 40px!important;background:#13121b!important;border:1px solid #24222f!important;align-self:stretch}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk.act{border-color:#a855f7!important;box-shadow:inset 3px 0 0 #a855f7}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm.red .dr-pk.act{border-color:#f87171!important;box-shadow:inset 3px 0 0 #f87171}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .bi.lg,html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .ph0{width:56px!important;height:56px!important;flex:none}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .dr-pn{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:13px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk .dr-next{position:absolute;right:8px;top:8px;left:auto}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-pk>b{font-size:13px;text-align:left}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid{display:flex;flex-direction:column;align-items:center;gap:10px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid>.lbl{margin:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-coins{display:flex;gap:6px;justify-content:center}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-coin img{width:40px;height:40px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-center{width:100%}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-mid .dr-mapbtn{background:#13121b!important;border:1px dashed #3a3850!important;min-height:180px;justify-content:center}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd .wp,html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd>:last-child{border-radius:0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-dt{padding:16px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-dt .dr-below{margin:0;padding:0;border:0}
-/* right: brawlers in a column, like Draft prep */
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pool{background:transparent!important;border:0!important;margin:0!important;padding:12px!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh{display:flex;flex-direction:column;align-items:stretch;gap:8px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh>b{font-family:var(--display);font-size:18px;text-transform:uppercase}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh .msg{font-size:12px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;margin:8px 0}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pgrid{grid-auto-flow:row!important;grid-template-rows:none!important;grid-template-columns:repeat(4,1fr)!important;grid-auto-columns:auto!important;overflow:visible!important;background:transparent!important;border:0!important;gap:6px!important;padding:0!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pb{min-width:0;padding:3px 1px!important;font-size:9px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-pb .bi.lg{width:44px!important;height:44px!important}
-@media (max-width:1250px){html body #draftview:not(#_a):not(#_b):not(#_c) .drb{grid-template-columns:minmax(0,1fr) 280px}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l{grid-column:1/-1;position:static}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-l .fs-list{max-height:240px}}
-@media (max-width:900px){html body #draftview:not(#_a):not(#_b):not(#_c) .drb{grid-template-columns:1fr}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r{position:static;max-height:none}html body #draftview:not(#_a):not(#_b):not(#_c) .drb-board{grid-template-columns:1fr}}
+html body #draftview:not(#_a):not(#_b):not(#_c) .panel :is(.dr-pk,.dr-sl,.dr-mapbtn,.dr-tbtn,.dr-input,.btn){border-radius:0!important}
+/* left: API sets{position:sticky;top:12px}input,.btn,label){width:100%;box-sizing:border-box;min-width:0}
+/* right: brawlers in a column{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
 /* the other modes: flat */
 html body #draftview:not(#_a):not(#_b):not(#_c) .panel .dr-pk{background:#13121b!important;border:1px solid #24222f!important}
 html body #draftview:not(#_a):not(#_b):not(#_c) .panel .dr-sl{background:#13121b!important;border-color:#3a3850!important}
@@ -17469,17 +16953,7 @@ html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2{background:transpa
 html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;color:#a8a4c8!important;font-size:14px!important;font-weight:500!important;padding:10px 14px!important;margin-bottom:-1px;box-shadow:none!important}
 html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button:hover{color:#e5e3f0!important}
 html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button[aria-pressed=true]{color:#e5e3f0!important;border-bottom-color:#a855f7!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .dr-sub .seg2>button.lv-tab{color:#f87171!important}
-/* tighter ban lines so three bans fit the team column */
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-ln>.lbl{width:44px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl{width:48px!important;min-height:52px}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-tm .dr-sl .bi.lg{width:30px!important;height:30px!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-r .dr-poolh .dr-input{width:100%;box-sizing:border-box}
-html body #draftview:not(#_a):not(#_b):not(#_c) .drb-bd>:last-child{margin:0}
 html body #draftview:not(#_a):not(#_b):not(#_c) .dr-stage{background:#16151f!important;border:1px solid #24222f!important;border-radius:0!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team{background:#16151f!important;border:1px solid #24222f!important;border-radius:0!important}
-html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team.us{box-shadow:inset 0 3px 0 #a855f7}
-html body #draftview:not(#_a):not(#_b):not(#_c) .lv-team.them{box-shadow:inset 0 3px 0 #f87171}
 </style><style id="redesign-pred">/* Team Predictor redesign (Dec 2026). Flat blocks, 1px lines, square corners, every table centred.
    Colours in the base purple palette so the theme engine recolours them. Scoped to #predview (the caster page and Worlds keep theirs). */
 html body #predview:not(#_a):not(#_b):not(#_c) .cas :is(.cas-card,.cas-sub,.cas-ht,.cas-mid,.cas-grp,.gbbar,.pc-res,.pc-sc,.cas-h2h,.h2c,.cas-seg,.cas-seg button,.cas-top input,.btn){border-radius:0!important;box-shadow:none}
@@ -18137,9 +17611,9 @@ body.sbdd-on #sbtip{display:none}
       btn:k=>q(`#detail .u-sub [data-tss="${k}"]`)},
     'Tier List':{sel:'#detail [data-tlview]',key:b=>b.dataset.tlview,on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>{const v=st('tvt:tlview');return v==='mu'||v==='hm'?v:'tier'},
       L:[['tier','Tier list'],['mu','Matchups'],['hm','Heatmap']],btn:k=>q(`#detail [data-tlview="${k}"]`)},
-    'Draft':{sel:'#draftview .dr-sub button',key:b=>b.dataset.vsub||(b.dataset.dsim?'sim':'live'),on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>st('tvt:drsub')==='suggest'?'suggest':'draft',
-      L:[['draft','Save Draft'],['suggest','Draft Suggestion'],['sim','Practice vs bot'],['live','● Live draft']],
-      btn:k=>q(k==='sim'?'#draftview [data-dsim]':k==='live'?'#draftview [data-dlive]':`#draftview [data-vsub="${k}"]`)},
+    'Draft':{sel:'#draftview .dr-sub button',key:b=>b.dataset.dsim?'sim':'suggest',on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>st('tvt:drsub')==='sim'?'sim':'suggest',
+      L:[['suggest','Draft Suggestion'],['sim','Practice vs bot']],
+      btn:k=>q(k==='sim'?'#draftview [data-dsim]':'#draftview [data-vsub="suggest"]')},
     'Data':{sel:'#datosview [data-dxsec]',key:b=>b.dataset.dxsec,on:b=>b.classList.contains('on'),saved:()=>st('tvt:dxsec')||'equipos',
       L:[['equipos','Teams'],['seguimiento','Tracked players'],['nombres','Names'],['mapas','Maps'],['viajes','Travels'],['brawlers','Brawlers'],['brawler_stats','Brawler stats'],['balance','Balance'],['torneos','Tournaments'],['pagina','Saved by the page']],
       btn:k=>q(`#datosview [data-dxsec="${k}"]`)}};
@@ -19353,4 +18827,23 @@ html body .p4:not(#_a):not(#_b):not(#_c) .p4en select:is(:hover,:focus){opacity:
 .rv-sc span{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#bdb9cf}.rv-sc b{font-size:34px;line-height:1.05;color:#f2f2f7}
 .rv-sc i{font-style:normal;font-size:26px;color:#77738a;padding-bottom:16px}
 @media (max-width:1500px){.rv-a{grid-template-columns:46px minmax(0,1fr);gap:7px 10px}.rv-a>.kx-lab{grid-row:1/span 3}.rv-o{grid-column:2}.rv-h{flex-wrap:wrap}.rv-h>.kx-lab{width:auto}.rv-n{flex:1 1 60%}.rv-t{margin-left:auto}}
+</style><style id="msbans">/* Dec 2026: Match Selector, bans of a set set by hand or from the end-of-game screenshot */
+html body .bz-xb.ed{cursor:pointer;padding:0;background:#13121b;font:inherit;color:#a8a4c8;display:flex;align-items:center;justify-content:center}
+html body .bz-xb.ed:hover,html body .bz-xb.ed:focus-visible{outline:2px solid #a855f7;outline-offset:1px}
+html body .bz-xb.ed .bz-xq{font-size:20px;font-weight:700;line-height:1}
+html body .bz-xb.ed.q{border:1px dashed #a855f7;color:#e5e3f0}
+html body .bz-bnc{display:inline-flex;gap:2px;align-items:center;margin-left:6px;vertical-align:middle}
+html body .bz-cam{cursor:pointer;background:none;border:0;padding:0 3px;font:inherit;font-size:13px;line-height:1;color:#a8a4c8;opacity:.55;letter-spacing:0}
+html body .bz-cam:hover,html body .bz-cam:focus-visible{opacity:1;outline:1px solid #a855f7}
+html body .mxbp-ov{position:fixed;inset:0;z-index:9000;background:rgba(8,8,12,.62);display:flex;align-items:center;justify-content:center;padding:20px}
+html body .mxbp{background:#16151f;border:1px solid #3a3850;width:min(760px,100%);max-height:80vh;display:flex;flex-direction:column;border-radius:0}
+html body .mxbp-h{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid #24222f}
+html body .mxbp-h b{color:#e5e3f0;white-space:nowrap}
+html body .mxbp-h .dr-input{flex:1;min-width:120px}
+html body .mxbp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;padding:12px 14px;overflow:auto}
+html body .mxbp-b{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;background:#13121b;border:1px solid #24222f;color:#e5e3f0;font:inherit;font-size:10.5px;cursor:pointer;border-radius:0}
+html body .mxbp-b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .mxbp-b:hover{border-color:#a855f7}
+html body .mxbp-b.on{border-color:#a855f7;background:#1f1a2e}
+html body .mxbp-b:disabled{opacity:.3;cursor:not-allowed}
 </style>
