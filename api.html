@@ -232,19 +232,18 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
   // rev337: the badge reads Supabase (the games are collected there every 2 min), not the sheet
   function pinta(){
     var U=window.__SB.url;
-    window.__sbHead().then(function(H){var tok=H.Authorization!=='Bearer '+window.__SB.key;return Promise.all([
-      fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
-      // rev396: the total comes from the per-day counts (contar_partidas), not from counting the whole table (0.2-5 s, and it slowed the page's own reads)
-      tok?fetch(U+'/rest/v1/rpc/contar_partidas?desde=2000-01-01&corte='+encodeURIComponent(new Date().toISOString()),{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){return j&&typeof j.total==='number'?j.total:null}).catch(function(){return null}):Promise.resolve(null)
-    ])}).then(function(x){
-      var L=x[0]&&x[0][0],tot=x[1];
+    window.__sbHead().then(function(H){
+      return fetch(U+'/rest/v1/fetch_log?select=at,fallos,problema&order=at.desc&limit=1',{headers:H,cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return []})
+    }).then(function(x){
+      var L=x&&x[0];
       var host=document.querySelector('header.hero .herotext')||document.body,b=document.getElementById('apiBadge');
       if(!b){b=document.createElement('div');b.id='apiBadge';host.appendChild(b)}
       var age=L?(Date.now()-new Date(L.at).getTime())/6e4:1e9,e=L&&L.problema?String(L.problema):'';
       var st=e?'bad':(age>15?'warn':'ok');b.className='api-st '+st;
       var hm=L?new Date(L.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
       b.title=(e?'Problem: '+e+'\n':'')+(L?'Last check of new games: '+hm:'No check yet');
-      b.innerHTML='<i></i><span>API'+(tot!=null?' · '+Number(tot).toLocaleString('es-ES')+' games':'')+(e?'<b> · problem</b>':age>15&&L?'<b> · no check since '+hm+'</b>':'')+'</span>';
+      var h='<i></i><span>API'+(e?'<b> · problem</b>':age>15&&L?'<b> · no check since '+hm+'</b>':'')+'</span>';
+      if(b._h!==h){b._h=h;b.innerHTML=h}   // written only when it changes, so the open menu does not blink
     })}
   try{var H=window.__UXH;if(H){if(H.f!=null)localStorage.setItem('tvt:from',H.f);if(H.to!=null)localStorage.setItem('tvt:to',H.to);if(H.ty)localStorage.setItem('tvt:type',H.ty)}}catch(e){}
   document.addEventListener('DOMContentLoaded',function(){pinta();setInterval(pinta,120000)});
@@ -3250,9 +3249,8 @@ window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){arme
   C.forEach((el,i)=>{if(S[i]&&S[i]<12)el.style.fontSize='12px'})};
   const mo=new MutationObserver(rs=>{if(window.__gsOnly(rs))return;if(!q){q=true;window.__soon(run)}});
   const go=()=>{const d=document.getElementById('detail');if(!d){setTimeout(go,500);return}mo.observe(d,{childList:true,subtree:true});run()};go()})();
-// rev303: account and API status next to Data check in the top bar (they overlapped the title in the filter strip)
-(function(){const mv=()=>{const sb=document.getElementById('sheetbar');if(!sb)return;let t=document.getElementById('topacct');if(!t){t=document.createElement('div');t.id='topacct';sb.appendChild(t)}else if(t.parentElement!==sb||t!==sb.lastElementChild)sb.appendChild(t);
-  for(const id of ['apiBadge','userBadge']){const e=document.getElementById(id);if(e&&e.parentElement!==t)t.appendChild(e)}};setInterval(mv,800);mv()})();
+// rev303: the account corner at the end of the top bar. What goes inside it is placed only by 263-js-barra-ms.js (two owners passed it to each other every 0.8 s and the open menu blinked)
+(function(){const mv=()=>{const sb=document.getElementById('sheetbar');if(!sb)return;let t=document.getElementById('topacct');if(!t){t=document.createElement('div');t.id='topacct';sb.appendChild(t)}else if(t.parentElement!==sb||t!==sb.lastElementChild)sb.appendChild(t)};setInterval(mv,800);mv()})();
 
 // rev305: one bar on top of every tab: Period · Games · Team · Rivals · Maps · Competition/Region · Season · Share.
 // Team / Rivals / Competition open the teams part of the old left panel, Maps opens its maps part, both under the bar.
@@ -18246,7 +18244,6 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) .msx-team 
     else if(t.firstChild!==b)t.insertBefore(b,t.firstChild);
     let p=document.getElementById('acctPop');if(!p){p=document.createElement('div');p.id='acctPop';t.appendChild(p)}
     for(const id of ['apiBadge','userBadge']){const e=document.getElementById(id);if(e&&e.parentElement!==p)p.appendChild(e)}
-    {const sp=document.querySelector('#apiBadge span');if(sp&&/ · [\d.,]+ games/.test(sp.innerHTML))sp.innerHTML=sp.innerHTML.replace(/ · [\d.,]+ games/,'')}
     const a=document.getElementById('apiBadge'),st=a?(a.className.match(/\b(ok|warn|bad)\b/)||[''])[0]:'';
     const u=String(window.__USER||'').replace(/</g,'&lt;');
     // Dec 2026: only the head; the API dot shows on it only when something is wrong (yellow/red). The name is in the menu.
