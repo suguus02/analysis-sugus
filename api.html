@@ -162,7 +162,9 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
     '#gate .gerr{min-height:18px;margin-top:10px;font-size:12.5px;color:#f87171}#gate .ghelp{margin-top:6px;font-size:12px;color:#6e6a85}#gate p{line-height:1.5}#gate .gwait{color:#8e8ab0;font-size:13px}';
   document.head.appendChild(st);
   var get=function(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}},set=function(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY)}catch(e){}};
-  function open_(name,role){set(name);ss(RK,role||'');H.classList.remove('gated');var g=document.getElementById('gate');if(g)g.remove();window.__USER=name;window.__ROLE=role||'';try{track(name)}catch(e){}
+  // Dec 2026 (step 41): role "Viewer" = look only. Supabase refuses its saves; the page also takes the preparation tabs and the save buttons away
+  window.__viewer=function(){return window.__ROLE==='Viewer'};
+  function open_(name,role){set(name);ss(RK,role||'');H.classList.remove('gated');var g=document.getElementById('gate');if(g)g.remove();window.__USER=name;window.__ROLE=role||'';try{dispatchEvent(new Event('sugus:role'))}catch(e){}try{track(name)}catch(e){}
     var put=function(){var host=document.querySelector('header.hero .herotext');if(!host){setTimeout(put,500);return}var u=document.getElementById('userBadge');if(!u){u=document.createElement('div');u.id='userBadge';host.appendChild(u)}
       u.style.cssText='margin-top:6px;font-size:12px;color:#9a97ad';
       u.innerHTML='👤 '+String(window.__USER).replace(/</g,'&lt;')+(window.__ROLE==='Admin'?' · <a href="#" data-acc style="color:#c4b5fd">Accounts</a>':'')+' · <a href="#" data-out style="color:#c4b5fd">log out</a>'+
@@ -187,7 +189,7 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
     // signed in before: enter straight away and check the session in the background (role changes are picked up here)
     if(o&&saved){open_(saved,gs(RK));
       window.__sbTok().then(function(t){if(!t)return;return yo(t).then(function(y){
-        if(y&&y.usuario){var e0=window.__esp();espSync(y);set(y.usuario);ss(RK,y.rol);if(window.__esp()!==e0){location.reload();return}window.__USER=y.usuario;window.__ROLE=y.rol;if(window.__badge)window.__badge()}
+        if(y&&y.usuario){var e0=window.__esp(),v0=(window.__ROLE==='Viewer')!==(y.rol==='Viewer');espSync(y);set(y.usuario);ss(RK,y.rol);if(v0||window.__esp()!==e0){location.reload();return}window.__USER=y.usuario;window.__ROLE=y.rol;if(window.__badge)window.__badge()}
         else if(y&&(y.none||y.gone)){sesEnd();location.reload()}})}).catch(function(){});return}
     // a session of the old accounts (before rev412) is not valid any more: sign in again
     if(gs(SK)&&!o){ss(SK,'');ss(RK,'')}
@@ -2388,6 +2390,12 @@ let bnSubj=store.get('tvt:bnsubj')||'own',bnKind=store.get('tvt:bnkind')||'one';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bnsubj]');if(b){bnSubj=b.dataset.bnsubj;store.set('tvt:bnsubj',bnSubj);renderDetail();return}const k=e.target.closest&&e.target.closest('[data-bnkind]');if(k){bnKind=k.dataset.bnkind;store.set('tvt:bnkind',bnKind);renderDetail()}});
 // ===== Team Stats of one team: hero + sub tabs (Overview, Brawlers, Bans, Players, Comps, Drafts)
 let TSS='overview';try{TSS=store.get('tvt:tss')||'overview'}catch(e){}
+// step 41: look-only accounts (role Viewer). Tabs and views they never open; vwGuard sends them back to Team Stats
+const isVw=()=>window.__ROLE==='Viewer';
+const VW_VIEWS=new Set(['draft','suggest','check','datos']),VW_TABS=new Set(['prep','ideas','scout','report','games','plab']);
+function vwGuard(){if(!isVw())return;if(VW_VIEWS.has(view))view='stats';if(VW_TABS.has(tab))tab='stats'}
+const tssL=L=>isVw()?L.filter(x=>x[0]!=='drafts'):L;
+addEventListener('sugus:role',()=>{if(isVw()&&(VW_VIEWS.has(view)||VW_TABS.has(tab))){vwGuard();applyView();if(typeof ds!=='undefined'&&ds)renderDetail()}});
 const TSS_L=[['overview','Overview'],['brawlers','Picks'],['comps','Comps'],['bans','Bans'],['players','Players'],['results','Results'],['drafts','Drafts']];
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-tss]');if(!t)return;TSS=t.dataset.tss;try{store.set('tvt:tss',TSS)}catch(x){}renderDetail();const h=document.querySelector('.u-sub');if(h&&h.getBoundingClientRect().top<0)h.scrollIntoView({block:'start'})});
 // lineups as a drop-down list (stays open while you tick lineups)
@@ -4706,7 +4714,7 @@ function bansHTML(team,cls,D,ui,pre){const own=bnSubj==='own',trio=bnKind==='tri
     <p class="msg" style="margin:0 0 10px;text-align:center">From ${plural(ns,'set')} with bans from the API${ndr?' and '+plural(ndr,'saved draft'):''}${mf?' on '+plural(mf.length,'map'):''}. The pick order is known when it was set by opening the set (or in a saved draft).</p>
     <div class="pdgrid p3">${col('Total',T,tot)}${col(`${coinI(true)} With 1st pick`,F,nf)}${col(`${coinI(false)} With last pick`,Lc,nl)}</div></div>`}
 // send to the drafts sheet: waits up to 35 s and tries again (up to 4 times) when the sheet is busy or the request times out
-async function drSend(cfg,body){const pg=await pgSend(body);if(pg)return pg;let last='';for(let k=0;k<4;k++){if(k){DR.msg=`The sheet is busy, trying again (${k+1}/4)…`;try{drRender()}catch(e){}await new Promise(r=>setTimeout(r,2500*k))}
+async function drSend(cfg,body){if(isVw())return {ok:false,error:'this account can only look'};const pg=await pgSend(body);if(pg)return pg;let last='';for(let k=0;k<4;k++){if(k){DR.msg=`The sheet is busy, trying again (${k+1}/4)…`;try{drRender()}catch(e){}await new Promise(r=>setTimeout(r,2500*k))}
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),35000);
   try{const res=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac.signal});clearTimeout(tm);const j=await res.json();
     if(j.ok)return j;last=j.error||'rejected';if(!/busy|lock|bloqueo|tiempo|timeout|time/i.test(last))return j}
@@ -6367,7 +6375,7 @@ function mxSet(m,L,open){const key=mxKey(m);MXM[key]={m,L};const nm=g=>sheetName
     return `<div class="bz-cp${q<.65?' weak':''}"><div>${coinI(true,'bz-cpc')}<b>Coin prediction:</b> ${lft?'◀ ':''}<b>${esc(tm)}</b> (${side}) ${sure} had the <b>1st pick</b> · <b>${Math.round(100*q)}%</b>${lft?'':' ▶'}</div>${pro.length?`<small class="bz-cpw-why">Why: ${pro.map(w=>`${esc(w.s==='b'?'left':'right')} banned ${esc(String(w.txt).replace(/\s*\(.*$/,''))}`).join(' · ')}</small>`:''}<details class="bz-cpd"><summary>details</summary>${pro.length?`<small>Why: ${f(pro)}</small>`:''}${con.length?`<small>Against it: ${f(con)}</small>`:''}<small>From ${plural(P_.M.n,'saved draft')} with the coin known${P_.M.nP?' ('+P_.M.nP+' of this balance patch, they weigh more)':''}.</small></details></div>`})();
   const bmini=L_=>L_.some(Boolean)?`<span class="bz-bans" title="Bans">${L_.filter(Boolean).map(x=>`<span class="bz-b" title="${esc(x)}">${bimg(x,'mx-bni')}</span>`).join('')}</span>`:'<span class="bz-bans"></span>';
   const head=S=>{const f=I.first?I.first===S.s:null;return `<div class="bz-sh${f===true?' f':''}">${f===true?'1st pick':f===false?'Last pick':'&nbsp;'}</div>`};
-  const ctl=`<div class="bz-ctl"><span>Pick order</span><span class="seg2"><button type="button" data-mxf="${a.s}" aria-pressed="${lf===true}">◀ Left had 1st</button><button type="button" data-mxf="${b.s}" aria-pressed="${lf===false}">Right had 1st ▶</button><button type="button" data-mxf="" aria-pressed="${!I.first}">Unknown</button></span>
+  const ctl=isVw()?'':`<div class="bz-ctl"><span>Pick order</span><span class="seg2"><button type="button" data-mxf="${a.s}" aria-pressed="${lf===true}">◀ Left had 1st</button><button type="button" data-mxf="${b.s}" aria-pressed="${lf===false}">Right had 1st ▶</button><button type="button" data-mxf="" aria-pressed="${!I.first}">Unknown</button></span>
     ${I.first?(E?`<span class="bz-hint">Click the brawlers in the order they were picked (${E.list.length}/6)${E.err?' · <b>'+esc(E.err)+'</b>':''}</span><button type="button" class="btn quiet" data-mxord="cancel">Cancel</button>`:`<button type="button" class="btn quiet" data-mxord="edit">✎ ${I.po?'Set the order of the picks':'Change the order of the picks'}</button>`):''}
     <small class="bz-sv" data-mxmsg>${MXMSG[key]||(I.d?(I.po?'1st pick saved · order of the picks not set':'saved'):'')}</small></div>`;
   return `<div class="mx-s${open?' open':''}${m.ty==='tournament'?' tour':''}" data-mxk="${esc(key)}"><div class="mx-r bz-r" data-mxs>${mi?`<img class="mx-md" src="${mi}" alt="" title="${esc(md)}">`:'<span class="mx-md"></span>'}
@@ -6386,7 +6394,7 @@ function mxCard(m,L,idx){const nm=g=>sheetName(g,(ds.names||{})[g])||g||'—',I=
   const stat=g=>{const q=ST&&ST.P[String(g||'').toUpperCase()];if(!q)return '';return `<span class="cd-st" title="${q.n} game${q.n>1?'s':''}: kills/deaths, damage per game"><b>${q.k}/${q.d}</b><span>${fmtK(q.dm/q.n)}</span>${q.st?'<i>★</i>':''}</span>`};
   const trio=S=>`<div class="trio">${abcIx(S.tg,nm,S.b.length).map(k=>{const n=S.b[k];const p=num(n);return `<div class="bcell"><span class="bnm" title="${esc(n||'')}">${p?`<i class="cd-n">${p}</i>`:''}${esc(n||'—')}</span>${bimg(n,'bi card')}<span class="pbold">${esc(nm(S.tg[k])).replace('|','|<wbr>')}</span>${stat(S.tg[k])}</div>`}).join('')}</div>`;
   const bans=(S,left)=>{const c=I.first?coinI(I.first===S.s,'cd-coin'+(left?' r':'')):'',B=S.bn.some(Boolean)?S.bn.filter(Boolean).map(x=>`<span class="bz-b" title="Ban: ${esc(x)}">${bimg(x,'mx-bni')}</span>`).join(''):'';return `<span class="cd-hb">${left?B+c:c+B}</span>`};
-  return `<div class="set cd${m.s?' solo':''}${m.ty==='tournament'?' tour':''}" data-cdi="${idx}" title="Click to see it big and to set the pick order"><div class="cd-head"><span class="res ${sc}">${st.toUpperCase()}</span>${bans(a,true)}<span class="setmap"${mapCol(m.m)}>${esc(m.m)}${m.s?'<em class="cd-solo" title="Only one game of this set was found: it is only shown, it does not count anywhere">1 game only</em>':''}<small class="cd-tm">${mxHM(m.t)}${ST?' · '+ST.games+' game'+(ST.games>1?'s':''):''}</small></span>${bans(b)}<span class="mapimg">${mimg(m.m,'')}</span></div>
+  return `<div class="set cd${m.s?' solo':''}${m.ty==='tournament'?' tour':''}" data-cdi="${idx}" title="Click to see it big${isVw()?'':' and to set the pick order'}"><div class="cd-head"><span class="res ${sc}">${st.toUpperCase()}</span>${bans(a,true)}<span class="setmap"${mapCol(m.m)}>${esc(m.m)}${m.s?'<em class="cd-solo" title="Only one game of this set was found: it is only shown, it does not count anywhere">1 game only</em>':''}<small class="cd-tm">${mxHM(m.t)}${ST?' · '+ST.games+' game'+(ST.games>1?'s':''):''}</small></span>${bans(b)}<span class="mapimg">${mimg(m.m,'')}</span></div>
     <div class="matchup"><span class="setno">${L?m.w:m.l}-${L?m.l:m.w}</span>${trio(a)}<span class="vs">VS</span>${trio(b)}</div>${cdChips(m,L)}</div>`}
 // rev188: every game of the set on its own (result, length, star player, and each player's kills/deaths and damage in that game)
 function cdGl(m,L){const G=(m.gs||[]).map(x=>{try{return JSON.parse(x)}catch(e){return null}});const q=String(m.q||'');const n=Math.max(q.length,G.length);const out=[];
@@ -6766,7 +6774,7 @@ function compRows(items,team0,load){if(!items||!items.length)return '<p class="m
     return `<div class="u-crow${x.s?' solo':''}" data-slk="${x.i}" data-slt="${esc(team)}" title="Click to open the set">
       <div class="u-cres ${r[0]}">${r[1]}<small>${esc(x.sc||'')}</small></div>${mimg(x.map,'u-cmi')||'<span class="u-cmi u-cmi0"></span>'}<div class="u-cmeta">${team0?'':`<span class="u-cteam">${logo(team,'l20')}${esc(team)}</span>`}<b>${esc(x.map)}</b><small>${fmtDate(x.d)}${x.ty==='tournament'?' · <i class="u-tt">Tournament</i>':''}</small>${c}</div>
       <div class="u-cside l"><span class="u-cbn">${bz(side(x,true))}</span><span class="u-cbr">${br(x.mine,x.myNames,x.myTags)}</span></div><div class="u-cvs">vs</div><div class="u-cside r"><span class="u-cbr">${br(x.theirs,x.opNames,x.opTags)}</span><span class="u-cbn">${bz(side(x,false))}</span></div>
-      <div class="u-copp">${op?logo(op,'u-lg'):''}${load&&!x.s&&(x.mine||[]).filter(Boolean).length===3?`<button type="button" class="kx-load sm" data-kxload="${esc(x.mine.join('|'))}" data-kxmap="${esc(x.map||'')}" data-kxteam="${esc(team)}" data-kxn="1" data-kxw="${x.win===1?1:0}" title="Add this comp to Draft prep">+ Prep</button>`:''}</div></div>`}).join('')}</div>`}
+      <div class="u-copp">${op?logo(op,'u-lg'):''}${load&&!isVw()&&!x.s&&(x.mine||[]).filter(Boolean).length===3?`<button type="button" class="kx-load sm" data-kxload="${esc(x.mine.join('|'))}" data-kxmap="${esc(x.map||'')}" data-kxteam="${esc(team)}" data-kxn="1" data-kxw="${x.win===1?1:0}" title="Add this comp to Draft prep">+ Prep</button>`:''}</div></div>`}).join('')}</div>`}
 function piHTML(team){
   if(!team||typeof FULL==='undefined'||!FULL||!FULL.matches)return '';
   if(typeof BAL==='undefined'||!BAL||!BAL.days){if(!_piAsk&&typeof balLoad==='function'){_piAsk=true;setTimeout(()=>{try{balLoad()}catch(e){}},50)}return ''}
@@ -6926,7 +6934,7 @@ function regOrd(a,b){const k=r=>{const u=String(r||'').toUpperCase();const i=/EM
 // rev206: who picked the map of a set (kept in the set's draft, field "Map picked by"): 'a' | 'b' | '-' (decider) | ''
 function mpkSide(m){let d=null;try{d=setDraft(m)}catch(e){}if(!d||!d.mp)return '';if(d.mp==='-')return '-';const u=String(d.mp).toUpperCase();
   if(m.a&&u===String(m.a).toUpperCase())return 'a';if(m.b&&u===String(m.b).toUpperCase())return 'b';return ''}
-function applyView(){
+function applyView(){vwGuard();
   document.querySelectorAll('.mnav').forEach(b=>b.setAttribute('aria-selected',(b.dataset.view===view||(b.dataset.view==='draft'&&view==='suggest'))?'true':'false'));
   $('predview').hidden=view!=='pred';$('statsview').hidden=view!=='stats';$('tourview').hidden=view!=='tour';$('checkview').hidden=view!=='check';$('datosview').hidden=view!=='datos';$('wbview').hidden=view!=='worlds';$('brawlview').hidden=view!=='brawl';$('balview').hidden=view!=='bal';$('draftview').hidden=view!=='draft'&&view!=='suggest';$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster';$('pickpanel').hidden=view==='tour'||view==='check'||view==='datos'||view==='worlds'||view==='brawl'||view==='bal'||view==='draft'||view==='suggest'||view==='stats';
   if(view==='check')renderCheck();if(view==='datos')renderDatos();if(view==='worlds')renderWB();if(view==='brawl'){renderBrawl();brLoad()}if(view==='bal')renderBal();if(view==='tour')renderTour();drSwitch();if(view==='draft'||view==='suggest')drRender();
@@ -7144,7 +7152,7 @@ async function mgbPush(k,ids,names){const r=MGBD.rows[k];if(!r)return;const cfg=
     r.upd=j.updated||r.upd;delete r.dirty;try{const L=JSON.parse(store.get('tvt:mgblocal')||'{}');delete L[k];store.set('tvt:mgblocal',JSON.stringify(L))}catch(e){}
     MGBD.msg='Saved';mgbPaint();setTimeout(()=>{if(MGBD.msg==='Saved'){MGBD.msg='';mgbPaint()}},2500)}
   catch(e){MGBD.msg='Not saved: '+(e.message||e)+' (kept in this browser)';mgbPaint()}}
-function mgbPaint(){const box=document.getElementById('mgbBox');if(!box||!MGB)return;const G=mgbGet(),k=mgbFind(),r=k&&MGBD.rows[k];
+function mgbPaint(){const box=document.getElementById('mgbBox');if(!box||!MGB)return;if(isVw()){box.hidden=true;return}const G=mgbGet(),k=mgbFind(),r=k&&MGBD.rows[k];
   const slot=(i,j)=>{const b=G[i][j],on=MGB.pop===i&&MGB.slot===j;return `<button type="button" class="mgb-sl${b?' fill':''}${on?' act':''}" data-mgbadd="${i}:${j}" title="${b?esc(b):'Global ban '+(j+1)}">${b?bimg(b,'mgb-i'):'<span class="mgb-ph0">+</span>'}</button>`};
   const side=i=>`<div class="mgb-s${i?' r':''}"><span class="mgb-n">${logo(MGB.names[i]||'','mgb-lg',lgRegOf(MGB.names[i]||'')||(typeof MXS!=='undefined'&&MXS.reg!=='*'?MXS.reg:''))}<span>${esc(MGB.names[i])}</span></span><div class="mgb-l">${slot(i,0)}${slot(i,1)}</div></div>`;
   const all=new Set([...G[0],...G[1]].filter(Boolean).map(mkey)),q=MGB.q.trim().toLowerCase();
@@ -8523,7 +8531,7 @@ function morphKids(a,b){const A=[...a.childNodes],B=[...b.childNodes];
 // Dec 2026: clicks that change the teams paint the picker at once and draw the page right after, once for several quick clicks
 let RD_SOON=0,RD_N=0;
 function renderDetailSoon(){if(RD_SOON)return;const k=RD_SOON=++RD_N;requestAnimationFrame(()=>setTimeout(()=>{if(RD_SOON!==k)return;RD_SOON=0;renderDetail()},0))}
-function renderDetail(){RD_SOON=0;
+function renderDetail(){RD_SOON=0;vwGuard();
   if(tab!=='match'){const h=document.getElementById('fsxms');if(h&&!h.hidden)h.hidden=true}
   if(tab==='ideas')tab='prep';if(tab==='group'){tab='stats';TSS='results';try{store.set('tvt:tss','results')}catch(e){}}uxFollow();
   selRestore();uxApplyHash();if(tab==='scout')uxSyncScout();
@@ -9309,8 +9317,9 @@ function tsOne(team,cls,D,o){
   const tile=(l,v,sub,c)=>`<div class="u-tile"><small>${l}</small><b${c?` style="color:${c}"`:''}>${v}</b><i>${sub}</i></div>`;
   const tiles=tsTiles({N,W,L,gw,gl,mp,fav});
   const reg=REGION[team]||'';
+  if(isVw()&&TSS==='drafts')TSS='overview';
   const hero=kxHero(team,D,TSS==='overview'); // rev429: summary only on Overview (Hide / Show summary)
-  const sub=`<div class="u-sub" role="tablist">${TSS_L.map(([k,l])=>`<button type="button" role="tab" data-tss="${k}" class="${TSS===k?'on':''}" aria-selected="${TSS===k}">${l}</button>`).join('')}</div>`;
+  const sub=`<div class="u-sub" role="tablist">${tssL(TSS_L).map(([k,l])=>`<button type="button" role="tab" data-tss="${k}" class="${TSS===k?'on':''}" aria-selected="${TSS===k}">${l}</button>`).join('')}</div>`;
   const KDo=SHOWKD?kdIndex(D.items0,true):null;
   const row=(i,ic,name,r,n,unit,b,w,kd)=>`<div class="u-row u-r6"><span class="u-rk">${i}</span>${ic}<div class="u-nm"><b>${name}</b>${kd===false||kd===undefined?'':kdLine(kd)}</div><span class="u-n">${n}<small>${unit}</small></span><span class="u-n u-nw">${w}<small>wins</small></span>${b}</div>`;
   // the Brawlers tab uses the same rows as the overview (same picture size and row height)
@@ -9376,7 +9385,7 @@ function tsWeekMaps(items,team){const its=(items||[]).filter(x=>!x.s&&x.win!==.5
   // weak spots: 3 lowest maps with 4+ sets, and how Draft prep is for them (General page)
   const weak=Object.entries(T).filter(([m,e])=>e.n>=4).sort((a,b)=>a[1].w/a[1].n-b[1].w/b[1].n).slice(0,3);
   const lvT=['NOT PREPARED','HALF DONE','PREPARED'];
-  const wk=weak.map(([m,e])=>{let l=0;try{l=p3Level(p3Get(P3K(m,'')))}catch(er){}return `<div class="wsp">${mimg(m,'wsi')}<div><b>${esc(m)} · <span style="color:${bg(e.w/e.n)}">${Math.round(100*e.w/e.n)}%</span></b><span>${esc(modeOfMap(m)||'')} · ${e.n} sets</span></div><div class="wss s${l}">● ${lvT[l]}<button type="button" data-wsprep="${esc(m)}">Open in Draft prep →</button></div></div>`}).join('');
+  const wk=weak.map(([m,e])=>{let l=0;try{l=p3Level(p3Get(P3K(m,'')))}catch(er){}return `<div class="wsp">${mimg(m,'wsi')}<div><b>${esc(m)} · <span style="color:${bg(e.w/e.n)}">${Math.round(100*e.w/e.n)}%</span></b><span>${esc(modeOfMap(m)||'')} · ${e.n} sets</span></div>${isVw()?'':`<div class="wss s${l}">● ${lvT[l]}<button type="button" data-wsprep="${esc(m)}">Open in Draft prep →</button></div>`}</div>`}).join('');
   return `<div class="u-grid2 wm2"><section class="u-panel"><header><span class="u-hd">Maps week by week</span><small>set win rate per week (weeks start on Monday) · small number = sets · faded = fewer than 3 sets</small></header>
     <div class="hmw"><table class="hmt2"><tr><th>MAP</th>${W.map(w=>`<th>Wk ${fmtDate(w).replace(/ \d{4}$/,'')}</th>`).join('')}<th>TREND</th></tr>${body}</table></div></section>
     <section class="u-panel"><header><span class="u-hd">Weak maps</span><small>3 lowest maps · 4+ sets</small></header>${wk||'<p class="msg">Not enough sets.</p>'}</section></div>`}
@@ -9384,7 +9393,7 @@ function tsTiles(C,small){const {pc,col}=tsU,{N,W,L,gw,gl,mp,fav}=C;const RK=sma
   const t=(lab,val,sub,c,media)=>`<div class="u-tile${media?' med':''}">${media||''}<div class="u-tt"><small>${lab}</small><b${c?` style="color:${c}"`:''}>${val}</b><i>${sub}</i></div></div>`;
   const mapT=(lab,e,c)=>{if(!e)return t(lab,'–','3+ sets needed');const md=modeOfMap(e.k),mi=IMGS['mode'+mkey(md)];return t(lab,`${mi?`<img class="u-tmi" src="${mi}" alt="" title="${esc(md)}">`:''}<span>${esc(e.k)}</span>`,`${pc(e.w,e.n)}% · ${plural(e.n,'set')}`,c,`<span class="u-tmed map">${mimg(e.k,'u-tmimg')}</span>`)};
   return `<div class="u-tiles${small?' sm':''}">${t('Sets · win rate',N?pc(W,N)+'%':'–',`${W}W · ${L}L${RK?' '+rkTxt(RK.set,RK.n):''}`,N?col(pc(W,N)):'')}${t('Games · win rate',gw+gl?pc(gw,gw+gl)+'%':'–',`${gw}W · ${gl}L${RK?' '+rkTxt(RK.game,RK.n):''}`,gw+gl?col(pc(gw,gw+gl)):'')}${fav?t('Most picked',`<span>${esc(fav.k)}</span>`,`${plural(fav.n,'set')} · <em style="color:${col(pc(fav.w,fav.n))}">${pc(fav.w,fav.n)}%</em>`,'',`<span class="u-tmed">${bimg(fav.k,'u-tbimg')}</span>`):t('Most picked','–','')}${mapT('Best map',mp[0],'#4ade80')}${mapT('Worst map',mp.length>1?mp[mp.length-1]:null,'#f87171')}</div>`}
-function tsSub(L){const k=L.some(x=>x[0]===TSS)?TSS:'overview';return [k,`<div class="u-sub" role="tablist">${L.map(([a,l])=>`<button type="button" role="tab" data-tss="${a}" class="${k===a?'on':''}" aria-selected="${k===a}">${l}</button>`).join('')}</div>`]}
+function tsSub(L){L=tssL(L);const k=L.some(x=>x[0]===TSS)?TSS:'overview';return [k,`<div class="u-sub" role="tablist">${L.map(([a,l])=>`<button type="button" role="tab" data-tss="${a}" class="${k===a?'on':''}" aria-selected="${k===a}">${l}</button>`).join('')}</div>`]}
 function tsBrRows(C,hl,n,KD){const {row,bar,top,none}=tsU;return top(C.B).slice(0,n||8).map((e,i)=>row(i+1,`<span class="${hl&&hl.has(e.k)?'hlb':''}">${bimg(e.k,'u-ic')}</span>`,esc(e.k),e.n,e.w,bar(e.w,e.n),KD?kdOf(KD,[e.k]):undefined)).join('')||none}
 function tsDuoRows(C,n,KD){const {row,bar,top,none}=tsU;return top(C.DU).slice(0,n||8).map((e,i)=>{const [a,b]=e.k.split('|');return row(i+1,`<span class="u-duo">${bimg(a,'u-ic')}${bimg(b,'u-ic')}</span>`,`<span class="u-dn">${esc(a)}<br>${esc(b)}</span>`,e.n,e.w,bar(e.w,e.n),KD?kdOf(KD,[a,b]):undefined)}).join('')||none}
 function tsOppRows(C,n){const {row,bar,top,none}=tsU;return top(C.OP).filter(e=>e.k&&e.k!=='?').slice(0,n||8).map((e,i)=>row(i+1,logo(e.k,'u-lg'),esc(e.k),e.n,e.w,bar(e.w,e.n))).join('')||none}
@@ -11248,7 +11257,7 @@ function kxRadar(team,D,its,C,o){o=o||{};const MD={};for(const x of its){const m
   const strong=Object.values(MY).filter(e=>e.n>=10&&e.w/e.n>.5).sort((a,b)=>(b.w+2)/(b.n+4)-(a.w+2)/(a.n+4)||b.n-a.n).slice(0,3);
   const lvT=['not prepared','half done','prepared'],ban=strong[0];
   const tile=(img,name,sub)=>`<div class="kx-rb">${img}<div><b>${esc(name)}</b>${sub}</div></div>`;
-  const rec=[weak?`<b>${esc(weak.k)}</b> is the weakest map: ${kxPc(weak.w,weak.n)}% in ${weak.n} sets · Draft prep: <b>${lvT[wl]}</b> <button type="button" class="kx-lnk" data-wsprep="${esc(weak.k)}">Open in Draft prep →</button>`:'',
+  const rec=[weak?`<b>${esc(weak.k)}</b> is the weakest map: ${kxPc(weak.w,weak.n)}% in ${weak.n} sets${isVw()?'':` · Draft prep: <b>${lvT[wl]}</b> <button type="button" class="kx-lnk" data-wsprep="${esc(weak.k)}">Open in Draft prep →</button>`}`:'',
     ban?`Ban against them: <b>${esc(ban.k)}</b> (they win ${kxPc(ban.w,ban.n)}% of the ${ban.n} sets they pick it)`:'',
     modes.length>1?`Strongest mode: <b>${esc(modes[0][0])}</b> (${kxPc(modes[0][1].w,modes[0][1].n)}%) · weakest: <b>${esc(modes[modes.length-1][0])}</b> (${kxPc(modes[modes.length-1][1].w,modes[modes.length-1][1].n)}%)`:''].filter(Boolean);
   return `<section class="kx-box kx-radar"><header class="kx-h">${o.lbl?`<span class="kx-tl">${o.lbl}</span>`:''}Draft win-conditions &amp; counters</header>
@@ -11263,10 +11272,10 @@ function kxRadar(team,D,its,C,o){o=o||{};const MD={};for(const x of its){const m
     ${rec.length?`<div class="kx-rec"><span class="kx-lab">Quick recommendations</span>${rec.map(r=>`<div>• ${r}</div>`).join('')}</div>`:''}</section>`}
 function kxMaps(its,C){const lvT=['NOT PREPARED','HALF DONE','PREPARED'];
   const L=Object.values(C.MP).filter(e=>e.n>=3).sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,6);if(!L.length)return '';
-  return `<section class="kx-box"><header class="kx-h">Maps of the period<small>most played first · set win rate · Draft prep status · their top pick there</small></header><div class="kx-maps">${L.map(e=>{let l=0;try{l=p3Level(p3Get(P3K(e.k,'')))}catch(er){}
+  return `<section class="kx-box"><header class="kx-h">Maps of the period<small>most played first · set win rate${isVw()?'':' · Draft prep status'} · their top pick there</small></header><div class="kx-maps">${L.map(e=>{let l=0;try{l=p3Level(p3Get(P3K(e.k,'')))}catch(er){}
     const O={};its.filter(x=>x.map===e.k).forEach(x=>(x.mine||[]).filter(Boolean).forEach(b=>{O[b]=(O[b]||0)+1}));const tp=Object.entries(O).sort((a,b)=>b[1]-a[1])[0],p=kxPc(e.w,e.n);
     return `<div class="kx-map">${mimg(e.k,'kx-mi')}<div><b class="kx-mn">${esc(e.k)}</b><small>${esc(modeOfMap(e.k)||'')}</small><span class="kx-mv" style="color:${kxCol(p)}">${p}%</span><small class="kx-in">${e.w}W ${e.n-e.w}L</small>
-      <div><button type="button" class="kx-tag s${l}" data-wsprep="${esc(e.k)}" title="Open in Draft prep">${lvT[l]}</button></div>${tp?`<div class="kx-tp">${bimg(tp[0],'')}Top pick: <b>${esc(tp[0])}</b> ×${tp[1]}</div>`:''}</div></div>`}).join('')}</div></section>`}
+      ${isVw()?'':`<div><button type="button" class="kx-tag s${l}" data-wsprep="${esc(e.k)}" title="Open in Draft prep">${lvT[l]}</button></div>`}${tp?`<div class="kx-tp">${bimg(tp[0],'')}Top pick: <b>${esc(tp[0])}</b> ×${tp[1]}</div>`:''}</div></div>`}).join('')}</div></section>`}
 function kxOverview(team,D,KDo){const its=(D.items0||[]).filter(x=>!x.s&&x.win!==.5),C=tsAgg(D.items0);
   return `<div class="kx-mid">${kxLine(D.items0,team)}${kxRadar(team,D,its,C)}</div>${kxMaps(its,C)}`}
 
@@ -11329,7 +11338,7 @@ function kxComps(team,items){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),G
       <div class="kx-cmap">${mimg(pm[0],'')}<div><span class="kx-lab">Most played map</span><b>${esc(pm[0])}</b><small>${esc(modeOfMap(pm[0])||'')} · ${pm[1]} of ${plural(e.n,'set')}${nm>1?` · ${nm} maps`:''}</small></div></div>
       <div class="kx-cst"><span class="kx-lab">Stats</span><div><b style="color:${kxCol(p)}">${p}%</b> win rate (${e.w}W · ${e.n-e.w}L)</div><small>${plural(e.n,'set')} played</small></div>
       <div class="kx-cst"><span class="kx-lab">Types</span><small>${e.br.map(b=>esc(kxTy(typeOf(b)))).join(' · ')}</small>${team?'':(()=>{const T={};e.items.forEach(x=>{const t=x.team||x.myTeam;if(t)T[t]=(T[t]||0)+1});const tl=Object.entries(T).sort((a,b)=>b[1]-a[1]);e.tt=tl.length?tl[0][0]:'';return `<div class="kx-ctm" title="Played by">${tl.map(([t,n])=>`<span title="${esc(t)} · ${plural(n,'set')}">${logo(t,'l20')}</span>`).join('')}</div>`})()}</div>
-      <div class="kx-cact"><button type="button" class="kx-load" data-kxload="${esc(e.br.join('|'))}" data-kxmap="${esc(pm[0])}" data-kxteam="${esc(team||e.tt||'')}" data-kxn="${e.n}" data-kxw="${e.w}">+ Draft prep</button><button type="button" class="kx-tg" data-kxco="${esc(e.k)}">${op?'Hide sets ▴':'View sets ▾'}</button></div></div>
+      <div class="kx-cact">${isVw()?'':`<button type="button" class="kx-load" data-kxload="${esc(e.br.join('|'))}" data-kxmap="${esc(pm[0])}" data-kxteam="${esc(team||e.tt||'')}" data-kxn="${e.n}" data-kxw="${e.w}">+ Draft prep</button>`}<button type="button" class="kx-tg" data-kxco="${esc(e.k)}">${op?'Hide sets ▴':'View sets ▾'}</button></div></div>
       ${op?`<div class="kx-copen"><span class="kx-lab">The ${plural(e.n,'set')} with this comp</span>${compRows(e.items,team,true)}</div>`:''}`}).join('');
   return `<div class="kx-k4"><div class="kx-box"><span class="kx-lab">Different comps</span><b class="kx-big">${all.length}</b><span class="kx-src">in ${plural(its.length,'set')} · the same 3 brawlers rarely repeat</span></div>
     <div class="kx-box"><span class="kx-lab">Comps played 2+ times</span><b class="kx-big">${rep.length}</b><span class="kx-src">${plural(rep.reduce((a,e)=>a+e.n,0),'set')} with a repeated comp</span></div>
@@ -12612,6 +12621,7 @@ body{padding-bottom:50px}
            ['Next match','stats','scout','Everything to prepare the match of the week against one rival: set plan, bans, players and staff notes'],
            ['Tier List','stats','tier','Meta score of every brawler (S to E) from the drafts of the teams you choose'],['Draft','draft','','Save drafts, get draft suggestions, practise against a bot or follow a live draft'],['Draft prep','stats','prep','Prepare every draft situation: bans, first picks, answers and last picks, by map, 1st/last pick and rival'],['Team Predictor','pred','','Win chance between two teams, map by map'],['Rosters','stats','roster','Who plays with whom: trios, tryouts and roster changes by region'],['Tournaments','stats','torneos','Matcherino tournaments of tracked players: bracket, teams, each team\'s path and prospects'],['Player Lab','stats','plab','Similar players and the best 3rd player for a duo (only you see this tab)','me'],['Games','stats','games','Every game as it comes from the API: names, tags and brawlers (only you see this tab)','me'],
            ['Twitter','stats','tier','Images to post on Twitter (only admins see this tab)','tw'],null,['Data check','check','','Problems found in the data (teams without recent sets, unknown maps…), each with a button to fix it'],['Data','datos','','Edit teams, players, maps, brawlers and more (only admins see this tab)','adm']];
+  const VWNO=new Set(['Next match','Draft','Draft prep','Data check']);   // step 41: tabs to prepare matches or fix data, not for look-only accounts
   const bar=document.getElementById('sheetbar');if(!bar)return;
   bar.innerHTML=T.map((t,i)=>t?`<button type="button" class="sb-t" data-sb="${i}" data-tip="${t[3]||''}">${t[0]}</button>`:'<span class="sb-sep"></span>').join('');
   const tip=document.createElement('div');tip.id='sbtip';document.body.appendChild(tip);let tt=0;
@@ -12625,7 +12635,7 @@ body{padding-bottom:50px}
     if(t[2]&&t[1]==='stats'){const tb=q(`.tabbtn[data-tab="${t[2]}"]`);if(tb&&tb.getAttribute('aria-selected')!=='true')tb.click()}
     window.scrollTo({top:0,behavior:'instant'});sync()});
   function sync(){const mv=q('.mnav[aria-selected="true"]'),v=mv?mv.dataset.view:'',tb=q('.tabbtn[aria-selected="true"]'),tab=tb?tb.dataset.tab:'';
-    const tw=!!(window.TWV&&TWV.get()==='tw');bar.querySelectorAll('[data-sb]').forEach(b=>{const t=T[+b.dataset.sb];const on=t[1]===v&&(t[1]!=='stats'||t[2]===tab)&&(t[2]!=='tier'||(t[4]==='tw')===tw);b.classList.toggle('on',on);if(t[4]==='tw'||t[4]==='adm')b.hidden=window.__ROLE!=='Admin';if(t[4]==='me')b.hidden=String(window.__USER||'').trim().toLowerCase()!=='sugus'});
+    const tw=!!(window.TWV&&TWV.get()==='tw');bar.querySelectorAll('[data-sb]').forEach(b=>{const t=T[+b.dataset.sb];const on=t[1]===v&&(t[1]!=='stats'||t[2]===tab)&&(t[2]!=='tier'||(t[4]==='tw')===tw);b.classList.toggle('on',on);if(t[4]==='tw'||t[4]==='adm')b.hidden=window.__ROLE!=='Admin';if(t[4]==='me')b.hidden=String(window.__USER||'').trim().toLowerCase()!=='sugus';if(VWNO.has(t[0]))b.hidden=window.__ROLE==='Viewer'});
     const ck=q('.mnav[data-view="check"] span .chkb'),bt=bar.querySelector('[data-sb="'+T.findIndex(t=>t&&t[1]==='check')+'"]');
     if(bt)bt.innerHTML='Data check'+(ck?' '+ck.outerHTML:'');
     const a=bar.querySelector('.on');if(a&&(a.offsetLeft<bar.scrollLeft||a.offsetLeft+a.offsetWidth>bar.scrollLeft+bar.clientWidth))bar.scrollLeft=a.offsetLeft-20}
@@ -14358,7 +14368,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   '#accOv th{text-align:left;font-size:10.5px;letter-spacing:.09em;color:#6e6a85;font-weight:800;padding:14px 18px;border-bottom:1px solid #1f1d29}#accOv td{padding:14px 18px;border-bottom:1px solid #1b1a24;font-size:13.5px;vertical-align:middle}#accOv tr:last-child td{border-bottom:0}'+
   '#accOv .u{display:flex;align-items:center;gap:12px}#accOv .av{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;position:relative;flex:0 0 auto}'+
   '#accOv .av i{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#4ade80;border:2px solid #121118}#accOv .u b{font-size:14.5px;display:block}#accOv .u small,#accOv td small{color:#8e8ab0;font-size:12px;display:block}#accOv .you{color:#8e8ab0;font-weight:500}'+
-  '#accOv select{border:1px solid #2e2b3d;background:#0f0e15;border-radius:9px;padding:8px 10px;font:600 13px Inter,sans-serif}#accOv .sp-sel{color:#e5e3f0}#accOv .sp-sel:disabled{opacity:.6}#accOv .r-Admin{color:#f87171}#accOv .r-Coach{color:#c4b5fd}#accOv .r-Player{color:#4ade80}'+
+  '#accOv select{border:1px solid #2e2b3d;background:#0f0e15;border-radius:9px;padding:8px 10px;font:600 13px Inter,sans-serif}#accOv .sp-sel{color:#e5e3f0}#accOv .sp-sel:disabled{opacity:.6}#accOv .r-Admin{color:#f87171}#accOv .r-Coach{color:#c4b5fd}#accOv .r-Player{color:#4ade80}#accOv .r-Viewer{color:#a8a4c8}'+
   '#accOv .on{display:inline-flex;align-items:center;gap:7px;color:#4ade80;font-weight:800;font-size:11.5px;letter-spacing:.06em;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);border-radius:7px;padding:4px 9px}#accOv .on:before{content:"";width:7px;height:7px;border-radius:50%;background:#4ade80}'+
   '#accOv td b{font-size:13.5px}#accOv .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#accOv .btn{border:1px solid #2e2b3d;background:#0f0e15;color:#e5e3f0;border-radius:9px;padding:8px 13px;font:600 12.5px Inter,sans-serif;cursor:pointer}#accOv .del{color:#f87171}#accOv .yes{background:#f87171;color:#120808;border-color:#f87171}#accOv .btn:disabled{opacity:.5}'+
   '#accOv .ac-note{color:#6e6a85;font-size:12px;margin-top:12px}#accOv .ac-msg{margin:0 0 12px;padding:10px 14px;border-radius:10px;font-size:13px}#accOv .ac-msg.ok{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);color:#86efac}#accOv .ac-msg.bad{background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3);color:#fca5a5}'+
@@ -14382,21 +14392,21 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   var hasSp=function(){return A.users.some(function(u){return Array.isArray(u.spaces)})};
   var spSel=function(attr,cur){var o=[['1',EN(1)],['2',EN(2)],['3',EN(3)],['1,2',EN(1)+' + '+EN(2)],['1,3',EN(1)+' + '+EN(3)],['2,3',EN(2)+' + '+EN(3)],['1,2,3','All']];return '<select class="sp-sel" '+attr+'>'+o.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===cur?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'};
   function row(u,i){var me=u.name.toLowerCase()===String(A.me).toLowerCase(),w=whenTxt(u.last),ask=A.ask&&A.ask.name===u.name?A.ask.what:'';
-    var roleSel='<select class="r-'+e_(u.role)+'" data-accrole="'+e_(u.name)+'"'+(me?' disabled title="You cannot change your own role"':'')+'>'+['Admin','Coach','Player'].map(function(r){return '<option'+(r===u.role?' selected':'')+'>'+r+'</option>'}).join('')+'</select>';
+    var roleSel='<select class="r-'+e_(u.role)+'" data-accrole="'+e_(u.name)+'"'+(me?' disabled title="You cannot change your own role"':'')+'>'+['Admin','Coach','Player','Viewer'].map(function(r){return '<option'+(r===u.role?' selected':'')+'>'+r+'</option>'}).join('')+'</select>';
     var acts=ask?'<span style="color:#9a97ad;font-size:12.5px;align-self:center">'+(ask==='del'?'Delete this account?':'Give a new password? The old one stops working.')+'</span><button class="btn yes" data-accyes>'+(ask==='del'?'Delete':'Yes')+'</button><button class="btn" data-accno>Cancel</button>'
       :'<button class="btn" data-accpass="'+e_(u.name)+'">Password</button>'+(me?'':'<button class="btn del" data-accdel="'+e_(u.name)+'">Delete</button>');
     return '<tr><td><div class="u"><div class="av" style="background:linear-gradient(135deg,'+COL[i%COL.length]+')">'+e_(u.name.charAt(0).toUpperCase())+(u.online?'<i></i>':'')+'</div><div><b>'+e_(u.name)+(me?' <span class="you">(you)</span>':'')+'</b><small>'+e_(joined(u.joined))+'</small></div></div></td>'+
-      '<td>'+roleSel+'</td>'+(hasSp()?'<td>'+spSel('data-accsp="'+e_(u.name)+'"'+(me?' disabled title="You cannot change your own"':''),(u.spaces||[1]).join(','))+'</td>':'')+'<td>'+(u.online?'<span class="on">ONLINE NOW</span>':'<b>'+e_(w[0])+'</b><small>'+e_(w[1])+'</small>')+'</td>'+
+      '<td>'+roleSel+'</td>'+(hasSp()?'<td>'+(u.role==='Viewer'?'<small title="Viewers see no team preparation">–</small>':spSel('data-accsp="'+e_(u.name)+'"'+(me?' disabled title="You cannot change your own"':''),(u.spaces||[1]).join(',')))+'</td>':'')+'<td>'+(u.online?'<span class="on">ONLINE NOW</span>':'<b>'+e_(w[0])+'</b><small>'+e_(w[1])+'</small>')+'</td>'+
       '<td>'+(u.last?'<b>'+dur(u.mins)+'</b><small>'+(u.online&&u.start?'since '+hm(dd(u.start))+' · ':'')+e_([u.tabs,({'Ordenador':'Computer','Móvil':'Phone'})[u.dev]||u.dev].filter(Boolean).join(' · '))+'</small>':'<b>–</b>')+'</td>'+
       '<td>'+(u.wVis?'<b>'+dur(u.wMins)+'</b><small>'+u.wVis+' visit'+(u.wVis>1?'s':'')+'</small>':'<b>–</b><small>no visits</small>')+'</td><td><div class="acts">'+acts+'</div></td></tr>'}
   function paint(){var o=ov();
-    var pw=A.pw?'<div class="ac-box"><h3>'+(A.pw.isNew?'Account created':'New password')+' · '+e_(A.pw.name)+'</h3><p>Give it to the person now: it is not shown again. They can sign in on any device.</p><div class="pw"><span>'+e_(A.pw.pass)+'</span><button data-acccopy>Copy</button></div><button class="ok2" data-accpwok>Done</button></div>':'';
-    var nb=A.newOpen&&!A.pw?'<div class="ac-box"><h3>New account</h3><p>The page creates the password for you.</p><label class="f"><span>USERNAME</span><input data-accnewname autocomplete="off" spellcheck="false"></label><label class="f"><span>ROLE</span><select data-accnewrole><option>Player</option><option>Coach</option><option>Admin</option></select></label>'+(hasSp()?'<label class="f"><span>TEAM</span>'+spSel('data-accnewsp','1')+'</label>':'')+'<button class="ok2" data-acccreate>Create account</button> <button class="btn" data-accnewno>Cancel</button></div>':'';
+    var pw=A.pw?'<div class="ac-box"><h3>'+(A.pw.isNew?'Account created':'New password')+' · '+e_(A.pw.name)+'</h3><p>Give it to the person now: it is not shown again. They can sign in on any device.</p>'+(A.pw.warn?'<div class="ac-msg bad">'+e_(A.pw.warn)+'</div>':'')+'<div class="pw"><span>'+e_(A.pw.pass)+'</span><button data-acccopy>Copy</button></div><button class="ok2" data-accpwok>Done</button></div>':'';
+    var nb=A.newOpen&&!A.pw?'<div class="ac-box"><h3>New account</h3><p>The page creates the password for you.</p><label class="f"><span>USERNAME</span><input data-accnewname autocomplete="off" spellcheck="false"></label><label class="f"><span>ROLE</span><select data-accnewrole><option>Player</option><option>Coach</option><option>Admin</option><option value="Viewer">Viewer (look only)</option></select></label>'+(hasSp()?'<label class="f" data-accspbox><span>TEAM</span>'+spSel('data-accnewsp','1')+'</label>':'')+'<button class="ok2" data-acccreate>Create account</button> <button class="btn" data-accnewno>Cancel</button></div>':'';
     o.innerHTML='<div class="ac-w"><div class="ac-top"><h2>Accounts</h2><small>only admins see this · '+A.users.length+' account'+(A.users.length===1?'':'s')+'</small><button class="ac-new" data-accnew>+ New account</button><button class="ac-x" data-accclose>Close</button></div>'+
       (A.err?'<div class="ac-msg bad">'+e_(A.err)+'</div>':A.msg?'<div class="ac-msg ok">'+e_(A.msg)+'</div>':'')+pw+nb+
       '<div class="ac-card"><table><tr><th>USER</th><th>ROLE</th>'+(hasSp()?'<th>TEAM</th>':'')+'<th>LAST CONNECTED</th><th>LAST SESSION</th><th>THIS WEEK</th><th></th></tr>'+(A.users.length?A.users.map(row).join(''):'<tr><td colspan="'+(hasSp()?7:6)+'" style="color:#8e8ab0">'+(A.busy?'Loading…':'No accounts')+'</td></tr>')+'</table></div>'+
       (A.old&&A.old.length?'<div class="ac-box" style="max-width:none;margin:16px 0 0"><h3>Accounts of the old sign-in · '+A.old.length+'</h3><p>They do not work any more. Create the ones you still need: each gets a new password.</p><div class="acts" style="justify-content:flex-start">'+A.old.map(function(x){return '<button class="btn" data-accold="'+e_(x.name)+'" data-accoldrole="'+e_(x.role)+'">+ '+e_(x.name)+' <small style="display:inline;color:#8e8ab0">'+e_(x.role)+'</small></button>'}).join('')+'</div></div>':'')+
-      '<p class="ac-note">'+(hasSp()?'Each account sees only the Draft prep, notes, VOD reviews, Global bans and Reports of its team. Drafts saved before teams were split are seen by every team. ':'Everyone sees the whole page. ')+'Only admins see Accounts. Times are in your time zone. A minute counts when the page is open and used.</p></div>';
+      '<p class="ac-note">'+(hasSp()?'Each account sees only the Draft prep, notes, VOD reviews, Global bans and Reports of its team. Drafts saved before teams were split are seen by every team. ':'Everyone sees the whole page. ')+'Viewers only look: no Draft, Draft prep, Next match, VOD review or Data check, and nothing they do is saved. Only admins see Accounts. Times are in your time zone. A minute counts when the page is open and used.</p></div>';
     var n=o.querySelector('[data-accnewname]');if(n)n.focus()}
   var errTxt=function(o){var x=o&&o.error;return x==='not admin'?'Only admins can do this.':x==='session'?'Your session ended. Sign in again.':x==='nofn'?'The "cuentas" function is not in Supabase yet (Edge Functions).':x||'No connection. Try again.'};
   function load(){A.busy=true;paint();window.__accCall('acc_list').then(function(o){A.busy=false;if(o&&o.ok){A.users=o.users||[];A.old=o.old||[];A.me=o.me||window.__USER;A.err=''}else A.err=errTxt(o);paint()}).catch(function(){A.busy=false;A.err=errTxt(null);paint()})}
@@ -14409,6 +14419,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   var close=function(){ov().classList.remove('on');document.body.style.overflow=''};
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&document.getElementById('accOv')&&ov().classList.contains('on'))close();if(ev.key==='Enter'&&ev.target.matches&&ev.target.matches('[data-accnewname]')){var b=document.querySelector('[data-acccreate]');if(b)b.click()}});
   document.addEventListener('change',function(ev){var t=ev.target;if(t.matches&&t.matches('#accOv [data-accsp]')){var nm=t.dataset.accsp,sp=t.value.split(',').map(Number);act('acc_spaces',{name:nm,spaces:sp},function(){A.msg=nm+' is now in '+(sp.length>2?'all teams':sp.map(EN).join(' + '))});return}
+    if(t.matches&&t.matches('[data-accnewrole]')){var sb=document.querySelector('[data-accspbox]');if(sb)sb.style.display=t.value==='Viewer'?'none':'';return}
     if(!t.matches||!t.matches('[data-accrole]'))return;var name=t.dataset.accrole,role=t.value;act('acc_role',{name:name,role:role},function(){A.msg=name+' is now '+role})});
   document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('#accOv [data-accclose],#accOv [data-accnew],#accOv [data-accnewno],#accOv [data-acccreate],#accOv [data-accpass],#accOv [data-accdel],#accOv [data-accyes],#accOv [data-accno],#accOv [data-acccopy],#accOv [data-accpwok],#accOv [data-accold]');
     if(!t){if(ev.target&&ev.target.id==='accOv')close();return}var d=t.dataset;
@@ -14416,7 +14427,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
     if(d.accnew!=null){A.newOpen=true;A.pw=null;A.err='';A.msg='';paint();return}
     if(d.accnewno!=null){A.newOpen=false;paint();return}
     if(d.acccreate!=null){var n=(document.querySelector('[data-accnewname]')||{}).value||'',r=(document.querySelector('[data-accnewrole]')||{}).value||'Player',sp=((document.querySelector('[data-accnewsp]')||{}).value||'1').split(',').map(Number);if(!n.trim()){A.err='Write a username.';paint();return}
-      act('acc_create',{name:n.trim(),role:r},function(o){A.newOpen=false;A.pw={name:o.name,pass:o.pass,isNew:true};if(sp.join(',')!=='1')window.__accCall('acc_spaces',{name:o.name,spaces:sp}).then(function(x){if(!x||!x.ok){A.err=errTxt(x);paint()}else load()})});return}
+      act('acc_create',{name:n.trim(),role:r},function(o){A.newOpen=false;A.pw={name:o.name,pass:o.pass,isNew:true};if(r==='Viewer')window.__accCall('acc_role',{name:o.name,role:r}).then(function(x){if((!x||!x.ok)&&A.pw)A.pw.warn='Careful: it was created as Player, not as Viewer. Change its role in the list before you share it ('+errTxt(x)+').';load()});else if(sp.join(',')!=='1')window.__accCall('acc_spaces',{name:o.name,spaces:sp}).then(function(x){if(!x||!x.ok){A.err=errTxt(x);paint()}else load()})});return}
     if(d.accpass!=null){A.ask={name:d.accpass,what:'pass'};paint();return}
     if(d.accdel!=null){A.ask={name:d.accdel,what:'del'};paint();return}
     if(d.accno!=null){A.ask=null;paint();return}
@@ -15968,6 +15979,9 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
   const mainEl=()=>{const c=['#detailpanel','#predview','#draftview','#checkview','#datosview','#tourview','#wbview'].map(x=>$(x)).filter(vis);return c.sort((a,b)=>b.offsetHeight*b.offsetWidth-a.offsetHeight*a.offsetWidth)[0]||null};
   // only the tabs this person can see (players never get Games, Twitter, Data…)
   const tabBtn=t=>[...document.querySelectorAll('#sheetbar .sb-t')].find(b=>b.textContent.replace(/\d+$/,'').trim()===t&&!b.hidden&&vis(b));
+  // step 41: look-only accounts have no Drafts section nor Draft prep, so the texts do not name them
+  const vwTxt=d=>window.__ROLE!=='Viewer'?d:d.replace('<b>Players</b>, <b>Results</b> and <b>Drafts</b>','<b>Players</b> and <b>Results</b>').replace('Players, Results and Drafts','Players and Results')
+    .replace(', whether it is prepared in Draft prep,','').replace(', each with a link to prepare it in Draft prep','');
   const LINK=new Set(['VOD review']);   // opens another page: shown in the menu, never opened by the tour
   const TABDESC=[
     ['Team Stats','Everything about one team: summary, win rate by day, draft win-conditions and maps, plus the sections Picks, Comps, Bans, Players, Results and Drafts. Choose two or more teams to compare them.'],
@@ -16122,7 +16136,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
     const bl=document.createElement('div');bl.className='tq-block';bl.onclick=()=>{};document.body.appendChild(bl);
     const h=document.createElement('div');h.className='tq-hole';document.body.appendChild(h);
     const p=document.createElement('div');p.className='tq-pop';p.setAttribute('role','dialog');
-    p.innerHTML=`<div class="tq-s">${T.title?T.title+' · ':''}STEP ${T.i+1} OF ${n}</div><div class="tq-t">${s.t}</div><div class="tq-d">${s.d}</div>
+    p.innerHTML=`<div class="tq-s">${T.title?T.title+' · ':''}STEP ${T.i+1} OF ${n}</div><div class="tq-t">${s.t}</div><div class="tq-d">${vwTxt(s.d)}</div>
       <div class="tq-f"><div class="tq-dots">${Array.from({length:n},(_,k)=>`<i class="${k===T.i?'on':''}"></i>`).join('')}</div><button class="tq-b" data-tq="back"${T.i?'':' disabled'}>Back</button><button class="tq-b p" data-tq="next">${last?'Done':'Next'}</button></div>
       <div class="tq-l"><button data-tq="skip">Skip the tour</button><button data-tq="auto">${LS.get('tvt:tq:auto')==='0'?'Show tours by themselves':"Don't show tours by themselves"}</button></div>`;
     document.body.appendChild(p);setTimeout(place,260);place();addEventListener('resize',place);addEventListener('scroll',place,true);
@@ -16138,8 +16152,8 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
   document.addEventListener('keydown',e=>{if(!T)return;if(e.key==='Escape')end();else if(e.key==='ArrowRight'){const b=$('[data-tq="next"]');b&&b.click()}else if(e.key==='ArrowLeft'){const b=$('[data-tq="back"]');b&&!b.disabled&&b.click()}});
 
   function welcome(){clear();const w=document.createElement('div');w.className='tq-wel';w.innerHTML=`<div class="tq-wb" role="dialog" aria-label="Welcome"><div class="tq-s">WELCOME${window.__USER?', '+String(window.__USER).replace(/</g,'&lt;').toUpperCase():''}</div><h2>ANALYSIS SUGUS</h2>
-    <p>Every game our players and our rivals play, turned into stats, drafts and match prep.</p><p>Take a 2-minute tour to see where everything is and what every tab does.</p>
-    <div class="tq-list"><div><b>Team Stats</b>How a team is doing: win rates, maps, brawlers, players</div><div><b>Match Selector</b>Every scrim and match of the day, set by set</div><div><b>Next match</b>The plan for every set against this week's rival</div><div><b>Draft prep</b>Our notebook of bans and picks, map by map</div></div>
+    <p>Every game our players and our rivals play, turned into ${window.__ROLE==='Viewer'?'stats':'stats, drafts and match prep'}.</p><p>Take a 2-minute tour to see where everything is and what every tab does.</p>
+    <div class="tq-list"><div><b>Team Stats</b>How a team is doing: win rates, maps, brawlers, players</div><div><b>Match Selector</b>Every scrim and match of the day, set by set</div>${window.__ROLE==='Viewer'?'<div><b>Tier List</b>The meta score of every brawler, from S to E</div><div><b>Rosters</b>Who plays with whom in every region</div>':`<div><b>Next match</b>The plan for every set against this week's rival</div><div><b>Draft prep</b>Our notebook of bans and picks, map by map</div>`}</div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="tq-b" data-tq="later">Not now</button><button class="tq-b p" data-tq="go">Start the tour →</button></div>
     <div class="tq-l" style="justify-content:center;margin-top:14px;color:#a99cba">You can replay any tour from the&nbsp;<b style="color:#e6def0">?</b>&nbsp;button, top right</div></div>`;document.body.appendChild(w);w.querySelector('[data-tq="go"]').focus()}
 
@@ -16687,7 +16701,8 @@ html[data-theme="papel"] body,html[data-theme="papel"] body[data-grp="2"],html[d
 </style>
 <script id="vodlink">
 /* rev274: link to the VOD review tool (separate page, same account) next to Draft and Rosters */
-(function(){function go(){const sb=document.getElementById('sheetbar');if(!sb||!sb.querySelector('.sb-grp'))return false;if(document.getElementById('sbVod'))return true;
+(function(){function go(){if(window.__ROLE==null)return false;if(window.__ROLE==='Viewer')return true;   /* step 41: look-only accounts have no VOD reviews */
+  const sb=document.getElementById('sheetbar');if(!sb||!sb.querySelector('.sb-grp'))return false;if(document.getElementById('sbVod'))return true;
   const r=[...sb.querySelectorAll('.sb-t')].find(b=>b.textContent.trim()==='Rosters');const a=document.createElement('a');a.id='sbVod';a.className='sb-t';a.href='vod.html';a.textContent='VOD review';a.setAttribute('data-tip','Review videos: mark pushes, errors and rotations, draw on the image and write notes for the team');a.style.textDecoration='none';
   (r&&r.parentNode||sb).appendChild(a);return true}
  const t=setInterval(()=>{if(go())clearInterval(t)},300)})();
@@ -18090,7 +18105,7 @@ body.sbdd-on #sbtip{display:none}
   let cur=null,openT=0,closeT=0;
   function items(b){const m=M[lab(b)],on=b.classList.contains('on'),D=on?[...document.querySelectorAll(m.sel)].filter(vis):[];
     if(D.length){const c=D.find(m.on);return D.map(x=>[m.key(x),(x.querySelector('span')||x).textContent.trim(),x===c])}
-    const s=m.saved();return m.L.map(([k,l])=>[k,l,k===s])}
+    const s=m.saved();return m.L.filter(([k])=>!(k==='drafts'&&window.__ROLE==='Viewer')).map(([k,l])=>[k,l,k===s])}
   function open(b){clearTimeout(closeT);if(cur===b&&dd.classList.contains('on'))return;close(true);cur=b;const L=items(b);
     dd.innerHTML=L.map(([k,l,c])=>`<button type="button" role="menuitem" data-sbk="${k}" class="${c?'cur':''}">${l.replace(/[<>&]/g,'')}</button>`).join('');
     const r=b.getBoundingClientRect();dd.style.left=Math.max(6,Math.min(innerWidth-dd.offsetWidth-6,r.left))+'px';dd.style.top=(r.bottom+4)+'px';

@@ -287,6 +287,8 @@ const sesTok=async()=>{const o=sesGet();if(!o)return '';if(o.e-Date.now()>120000
   return REF};
 if(!sesGet()||!USER){
   $('#app').innerHTML=`<div class="gate card"><div class="lbl">VOD REVIEW</div><h2 style="letter-spacing:.12em">SIGN IN FIRST</h2><p class="msg">This tool uses your ANALYSIS SUGUS account. Open the page, sign in, and come back here.</p><p><a class="btn pri" href="api.html">Open ANALYSIS SUGUS</a></p></div>`;return}
+// step 41: look-only accounts cannot read or save reviews
+if(ROLE==='Viewer'){$('#app').innerHTML=`<div class="gate card"><div class="lbl">VOD REVIEW</div><h2 style="letter-spacing:.12em">NOT AVAILABLE</h2><p class="msg">Your account can see the stats page only.</p><p><a class="btn pri" href="api.html">Open ANALYSIS SUGUS</a></p></div>`;return}
 $('#me').textContent=USER;
 const post=async o=>{const session=await sesTok();const r=await fetch(API.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:API.token,session},o))});return r.json()};
 // ---------------- data: reviews and marks live in the DRAFT PREP tab (KEY | JSON | UPDATED | BY)
