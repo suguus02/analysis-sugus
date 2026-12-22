@@ -9718,11 +9718,11 @@ function tlMovers(C){try{if(!C.SRC||!C.SRC.length)return '';const ds_=C.SRC.map(
 /* rev215: the Twitter recaps only count sets between two Worlds teams (other tournaments that the same day are left out) */
 // rev365: with a tournament chosen, only its games count, all the teams that played it
 // Dec 2026 (Hugo): tournaments newest first; with a region chosen, only that region's tournaments (the chosen one always stays)
-function twEvInfo(){const L0=twAllM(),k=L0.length;if(twEvInfo.k===k&&twEvInfo.L0===L0)return twEvInfo.r;const E={};
+function twEvInfo(){const L0=twAllM(),k=L0.length;if(twEvInfo.k===k&&twEvInfo.L0===L0)return twEvInfo.r;const E={};twEvInfo.busy=true;
   for(const m of L0){if(!m.evn)continue;const e=E[m.evn]||(E[m.evn]={n:m.evn,d0:m.d,d1:m.d,rg:{}});if(m.d<e.d0)e.d0=m.d;if(m.d>e.d1)e.d1=m.d;
     for(const sd of ['a','b']){const r=twSideReg(m,sd);if(r)e.rg[r]=(e.rg[r]||0)+1}}
   for(const e of Object.values(E))e.r=Object.entries(e.rg).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||'';
-  twEvInfo.k=k;twEvInfo.L0=L0;twEvInfo.r=E;return E}
+  twEvInfo.k=k;twEvInfo.L0=L0;twEvInfo.r=E;twEvInfo.busy=false;return E}
 function twEvs(){const E=twEvInfo(),R=TWF.reg;return Object.values(E).filter(e=>R==='*'||e.r===R||e.n===TWF.ev).sort((a,b)=>a.d1<b.d1?1:a.d1>b.d1?-1:a.d0<b.d0?1:a.d0>b.d0?-1:a.n.localeCompare(b.n)).map(e=>e.n)}
 function twEvCtl(){const L=twEvs();if(TWS.ev&&!L.includes(TWS.ev))TWS.ev='';return `<label class="tw-ev"><i>Tournament</i><select data-twev="1"><option value="">All games</option>${L.map(n=>`<option${n===TWS.ev?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`}
 function twWOnly(L){const S=twSel();return L.filter(m=>twPass(m)&&(S.has(twK(m,'a'))||S.has(twK(m,'b'))));let W;try{W=new Set(rivWorlds())}catch(e){return L}if(!W.size)return L;return L.filter(m=>W.has(m.a||m.xa)&&W.has(m.b||m.xb))}
@@ -10096,7 +10096,7 @@ function twMu(SRC,sel,map,sw){
 // Every box opens a list; the list of teams only has the teams that played with the other filters.
 function twRegShort(r){r=String(r||'');try{r=normReg(r)||r}catch(e){}const s=String(rsRegShort(r)||r).toUpperCase();if(/^N(ORTH)?\s?A/.test(s))return 'NA';if(/^S(OUTH)?\s?A/.test(s))return 'SA';if(/APAC|ASIA|JAPAN|KOREA|SEA|OCE/.test(s))return 'APAC';if(/CHINA|^CN/.test(s))return 'CHINA';if(/EMEA|EUROPE|MENA/.test(s))return 'EMEA';return s}
 function twSideReg(m,sd){const n=m[sd],tg=m['t'+sd]||[];const k=(n||'')+'|'+tg.join(',');const C=twSideReg.c||(twSideReg.c=new Map());if(C.has(k))return C.get(k);
-  let r='';if(n&&!String(n).startsWith('ext:'))r=REGION[n]||'';if(!r)try{r=mxRegOf('',tg)||''}catch(e){}r=r?twRegShort(r):'';C.set(k,r);return r}
+  let r='';if(n&&!String(n).startsWith('ext:'))r=REGION[n]||'';if(!r)try{r=mxRegOf('',tg)||''}catch(e){}r=r?twRegShort(r):'';if(!r&&!n&&TWF.ev&&m.evn===TWF.ev)return twEvReg();C.set(k,r);return r}
 function twDays(){const L=twAllM();if(twDays.L===L&&twDays.n===L.length)return twDays.r;let mn='',mx='';for(const m of L){if(!m.d)continue;if(!mn||m.d<mn)mn=m.d;if(!mx||m.d>mx)mx=m.d}twDays.L=L;twDays.n=L.length;return (twDays.r={mn,mx})}
 function twPer(){const b=twDays();if(!TWF.to||TWF.to>b.mx)TWF.to=b.mx;if(!TWF.from){const d=new Date(TWF.to+'T12:00:00');d.setDate(d.getDate()-6);TWF.from=d.toISOString().slice(0,10)}if(TWF.from<b.mn)TWF.from=b.mn;if(TWF.from>TWF.to)TWF.from=TWF.to;return {f:TWF.from,t:TWF.to}}
 // games that pass period, type, tournament and region (any of the two sides in the region)
@@ -10193,7 +10193,17 @@ function twPredT(SRC,sw){const S=(SRC||[]).filter(m=>!m.s&&twK(m,'a')&&twK(m,'b'
 
 // rev369: every trio counts in Twitter too. A side is its team name, or (3 players without a team) "trio:" + its 3 tags
 function twK(m,sd){const n=m[sd];if(n)return n;const tg=(m['t'+sd]||[]).filter(Boolean).map(x=>String(x).toUpperCase()).sort();return tg.length?'trio:'+tg.join(','):''}
-function twLabel(k){k=String(k||'');if(!k.startsWith('trio:'))return twTName(k);const N=(FULL&&FULL.names)||{};return k.slice(5).split(',').map(g=>{let n='';try{n=sheetName(g,'')}catch(e){}return n||N[g]||g}).join(' · ')}
+// Dec 2026 (Hugo): with a Matcherino tournament chosen, a trio without a team shows its team name on Matcherino and gets the tournament's region
+let TWMT={ev:'',busy:false,T:null};
+function twMtTeam(tags){const ev=TWF.ev;if(!ev)return '';if(TWMT.ev!==ev){TWMT={ev,busy:false,T:null}}
+  if(!TWMT.T){if(!TWMT.busy&&typeof mtGet==='function'){TWMT.busy=true;const want=ev;
+      mtGet('mt_torneos?select=id&titulo=eq.'+encodeURIComponent(ev)).then(T=>{const ids=(T||[]).map(x=>x.id);return ids.length?mtGet('mt_equipos?select=id,nombre,tags&torneo_id=in.('+ids.join(',')+')'):[]})
+        .then(E=>{if(TWMT.ev!==want)return;const M={};for(const e of E||[])for(const g of e.tags||[])M[String(g).toUpperCase()]=e;TWMT.T=M;TWMT.busy=false;try{twLabel.c=null;twSideReg.c=null;twTeams.k=null}catch(er){}if(typeof tab!=='undefined'&&tab==='tier')renderDetail()})
+        .catch(()=>{if(TWMT.ev===want){TWMT.T={};TWMT.busy=false}})}return ''}
+  const n={};let best=null,bn=0;for(const g of tags||[]){const e=TWMT.T[String(g).toUpperCase()];if(!e)continue;n[e.id]=(n[e.id]||0)+1;if(n[e.id]>bn){bn=n[e.id];best=e}}
+  return best&&bn>=2?String(best.nombre||'').trim():''}
+function twEvReg(){if(!TWF.ev||twEvInfo.busy)return '';try{const e=twEvInfo()[TWF.ev];return e&&e.r||''}catch(er){return ''}}
+function twLabel(k){k=String(k||'');if(!k.startsWith('trio:'))return twTName(k);const mn=twMtTeam(k.slice(5).split(','));if(mn)return mn;const N=(FULL&&FULL.names)||{};return k.slice(5).split(',').map(g=>{let n='';try{n=sheetName(g,'')}catch(e){}return n||N[g]||g}).join(' · ')}
 function twTeams(){const L0=twAllM(),key=[L0.length,TWF.from,TWF.to,TWF.ty,TWF.ev,TWF.reg].join('|');if(twTeams.k===key&&twTeams.L0===L0)return twTeams.r;const T={};
   for(const m of L0){if(m.s||!twPass(m))continue;for(const sd of ['a','b']){const n=twK(m,sd);if(!n)continue;const r=twSideReg(m,sd);if(TWF.reg!=='*'&&r!==TWF.reg)continue;const e=T[n]||(T[n]={n,reg:r,c:0,trio:n.startsWith('trio:')});e.c++}}
   const out=Object.values(T);out.forEach(e=>e.lab=twLabel(e.n));out.sort((x,y)=>(x.trio-y.trio)||y.c-x.c||String(x.lab).localeCompare(String(y.lab)));
@@ -10218,7 +10228,7 @@ function alertMsg(){const m=(GMED&&GMED.msg)||'';if(m&&typeof uxToast==='functio
 function twNm(x){x=String(x||'');return x.startsWith('trio:')?twLabel(x):nx.tc(x)}
 
 // rev371: logos of trios and teams without a logo in the colour of their region
-function twRegKey(k){k=String(k||'');if(!k.startsWith('trio:'))return REGION[k]?twRegShort(REGION[k]):'';let r='';try{r=mxRegOf('',k.slice(5).split(','))||''}catch(e){}return r?twRegShort(r):''}
+function twRegKey(k){k=String(k||'');if(!k.startsWith('trio:'))return REGION[k]?twRegShort(REGION[k]):'';let r='';try{r=mxRegOf('',k.slice(5).split(','))||''}catch(e){}if(!r&&TWF.ev)return twEvReg();return r?twRegShort(r):''}
 function twLg(t,cls,rg){const r=rg||TWRG[t]||'';return logo(t,cls,r?TW_LGR[r]:undefined)}
 // rev371: the picture keeps its size; if what is inside is taller, it is all scaled down a little (title included) so nothing is cut
 function twFit(){const A=document.getElementById('tc-tw');if(!A)return;let W=A.querySelector(':scope > .tw-fit');
