@@ -294,7 +294,7 @@ const post=async o=>{const session=await sesTok();const r=await fetch(API.url,{m
 //   vodm|<review id>|<mark>  -> one mark (each mark is its own row, so two people can mark the same video at once)
 const DB={rv:{},mk:{},loaded:false};
 // Dec 2026 (step 32): an account with both workspaces sends the one it is in (x-espacio) and keeps workspace 2 under its own keys
-const ESP=(()=>{const L=String(ls.get('tvt:espn','')).split(',').filter(x=>x==='1'||x==='2');if(L.length<2)return '';const e=ls.get('tvt:esp','');return L.includes(e)?e:L[0]})(),ESK=ESP&&ESP!=='1'?'@'+ESP:'';
+const ESP=(()=>{const L=String(ls.get('tvt:espn','')).split(',').filter(x=>/^[123]$/.test(x));if(L.length<2)return '';const e=ls.get('tvt:esp','');return L.includes(e)?e:L[0]})(),ESK=ESP&&ESP!=='1'?'@'+ESP:'';
 try{const c=JSON.parse(ls.get('tvt:vod'+ESK,'{}'));DB.rv=c.rv||{};DB.mk=c.mk||{}}catch(e){}
 const cache=()=>ls.set('tvt:vod'+ESK,JSON.stringify({rv:DB.rv,mk:DB.mk}));
 let Q={};try{Q=JSON.parse(ls.get('tvt:vodq'+ESK,'{}'))}catch(e){Q={}}
