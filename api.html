@@ -2428,7 +2428,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 let TSS='overview';try{TSS=store.get('tvt:tss')||'overview'}catch(e){}
 // step 41: look-only accounts (role Viewer). Tabs and views they never open; vwGuard sends them back to Team Stats
 const isVw=()=>window.__ROLE==='Viewer';
-const VW_VIEWS=new Set(['draft','suggest','check','datos']),VW_TABS=new Set(['prep','ideas','scout','report','games','plab']);
+const VW_VIEWS=new Set(['draft','check','datos']),VW_TABS=new Set(['prep','ideas','scout','report','games','plab']);
 function vwGuard(){if(!isVw())return;if(VW_VIEWS.has(view))view='stats';if(VW_TABS.has(tab))tab='stats'}
 const tssL=L=>isVw()?L.filter(x=>x[0]!=='drafts'):L;
 addEventListener('sugus:role',()=>{if(isVw()&&(VW_VIEWS.has(view)||VW_TABS.has(tab))){vwGuard();applyView();if(typeof ds!=='undefined'&&ds)renderDetail()}});
@@ -2487,7 +2487,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   const t=document.querySelector('#sheetbar [data-sb="1"]');if(t)t.click();window.scrollTo(0,0)});
 // Dec 2026: the tab menus (261-js-pestanas.js) choose the section before the tab is drawn, so it is drawn once
 window.sbPre=(t,k)=>{if(t==='Team Stats'){TSS=k;store.set('tvt:tss',k)}else if(t==='Tier List'){TL.view=k;store.set('tvt:tlview',k)}
-  else if(t==='Draft'){DR.sim=k==='sim';store.set('tvt:drsub',k==='sim'?'sim':'suggest')}else if(t==='Data'){DX.sec=k;store.set('tvt:dxsec',k)}};
+  else if(t==='Data'){DX.sec=k;store.set('tvt:dxsec',k)}};
 // rev169: loading bar: the click is drawn first (bar on top), then the page is built
 (function(){let replay=false;const bar=document.createElement('div');bar.id='ldBar';bar.innerHTML='<i></i>';document.body.appendChild(bar);
   document.addEventListener('click',e=>{if(replay)return;const t=e.target.closest&&e.target.closest('#sheetbar [data-sb],[data-tss]');if(!t)return;
@@ -2636,7 +2636,7 @@ document.addEventListener('keydown',e=>{if(typeof view==='undefined'||view!=='st
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   const s=t.closest('[data-mxs]');if(s){const it=s.parentNode,on=it.classList.contains('open'),box=it.closest('.mx-list');if(box)box.querySelectorAll('.mx-s.open').forEach(x=>x.classList.remove('open'));if(!on)it.classList.add('open');return}
   const o=t.closest('[data-mxo]');if(o){mxModal(MXL[+o.dataset.mxo])}});
-document.querySelector('.mainnav').addEventListener('click',e=>{const b=e.target.closest('.mnav');if(!b)return;view=b.dataset.view;if(view==='draft'){if(store.get('tvt:drsub')==='sim')DR.sim=true;else{view='suggest';DR.sim=false}}if(view!=='tour')store.set('tvt:view',view);applyView()});
+document.querySelector('.mainnav').addEventListener('click',e=>{const b=e.target.closest('.mnav');if(!b)return;view=b.dataset.view;if(view!=='tour')store.set('tvt:view',view);applyView()});
 // ===== Balance patches =====
 let balMode=store.get('tvt:balM')==='league'?'league':'team';let BAL=null,BALst=0,BALerr='',balTeam=store.get('tvt:balT')||'',balDay=store.get('tvt:balD')||'',balCache=null,balLG=null,balOpp=store.get('tvt:balO')||'',balFMap=store.get('tvt:balFM')||'',balFMode='',balFSide=store.get('tvt:balFS')||'';
 const balND=s=>{s=String(s==null?'':s).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
@@ -3570,8 +3570,6 @@ const drNextPick=d=>{const o=drOrdUnk(d)?drPos(d.coin).flat():[1,2,3,4,5,6];for(
 const drSlotOK=(d,slot)=>{const p=slot.split(':');if(p[0]!=='pick'||drOrdUnk(d))return true;const n=+p[1];return n===1||!!d.picks[n-2]||!!d.picks[n-1]};
 const drCanClear=(d,slot)=>true;
 const drImg=(v,cls)=>bimg(v,cls)||`<span class="dr-tx">${esc(v)}</span>`;
-// Dec 2026 (Hugo): Save Draft and Live draft removed; sets are completed in Match Selector (1st pick, order, map pick, bans)
-const drSubHTML=()=>`<div class="dr-sub"><div class="seg2" role="group" aria-label="Draft mode"><button type="button" data-vsub="suggest" aria-pressed="${!DR.sim}">Draft Suggestion</button><button type="button" data-dsim="1" aria-pressed="${!!DR.sim}">Practice vs bot</button></div></div>`;
 // ===== saved drafts (Team Stats): set which team had the 1st pick
 const DRCE={};
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-dce]');if(!b)return;const [id,coin]=b.dataset.dce.split('|');const o=drAll().find(x=>String(x.id)===id);if(!o)return;
@@ -3590,83 +3588,26 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 const drInPer=d=>{if(!FULL||!FULL.matches||!FULL.matches.length)return true;const rg=rangeOf(FULL);if(!d.date||d.date<rg.from||d.date>rg.to)return false;const ty=hasTypes(FULL)&&flt2.type!=='all'?flt2.type:null;if(ty==='tournament'&&!d.kind)return false;if(ty==='friendly'&&d.kind)return false;return true};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-drord]');if(b){DR.fOrder=b.dataset.drord;drRender()}});
 
-// ===== LIVE DRAFT: fill bans and picks as they happen, get suggestions for the next step
-document.addEventListener('keydown',e=>{const i=e.target;if(!i.classList||!i.classList.contains('tyIn'))return;if(e.key==='Enter'){e.preventDefault();tyApply(i)}else if(e.key==='Escape'){DR.active='';drRender()}else i.classList.remove('bad')});
-document.addEventListener('input',e=>{const i=e.target;if(!i.classList||!i.classList.contains('tyIn')||e.inputType)return;if(drNames().includes(String(i.value).trim().toUpperCase()))setTimeout(()=>tyApply(i),0)});
-document.addEventListener('click',e=>{if(e.target.classList&&e.target.classList.contains('tyIn'))e.stopPropagation()},true);
-$('draftview').addEventListener('click',e=>{
-  const t=e.target;
-  const sm=t.closest('[data-dsim]');if(sm){DR.sim=true;store.set('tvt:drsub','sim');if(view!=='draft'){view='draft';store.set('tvt:view',view);applyView()}drRender();return}
-  const vs=t.closest('[data-vsub]');if(vs){DR.sim=false;view='suggest';store.set('tvt:drsub',view);store.set('tvt:view',view);applyView();return}
-  if(t.closest('[data-pclose]')||(t.dataset&&t.dataset.ov)){drClosePop();return}
-  const sc=t.closest('[data-sclear]');if(sc){drSet(DR.cur,sc.dataset.sclear,'');DR.active='';if(DR.pop)DR.pop=null;drPopRender();drRender();return}
-  const pc=t.closest('[data-pclear]');if(pc){drSet(DR.cur,DR.pop.slot,'');drClosePop();drRender();return}
-  const pb=t.closest('[data-pb]');if(pb&&!pb.disabled){drAssign(DR.pop.slot,pb.dataset.pb);drNextPop();drRender();return}
-  const gb=t.closest('[data-gb]');if(gb&&!gb.disabled){const tg=drTarget();if(tg){drAssign(tg,gb.dataset.gb);drRender()}return}
-  const sl=t.closest('[data-slot]');if(sl){if(sl.dataset.lock){DR.msg='Picks go in order: fill the previous pick first.';DR.bad=false;drRender();return}
-    if(DR.mode==='list'||DR.sug){DR.pop={type:'brawler',slot:sl.dataset.slot};drPopRender()}else{DR.active=sl.dataset.slot;drRender()}return}
-  const tp=t.closest('[data-tpop]');if(tp){DR.pop={type:'team',side:tp.dataset.tpop};drPopRender();return}
-  const tk=t.closest('[data-tpick]');if(tk){DR.cur[DR.pop.side]=tk.dataset.tpick;drClosePop();drRender();return}
-  if(t.closest('[data-tuse]')){const v=canonTeam(($('drTeamIn').value||''));if(v){DR.cur[DR.pop.side]=v;drClosePop();drRender()}return}
-  if(t.closest('[data-tclear]')){DR.cur[DR.pop.side]='';drClosePop();drRender();return}
-  if(t.closest('[data-mappop]')){DR.pop={type:'map'};drPopRender();return}
-  const mk=t.closest('[data-mpick]');if(mk){const [mode,map]=mk.dataset.mpick.split('|');DR.cur.mode=mode;DR.cur.map=map;drClosePop();drRender();return}
-  const so=t.closest('[data-dsort]');if(so){DR.sort=so.dataset.dsort;store.set('tvt:drsort',DR.sort);drRender();return}
-  const dm=t.closest('[data-dmode]');if(dm){DR.mode=dm.dataset.dmode;store.set('tvt:drmode',DR.mode);drRender();return}
-  const co=t.closest('[data-coin]');if(co){const d=DR.cur;if(drOrdUnk(d)&&d.coin!==co.dataset.coin){const op=drPos(d.coin),bl=op[0].map(n=>d.picks[n-1]),rd=op[1].map(n=>d.picks[n-1]);d.coin=co.dataset.coin;const np=drPos(d.coin);d.picks=['','','','','',''];np[0].forEach((n,i)=>d.picks[n-1]=bl[i]||'');np[1].forEach((n,i)=>d.picks[n-1]=rd[i]||'')}else d.coin=co.dataset.coin;drRender();return}
-  const wn=t.closest('[data-win]');if(wn){DR.cur.winner=wn.dataset.win;drRender();return}
-});
-$('draftview').addEventListener('input',e=>{const t=e.target;
-  if(t.id==='drQ'){const q=t.value.trim().toLowerCase();document.querySelectorAll('#drpopbox .dr-b').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q)});return}
-  if(t.id==='drGQ'){DR.gq=t.value.trim();const q=DR.gq.toLowerCase();document.querySelectorAll('#drmain .dr-pb').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q)});return}
-  });
-$('draftview').addEventListener('change',e=>{const t=e.target;
-  if(t.id==='drFTeam'){drSetFTeam(t.value);return}
-  if(t.id==='drFMap'){DR.fMap=t.value;drRender()}});
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-drfteamclear]')){DR.fTeam='';DR.fOrder='';DR.fTeamErr='';drRender()}});
-$('draftview').addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.id==='drFTeam'){e.preventDefault();drSetFTeam(e.target.value);return}
-  if(e.key==='Enter'&&(e.target.id==='drGQ'||e.target.id==='drQ')){e.preventDefault();
-    const pool=e.target.id==='drGQ',sel=pool?'#drmain .dr-pb':'#drpopbox .dr-b',b=[...document.querySelectorAll(sel)].find(x=>!x.hidden&&!x.disabled);
-    if(b){if(pool){const tg=drTarget();if(tg){drAssign(tg,b.dataset.gb);DR.gq='';drRender();const i=$('drGQ');if(i)i.focus()}}else{drAssign(DR.pop.slot,b.dataset.pb);drNextPop();drRender()}}
-    return}
-  if(e.key==='Enter'&&e.target.id==='drTeamIn'){e.preventDefault();const v=canonTeam(e.target.value);if(v){DR.cur[DR.pop.side]=v;drClosePop();drRender()}return}
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-slot]')){e.preventDefault();e.target.click()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR.pop)drClosePop()});
-
-
 // ===== Draft: practice against a bot that drafts like a chosen rival =====
 const DS={me:store.get('tvt:dsme')||'',opp:store.get('tvt:dsopp')||'',map:store.get('tvt:dsmap')||'',first:store.get('tvt:dsfirst')||'me',diff:store.get('tvt:dsdiff')||'normal',
   phase:'setup',d:null,myBans:[],log:[],hist:[],sug:true,q:'',busy:false};
-// the 'draft' view is only Practice vs bot now; Draft Suggestion is the 'suggest' view
-DR.sim=false;if(view==='draft'){if(store.get('tvt:drsub')==='sim')DR.sim=true;else view='suggest'}
+// Dec 2026: Draft is one board (the old 'suggest' view opens it too)
+DR.sim=true;if(view==='suggest')view='draft';
 const dsSave=()=>{try{store.set('tvt:dsme',DS.me);store.set('tvt:dsopp',DS.opp);store.set('tvt:dsmap',DS.map);store.set('tvt:dsfirst',DS.first);store.set('tvt:dsdiff',DS.diff)}catch(e){}};
 const dsTeams=()=>(M&&M.D&&M.D.off||[]).slice().sort();
 const dsMaps=()=>{const c={};for(const m of ((FULL&&FULL.matches)||[]))if(m.m)c[m.m]=(c[m.m]||0)+1;return Object.keys(c).filter(k=>c[k]>=20).sort()};
 const dsLogit=p=>Math.log(Math.max(.01,Math.min(.99,p))/(1-Math.max(.01,Math.min(.99,p)))),dsSig=x=>1/(1+Math.exp(-x));
 const dsName=t=>t?wbName(t):'Meta',dsLogo=t=>t?logo(t,'l28'):'<span class="ds-meta">M</span>';
 const dsSide=s=>{const pos=drPos(DS.d.coin);return (s==='me'?pos[0]:pos[1]).map(n=>DS.d.picks[n-1]).filter(Boolean)};
-document.addEventListener('click',e=>{if(!DR.sim||view!=='draft')return;const t=e.target;if(!t.closest)return;
-  if(t.closest('[data-dspop]')){DS.pop=true;DS.q='';drRender();const n=document.querySelector('.dz-pop [data-dsq]');if(n)n.focus();return}
-  if(t.closest('[data-dspopx]')||(DS.pop&&t.closest('.dz-popw')&&!t.closest('.dz-pop'))){DS.pop=false;drRender();return}
-  const b=t.closest('[data-dsb]');if(b){const inPop=!!t.closest('.dz-pop');DS.pop=false;if(inPop)DS.q='';dsPut(b.dataset.dsb);if(inPop&&!DS.d)return;if(inPop)drRender();return}
-  if(t.closest('[data-dsstart]')){DS.d=null;dsStart();if(!DS.d)drRender();return}
-  if(t.closest('[data-dslock]')){dsLockBans();return}if(t.closest('[data-dsundo]')){dsUndo();return}
-  const f=t.closest('[data-dsfirst]');if(f){DS.first=f.dataset.dsfirst;dsSave();drRender();return}
+document.addEventListener('click',e=>{if(view!=='draft')return;const t=e.target;if(!t.closest)return;
+  const b=t.closest('[data-dsb]');if(b){dsPut(b.dataset.dsb);return}
+  if(t.closest('[data-dsstart]')){DS.d=null;DS.cell='';drRender();return}
+  if(t.closest('[data-dsundo]')){dsUndo();return}
+  const f=t.closest('[data-dsfirst]');if(f){DS.first=f.dataset.dsfirst;dsSave();dbSet();return}
   const v=t.closest('[data-dsdiff]');if(v){DS.diff=v.dataset.dsdiff;dsSave();drRender();return}});
-document.addEventListener('change',e=>{if(!DR.sim)return;const t=e.target;
-  if(t.dataset&&t.dataset.ds){DS[t.dataset.ds]=t.value;dsSave();drRender();return}if(t.matches&&t.matches('[data-dssug]')){DS.sug=t.checked;drRender()}});
-// Enter in the brawler search of Practice vs bot picks the first brawler that matches (exact name, then starts with, then contains)
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!DR.sim||!DS.d||!(t.matches&&t.matches('[data-dsq]')))return;e.preventDefault();clearTimeout(_dsT);
-  const q=t.value.trim().toLowerCase(),u=drUsedMap(DS.d),L=drNames().filter(n=>(!q||n.toLowerCase().includes(q))&&!u[mkey(n)]&&!(DS.phase==='bans'&&DS.myBans.includes(n)));
-  const n=L.find(x=>x.toLowerCase()===q)||L.find(x=>x.toLowerCase().startsWith(q))||L[0];if(!n)return;DS.pop=false;DS.q='';dsPut(n);if(DS.d)drRender()});
 let _rsqT=0;document.addEventListener('input',e=>{const i=e.target;if(i.id!=='rsQ')return;clearTimeout(_rsqT);_rsqT=setTimeout(()=>{RSQ=i.value;const st=i.selectionStart;renderDetail();const n=document.getElementById('rsQ');if(n){n.focus();try{n.setSelectionRange(st,st)}catch(er){}}},250)});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-rsq]')){RSQ='';renderDetail()}});
-let _dsT=0;document.addEventListener('input',e=>{const t=e.target;if(!DR.sim||!(t.matches&&t.matches('[data-dsq]')))return;DS.q=t.value;clearTimeout(_dsT);_dsT=setTimeout(()=>{const p=t.selectionStart;drRender();const n=document.querySelector('[data-dsq]');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(_){}}},200)});
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DS.pop){DS.pop=false;drRender()}});
-// ---- Draft Suggestion
-DR.sug=false;DR.curD=null;DR.curS=null;
 const SGC={ds:null,src:{p:{own:{},meta:{}},a:{own:{},meta:{}}}};
 const shr=(w,n,p0,k)=>(w+k*p0)/(n+k);
 const pct=(w,n)=>n?Math.round(100*w/n)+'%':'–';
@@ -5010,7 +4951,7 @@ function drApi(){if(typeof FULL==='undefined'||!FULL||!FULL.matches)return [];co
     out.push({id:'api:'+m.d+':'+m.i,api:1,su:1,kind:m.ty==='tournament'?'api':'',date:m.d,mode:modeOfMap(m.m),map:m.m,coin:'',blue:A,red:B,
       bans:{b:m.na.slice(),r:(m.nb||[]).slice()},picks:Array(6).fill(''),gb:{b:[],r:[]},winner:m.y===1?'blue':m.y===0?'red':'',notes:'',saved:''})}
   _daK=k;_daV=out;return out}
-function drRefreshViews(){if(view==='bal'&&BAL)renderBal();if(view==='draft'||view==='suggest')drRender();else if(view==='stats'&&(tab==='drafts'||tab==='stats')&&M)renderDetail()}
+function drRefreshViews(){if(view==='bal'&&BAL)renderBal();if(view==='draft')drRender();else if(view==='stats'&&(tab==='drafts'||tab==='stats')&&M)renderDetail()}
 async function drLoad(){
   try{const rows=await gviz('sheet=DRAFTS&headers=1&tq='+encodeURIComponent('select *'));
     if(rows.length&&rows[0][0]==='Id'){const body=rows.slice(1).filter(r=>r[0]);
@@ -5024,34 +4965,9 @@ async function drLoad(){
     DR.err=''}
   catch(e){DR.err=e.code==='gviz_private'?'The DRAFTS tab could not be read (it may not exist yet, or your session ended: reload the page).':'Could not reach Google Sheets to load drafts.'}
   DR.loaded=true;drRefreshViews()}
-function drGet(d,slot){const p=slot.split(':');return p[0]==='pick'?d.picks[+p[1]-1]:p[0]==='ban'?d.bans[p[1]][+p[2]]:d.gb[p[1]][+p[2]]}
 function drSet(d,slot,v){const p=slot.split(':');if(p[0]==='pick')d.picks[+p[1]-1]=v;else if(p[0]==='ban')d.bans[p[1]][+p[2]]=v;else d.gb[p[1]][+p[2]]=v}
-function drUsed(d,except){const c=drClone(d);if(except)drSet(c,except,'');const bs=drBanSide(except),gs=drGbSide(except);return new Set([...c.picks,...(bs!=='r'?c.bans.b:[]),...(bs!=='b'?c.bans.r:[]),...(gs!=='r'?c.gb.b:[]),...(gs!=='b'?c.gb.r:[])].filter(Boolean).map(mkey))}
 function drSorted(){const n=drNames();if(DR.sort==='az')return n;const ix=x=>{const i=RAR_ORDER.indexOf(rarOf(x));return i<0?99:i};return n.sort((a,b)=>ix(a)-ix(b)||a.localeCompare(b))}
-function drTarget(){const d=DR.cur;if(DR.active&&drSlotOK(d,DR.active))return DR.active;const n=drNextPick(d);return n?'pick:'+n:''}
 function drUsedMap(d,slot){const m={},bs=drBanSide(slot);d.picks.forEach(x=>{if(x)m[mkey(x)]='PICKED'});[...(bs!=='r'?d.bans.b:[]),...(bs!=='b'?d.bans.r:[])].forEach(x=>{if(x)m[mkey(x)]='BANNED'});const gs=drGbSide(slot);[...(gs!=='r'?d.gb.b:[]),...(gs!=='b'?d.gb.r:[])].forEach(x=>{if(x)m[mkey(x)]='GLOBAL'});return m}
-function drAssign(slot,val){const d=DR.cur;drSet(d,slot,val);const p=slot.split(':');
-  if(p[0]==='pick'){const nx=drNextPick(d);DR.active=nx?'pick:'+nx:''}
-  else{const arr=p[0]==='ban'?d.bans[p[1]]:d.gb[p[1]];const i=arr.findIndex(x=>!x);DR.active=i>=0?p[0]+':'+p[1]+':'+i:''}}
-function drBanSlot(s,i){const d=DR.cur,slot='ban:'+s+':'+i,v=d.bans[s][i];
-  return `<div class="dr-sl ban${v?' fill':''}${DR.active===slot?' act':''}" data-slot="${slot}" role="button" tabindex="0" aria-label="Ban ${i+1}">${v?`<span class="dr-imgw">${drImg(v,'bi lg')}<u class="dr-no"></u></span><b>${esc(v)}</b>${sb?`<span class="dr-ed" title="Read from the screenshot. Wrong? Click here and then the right brawler">✎</span>`:`<span class="dr-x" data-sclear="${slot}" title="Clear">×</span>`}`:`<small>Ban ${i+1}</small><span class="ph0">+</span>`}</div>`}
-function drGbSlot(s,i){const d=DR.cur,slot='gb:'+s+':'+i,v=d.gb[s][i];
-  return `<div class="dr-sl gb${v?' fill':''}${DR.active===slot?' act':''}" data-slot="${slot}" role="button" tabindex="0" aria-label="Global ban ${i+1}">${v?`<span class="dr-imgw">${drImg(v,'bi lg')}<u class="dr-no"></u></span><b>${esc(v)}</b><span class="dr-x" data-sclear="${slot}" title="Clear">×</span>`:`<small>Global</small><span class="ph0">+</span>`}</div>`}
-function drPickCard(n,side){const d=DR.cur,slot='pick:'+n,v=d.picks[n-1],ok=drSlotOK(d,slot),nx=drNextPick(d)===n;
-  return `<div class="dr-pk ${side}${v?' fill':''}${ok?'':' lock'}${DR.active===slot?' act':''}" data-slot="${slot}"${ok?'':' data-lock="1"'} role="button" tabindex="0" aria-label="Pick ${n}">${drOrdUnk(d)?'':`<span class="dr-pn">${n}</span>`}${nx&&!drOrdUnk(d)?'<span class="dr-next">NEXT</span>':''}${v?drImg(v,'bi lg'):'<span class="ph0">?</span>'}<b>${v?esc(v):'&nbsp;'}</b>${v&&drCanClear(d,slot)?`<span class="dr-x" data-sclear="${slot}" title="Clear">×</span>`:''}</div>`}
-function drTeamBtn(full){const t=DR.cur[full];return `<div class="dr-tn ${full}"><button type="button" class="dr-tbtn ${full}${t?'':' empty'}" data-tpop="${full}">${t?logo(t,'l28')+`<span class="nm" style="color:${tcol(t)}">${esc(t)}</span>`:`<span>Choose ${full} team</span>`}</button></div>`}
-function drEditorHTML(){
-  const d=DR.cur,pos=drPos(d.coin);
-  const head=`<div class="dr-head5">${drTeamBtn('blue')}<div class="dr-gbs">${[0,1].map(i=>drGbSlot('b',i)).join('')}</div>
-    <div class="dr-coins" role="group" aria-label="Coin: who picks first">${drUnk(d)?`<span class="dr-unk" title="The 1st pick side is not known">side unknown</span>`:`<button type="button" class="dr-coin" data-coin="blue" aria-pressed="${d.coin==='blue'}" title="Blue coin: blue picks first"><img src="${COIN.blue}" alt="Blue coin"></button><button type="button" class="dr-coin" data-coin="red" aria-pressed="${d.coin==='red'}" title="Red coin: red picks first"><img src="${COIN.red}" alt="Red coin"></button>`}</div>
-    <div class="dr-gbs">${[0,1].map(i=>drGbSlot('r',i)).join('')}</div>${drTeamBtn('red')}</div>`;
-  const center=`<div class="dr-center"><button type="button" class="dr-mapbtn" data-mappop="1" aria-label="Change map">${d.map?mimg(d.map,'th')+`<b>${esc(d.map)}</b>${d.mode?`<span class="dr-badge">${esc(d.mode)}</span>`:''}`:'<span class="ph0">Choose map</span>'}</button>
-    </div>`;
-  const stage=`<div class="dr-stagewrap"><div class="dr-stage"><div class="dr-bans">${[0,1,2].map(i=>drBanSlot('b',i)).join('')}</div>
-    <div class="dr-picks">${pos[0].map(n=>drPickCard(n,'blue')).join('')}</div>${center}<div class="dr-picks">${pos[1].map(n=>drPickCard(n,'red')).join('')}</div>
-    <div class="dr-bans">${[0,1,2].map(i=>drBanSlot('r',i)).join('')}</div></div></div>`;
-  return `<section class="panel">${drSubHTML()}<div class="dr-hd"><h2 class="ttl" style="margin:0">Draft Suggestion</h2></div>
-    ${head}${stage}${drWPHTML()}<div class="dr-btns" style="margin-top:10px"><button type="button" class="btn quiet" data-dclear="1">Clear draft</button></div></section>`}
 function drTI(n,kind,badge){
   if(!n)return `<div class="dr-ti${kind==='gb'?' gbi':''}"><span class="dr-t2"><span class="dr-tx">${badge||'–'}</span></span><small>&nbsp;</small></div>`;
   return `<div class="dr-ti${kind==='gb'?' gbi':''}"><span class="dr-t2 ${kind||''}">${drImg(n,'bi')}${kind==='ban'||kind==='gb'?'<u class="dr-no"></u>':''}${badge?`<i>${badge}</i>`:''}</span><small>${esc(n)}</small></div>`}
@@ -5100,41 +5016,13 @@ function drCoinEst(d){if(!d||!drUnk(d))return null;const bb=d.bans.b.filter(Bool
 function drPage(list,k,f){const L=list.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.saved||'').localeCompare(String(a.saved||'')));
   const sig=L.length+'|'+(L[0]&&L[0].id);let P=DRPG[k];if(!P||P.sig!==sig)P=DRPG[k]={sig,n:20};
   const more=L.length-P.n;return L.slice(0,P.n).map(f).join('')+(more>0?`<div class="dr-more"><button type="button" class="btn" data-drmore="${k}">Show ${Math.min(20,more)} more</button><span class="msg">${P.n} of ${L.length} drafts shown</span><button type="button" class="btn quiet" data-drmore="${k}" data-all="1">Show all</button></div>`:'')}
-function drRender(){const el=$('drmain');if(!el||(view!=='draft'&&view!=='suggest'))return;
+function drRender(){const el=$('drmain');if(!el||view!=='draft')return;
   if(!M){DR.wait=true;el.className='sugm';el.innerHTML='';return}
-  const pg=el.querySelector('.dr-pgrid'),sl=pg?pg.scrollLeft:0;
-  el.className='sugm';
-  if(view==='draft')DR.sim=true;else if(!DR.sug)drSwitch();
-  el.innerHTML=view==='draft'?simHTML():drEditorHTML()+sgHTML();
-  const pg2=el.querySelector('.dr-pgrid');if(pg2)pg2.scrollLeft=sl;try{tyMount(el)}catch(e){}}
-function drPopRender(){const box=$('drpopbox');if(!box)return;const p=DR.pop;if(!p){box.innerHTML='';return}
-  const d=DR.cur;let inner='',focusId='';
-  if(p.type==='brawler'){
-    const cur=drGet(d,p.slot),used=drUsed(d,p.slot);
-    const title=p.slot.startsWith('pick')?'Pick '+p.slot.split(':')[1]:p.slot.startsWith('ban')?'Ban':'Global ban';
-    inner=`<div class="dr-pop" role="dialog" aria-label="Choose a brawler"><div class="dr-pt"><b>${title}</b><input class="dr-input" id="drQ" placeholder="Search brawler" autocomplete="off">${cur&&drCanClear(d,p.slot)?'<button type="button" class="btn quiet" data-pclear="1">Clear slot</button>':''}<button type="button" class="btn quiet" data-pclose="1">Close</button></div>
-     <div class="dr-bg">${drSorted().map(n=>{const u=used.has(mkey(n));return `<button type="button" class="dr-b${n===cur?' on':''}${u?' used':''}" data-rar="${rarOf(n)}" data-pb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${u?' disabled':''}>${bimg(n,'bi lg')}<span>${esc(n)}</span></button>`}).join('')}</div></div>`;focusId='drQ'}
-  else if(p.type==='team'){
-    const teams=M?allTeams():[];
-    inner=`<div class="dr-pop" role="dialog" aria-label="Choose a team"><div class="dr-pt"><b>${p.side==='blue'?'Blue':'Red'} side team</b><input class="dr-input" id="drTeamIn" placeholder="Or write a team that is not in the list" autocomplete="off"><button type="button" class="btn" data-tuse="1">Use this name</button>${d[p.side]?'<button type="button" class="btn quiet" data-tclear="1">Clear</button>':''}<button type="button" class="btn quiet" data-pclose="1">Close</button></div>
-     <div class="dr-tg">${teams.map(t=>`<button type="button" class="tile" data-tpick="${esc(t)}" data-reg="${esc(REGION[t]||'')}">${logo(t,'l40')}<span>${esc(t)}</span></button>`).join('')}</div></div>`;focusId='drTeamIn'}
-  else if(p.type==='map'){
-    inner=`<div class="dr-pop" role="dialog" aria-label="Choose the map"><div class="dr-pt"><b>Choose the map</b><button type="button" class="btn quiet" data-pclose="1">Close</button></div>
-     <div class="dr-mg">${MODELIST.map(([mode,list])=>{const ic=IMGS['mode'+mkey(mode)]?`<img class="mico" src="${IMGS['mode'+mkey(mode)]}" alt="">`:'';return `<div class="dr-sec"${mcs(mode)}><div class="dr-mh">${ic}<b>${esc(mode)}</b></div><div class="mrow" style="margin-top:8px">${list.map(n=>`<button type="button" class="dr-mpb${d.map===n?' on':''}" data-mpick="${esc(mode)}|${esc(n)}">${mimg(n,'th')}<span>${esc(n)}</span></button>`).join('')}</div></div>`}).join('')}</div></div>`}
-  box.innerHTML=`<div class="dr-ov" data-ov="1">${inner}</div>`;
-  if(focusId&&window.matchMedia&&matchMedia('(pointer:fine)').matches){const q=$(focusId);if(q)q.focus()}}
+  DR.sim=true;el.className='sugm';el.innerHTML=dbHTML();dbPlacePop()}
 // after choosing a brawler in the pop-up list, the pop-up opens straight away for the next free slot
-function drNextPop(){const nx=DR.active;if(nx&&drSlotOK(DR.cur,nx)&&!drGet(DR.cur,nx)){DR.pop={type:'brawler',slot:nx};drPopRender()}else drClosePop()}
-function drClosePop(){DR.pop=null;drPopRender()}
-function drSetFTeam(v){v=String(v||'').trim();DR.fTeamErr='';
-  if(!v)DR.fTeam='';
-  else{const pool=[...new Set([...drAll().flatMap(d=>[d.blue,d.red]),...(M?allTeams():[])])].filter(Boolean),u=v.toUpperCase();
-    let m=pool.find(x=>x.toUpperCase()===u);if(!m){const c=pool.filter(x=>x.toUpperCase().includes(u));if(c.length===1)m=c[0]}
-    if(m)DR.fTeam=m;else DR.fTeamErr='no team matches "'+v+'"'}
-  drRender()}
 // run sgScores on the simulated draft (it reads DR.cur to know what is already used)
 function dsScores(kind,team,opp,allies,enemies,d){const keep=DR.cur;DR.cur=d||DS.d;try{return sgScores(kind,team,opp,DS.map,allies,enemies)}finally{DR.cur=keep}}
-function dsNext(){const d=DS.d;if(!d)return null;const pos=drPos(d.coin);for(let n=1;n<=6;n++)if(!d.picks[n-1])return {n,who:pos[0].includes(n)?'me':'bot'};return null}
+function dsNext(){const d=DS.d;if(!d)return null;const pos=drPos(d.coin);for(let n=1;n<=6;n++)if(!d.picks[n-1]||(DS.pend&&DS.pend.has('pick:'+n)))return {n,who:pos[0].includes(n)?'me':'bot'};return null}
 // quality of each side's picks: the suggestion score of every picked brawler with its allies and the enemy picks
 function dsQuality(side){const d=DS.d,mine=dsSide(side),theirs=dsSide(side==='me'?'bot':'me');if(!mine.length)return null;
   const team=side==='me'?DS.me:DS.opp,opp=side==='me'?DS.opp:DS.me;let s=0;
@@ -5196,53 +5084,15 @@ function dsCnt(name,team,map){const k=mkey(name),T=new Set(M.D.off);let n=0,w=0;
     const A=(!team?T.has(m.a):m.a===team)&&(m.ba||[]).some(b=>mkey(b)===k),B=(!team?T.has(m.b):m.b===team)&&(m.bb||[]).some(b=>mkey(b)===k);
     if(!A&&!B)continue;n++;if(A&&!B)w+=m.y===1?1:0;else if(B&&!A)w+=m.y===0?1:0}
   return {n,w}}
-function dsStart(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
-  DS.d={picks:Array(6).fill(''),bans:{b:['','',''],r:['','','']},gb:{b:[],r:[]},coin:meFirst?'blue':'red',map:DS.map};DS.phase='bans';DS.myBans=[];DS.pre=[];DS.ag={};DS.log=[`Coin: ${meFirst?'you have the 1st pick':'the bot has the 1st pick'}.`];DS.hist=[];drRender()}
-function dsBotMove(){const nx=dsNext();if(!nx||nx.who!=='bot'){DS.busy=false;if(!nx)DS.phase='done';drRender();return}
+function dsStart(){dsInit();drRender()}
+// a new draft with the current settings (no drawing)
+function dsInit(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();DS.pend=new Set();DS.cell='';DS.busy=false;DS.phase='bans';const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
+  DS.d={picks:Array(6).fill(''),bans:{b:['','',''],r:['','','']},gb:{b:[],r:[]},coin:meFirst?'blue':'red',map:DS.map};DS.phase='bans';DS.myBans=[];DS.pre=[];DS.ag={};DS.log=[`Coin: ${esc(dbName(meFirst?'b':'r'))} has the 1st pick.`];DS.hist=[]}
+function dsBotMove(){const nx=dsNext();if(!nx||nx.who!=='bot'||DS.ctl==='me'){DS.busy=false;if(!nx)DS.phase='done';drRender();return}
   DS.busy=true;drRender();setTimeout(()=>{const p=dsBotPick();if(p){DS.d.picks[nx.n-1]=p.name;DS.log.push(`Pick ${nx.n} · ${esc(dsName(DS.opp))} picks <b>${esc(p.name)}</b> — ${esc(p.why)}.`)}dsBotMove()},450)}
-function dsClick(name){if(DS.busy)return;const d=DS.d;if(!d)return;const used=drUsedMap(d);
-  if(DS.phase==='bans'){const k=DS.myBans.indexOf(name);if(k>=0)DS.myBans.splice(k,1);else if(DS.myBans.length<3)DS.myBans.push(name);d.bans.b=[0,1,2].map(i=>DS.myBans[i]||'');drRender();return}
-  if(DS.phase!=='picks'||used[mkey(name)])return;const nx=dsNext();if(!nx||nx.who!=='me')return;
-  DS.hist.push(JSON.stringify({d:DS.d,log:DS.log}));d.picks[nx.n-1]=name;DS.log.push(`Pick ${nx.n} · you pick <b>${esc(name)}</b>.`);dsBotMove()}
 function dsLockBans(){if(DS.myBans.length<3)return;const b=dsBotBans();DS.d.bans.r=b.map(x=>x.name).concat(['','','']).slice(0,3);
   DS.log.push('Bans · you ban <b>'+DS.myBans.map(esc).join(', ')+'</b>; '+esc(dsName(DS.opp))+' bans <b>'+b.map(x=>esc(x.name)).join(', ')+'</b> ('+esc(b[0]?b[0].why:'')+').');DS.phase='picks';dsBotMove()}
-function dsUndo(){const h=DS.hist.pop();if(!h)return;const o=JSON.parse(h);DS.d=o.d;DS.log=o.log;DS.phase='picks';DS.pre=[];drRender()}
-function drSwitch(){
-  if(view==='suggest'&&!DR.sug){DR.curD=DR.cur;DR.cur=DR.curS||(DR.curS=drNew());DR.sug=true;DR.active='';DR.pop=null;drPopRender()}
-  else if(view==='draft'&&DR.sug){DR.curS=DR.cur;DR.cur=DR.curD||drNew();DR.sug=false;DR.active='';DR.pop=null;drPopRender()}
-}
-function drWPHTML(){
-  const d=DR.cur;let w=null;try{w=wpCalc(d)}catch(e){w=null}
-  if(!w)return '';
-  const bl=d.blue||'Blue',rd=d.red||'Red',cb='#3b82f6',cr='#e5484d'; // same sides as the board: blue left, red right
-  const pb=Math.round(w.p*100),pr=100-pb;
-  const pc=(x,n)=>x==null?'–':Math.round(x*100)+'%';
-  const sgn=v=>(v>0?'+':v<0?'−':'±')+Math.abs(v);
-  const ptsLine=(lab,z,why)=>`<li><b>${lab}</b>: ${sgn(wpPts(z))} pts for ${esc(bl)}${why?` <span class="wp-s">${why}</span>`:''}</li>`;
-  const brl=(arr)=>arr.length?arr.map(x=>`${esc(x.b)} ${pc(x.wr)} <span class="wp-s">[${x.n}/${x.na}]</span>`).join(' · '):'<span class="wp-s">no picks yet</span>';
-  const cml=(arr)=>arr.length?arr.map(x=>`${esc(x.b)} ${pc(x.wr)} <span class="wp-s">[${x.n}/${x.na}]</span>`).join(' · '):'<span class="wp-s">–</span>';
-  const prl=(arr)=>arr.length?arr.map(x=>`${esc(x.a)} + ${esc(x.b)} ${pc(x.wr)} <span class="wp-s">[${x.n}/${x.na}]</span>`).join(' · '):'<span class="wp-s">needs 2 picks</span>';
-  const top=w.vs.slice().sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,4);
-  const info=WP.open?`<div class="bal-info wp-info">
-    <p><b>What this is.</b> An estimate of who wins this set with the draft as it stands now. It updates with every pick and uses the map you chose (or all maps if there is none). It mixes five signals, each pulled towards 50% when there are few sets behind it, so a lucky 3–0 does not swing it.</p>
-    <ul class="wp-ul">
-      ${ptsLine('Teams',w.t.team,w.tp==null?'(both teams must be chosen and be teams of the Picks sheet)':`(team model: ${esc(bl)} ${Math.round(w.tp*100)}%${w.map?' on '+esc(w.map):''})`)}
-      ${ptsLine('Brawlers on this map',w.t.brawl,'(how each pick does on this map across all teams)')}
-      ${ptsLine('Team comfort',w.t.comfort,'(how each team does with its own picks, compared with its usual level)')}
-      ${ptsLine('Synergy',w.t.syn,'(how the picks of each side do together)')}
-      ${ptsLine('Matchups',w.t.ctr,'(how the blue picks do against the red picks)')}
-    </ul>
-    <p><b>Brawlers on ${w.map?esc(w.map):'all maps'}</b> (win rate [sets in the period / all dates])<br>${esc(bl)}: ${brl(w.mB)}<br>${esc(rd)}: ${brl(w.mR)}</p>
-    <p><b>Team comfort</b><br>${esc(bl)}: ${cml(w.cB)}<br>${esc(rd)}: ${cml(w.cR)}</p>
-    <p><b>Synergy</b><br>${esc(bl)}: ${prl(w.sB)}<br>${esc(rd)}: ${prl(w.sR)}</p>
-    <p><b>Biggest matchups</b> (blue pick against red pick)<br>${top.length?top.map(x=>`${esc(x.a)} vs ${esc(x.b)} ${pc(x.wr)} <span class="wp-s">[${x.n}/${x.na}]</span>`).join(' · '):'<span class="wp-s">needs a pick on each side</span>'}</p>
-    <p class="wp-s">The selected period leads; when it has few sets, older data of the same game type fills in. Bans do not change the number by themselves (they only remove options). It is an estimate to guide the draft, not a calibrated probability: treat differences of a few points as a tie.</p>
-  </div>`:'';
-  return `<div class="dr-wp bal-sech"><div class="wp-h"><b>Win probability</b><span class="wp-s">${w.B.length+w.R.length} of 6 picks${w.map?' · '+esc(w.map):' · no map chosen'}</span></div>
-    <button type="button" class="bal-i wp-i" data-wpi="1" aria-expanded="${WP.open}" aria-label="How this is calculated" title="How this is calculated">i</button>
-    <div class="wp-bar"><div style="width:${pb}%;background:${cb}"><span>${esc(bl)} ${pb}%</span></div><div style="width:${pr}%;background:${cr}"><span>${pr}% ${esc(rd)}</span></div></div>
-    ${info}</div>`;
-}
+function dsUndo(){if(DS.busy)return;const h=DS.hist.pop();if(!h)return;const o=JSON.parse(h);DS.d=o.d;DS.log=o.log;DS.phase=o.phase||'picks';DS.pend=new Set(o.pend||[]);DS.cell='';DS.pre=[];drRender()}
 function drMapOpen(kind,cnt,cur){
   const o=$('mapov');if(o)o.remove();const C=balAllCnt(),groups={};
   for(const mp of (PICKMAPS.length?PICKMAPS:C.maps)){const md=modeOfMap(mp)||'Other maps';(groups[md]||(groups[md]=[])).push(mp)}
@@ -6745,9 +6595,9 @@ function regOrd(a,b){const k=r=>{const u=String(r||'').toUpperCase();const i=/EM
 function mpkSide(m){let d=null;try{d=setDraft(m)}catch(e){}if(!d||!d.mp)return '';if(d.mp==='-')return '-';const u=String(d.mp).toUpperCase();
   if(m.a&&u===String(m.a).toUpperCase())return 'a';if(m.b&&u===String(m.b).toUpperCase())return 'b';return ''}
 function applyView(){vwGuard();
-  document.querySelectorAll('.mnav').forEach(b=>b.setAttribute('aria-selected',(b.dataset.view===view||(b.dataset.view==='draft'&&view==='suggest'))?'true':'false'));
+  document.querySelectorAll('.mnav').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===view?'true':'false'));
   $('predview').hidden=view!=='pred';$('statsview').hidden=view!=='stats';$('tourview').hidden=view!=='tour';$('checkview').hidden=view!=='check';$('datosview').hidden=view!=='datos';$('wbview').hidden=view!=='worlds';$('brawlview').hidden=view!=='brawl';$('balview').hidden=view!=='bal';$('draftview').hidden=view!=='draft'&&view!=='suggest';$('statsscope').hidden=view!=='stats'||tab==='plab'||tab==='games'||tab==='roster'||tab==='scout'||tab==='report'||tab==='match'||tab==='caster';$('pickpanel').hidden=view==='tour'||view==='check'||view==='datos'||view==='worlds'||view==='brawl'||view==='bal'||view==='draft'||view==='suggest'||view==='stats';
-  if(view==='check')renderCheck();if(view==='datos')renderDatos();if(view==='worlds')renderWB();if(view==='brawl'){renderBrawl();brLoad()}if(view==='bal')renderBal();if(view==='tour')renderTour();drSwitch();if(view==='draft'||view==='suggest')drRender();
+  if(view==='check')renderCheck();if(view==='datos')renderDatos();if(view==='worlds')renderWB();if(view==='brawl'){renderBrawl();brLoad()}if(view==='bal')renderBal();if(view==='tour')renderTour();if(view==='draft'||view==='suggest')drRender();
   $('mapsbox').hidden=view!=='pred';if(view==='pred'&&PRED_DIRTY&&M)renderPred();decorateTiles();
 }
 function blChanged(q,dt){if(!BAL||!BAL.ents)return false;if(_bchK!==BAL){_bchK=BAL;_bchM={};for(const e of BAL.ents){const k=mkey(e.br);(_bchM[k]||(_bchM[k]=[])).push(e.d)}}
@@ -7216,60 +7066,6 @@ function updateSheetInfo(){
   el.textContent=FULL&&FULL.source==='Google Sheets'?`Page synced ${hhmm(FULL.syncedAt||Date.now())} · checked ${hhmm(lastCheck||FULL.syncedAt||Date.now())} · checks every ${SHEET.poll/60000} min`+(FULL.missing&&FULL.missing.length?` · no players linked yet for: ${FULL.missing.join(', ')} (write their 3 tags next to the team in the Picks sheet, columns J to U)`:'')+(FULL.syncNote?` · last refresh: ${FULL.syncNote}`:''):'';
 }
 // typing a brawler in a box: the active slot of the editor, the current box of Practice vs bot
-function tyMatch(v,used){v=String(v||'').trim().toUpperCase();if(!v)return '';const L=drNames().filter(n=>!used||!used.has(mkey(n)));return L.find(x=>x===v)||L.find(x=>x.startsWith(v))||L.find(x=>x.includes(v))||''}
-function tyApply(i){const k=i.dataset.tyk;if(k==='ds'){const u=DS.d?drUsedMap(DS.d):{},m=tyMatch(i.value,new Set(Object.keys(u).filter(x=>!(DS.phase==='bans'&&DS.myBans.map(mkey).includes(x)))));if(!m){i.classList.add('bad');return}dsClick(m);return}
-  const m=tyMatch(i.value,null);if(!m){i.classList.add('bad');return}drAssign(k,m);drRender()}
-function tyMount(el){if(!document.getElementById('tyDL')){const d=document.createElement('datalist');d.id='tyDL';d.innerHTML=drNames().map(n=>`<option value="${esc(n)}">`).join('');document.body.appendChild(d)}
-  const f=el.querySelector('.tyIn');if(f&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.type!=='checkbox'&&!document.activeElement.classList.contains('tyIn')))setTimeout(()=>f.focus({preventScroll:true}),0)}
-function simHTML(){const teams=dsTeams(),maps=dsMaps();
-  const opt=(L,v,ph)=>`<option value="">${ph}</option>`+L.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
-  const setupIn=`<label>You<select data-ds="me">${opt(teams,DS.me,'No team (meta)')}</select></label><label>Bot drafts like<select data-ds="opp">${opt(teams.filter(t=>t!==DS.me),DS.opp,'The meta (all teams)')}</select></label>
-    <label>Map<select data-ds="map">${opt(maps,DS.map,'Choose a map')}</select></label>
-    <label>1st pick<span class="seg2">${[['me','You'],['bot','Bot'],['rand','Coin toss']].map(([k,l])=>`<button type="button" data-dsfirst="${k}" aria-pressed="${DS.first===k}">${l}</button>`).join('')}</span></label>
-    <label>Bot<span class="seg2">${[['easy','Easy'],['normal','Normal'],['hard','Hard']].map(([k,l])=>`<button type="button" data-dsdiff="${k}" aria-pressed="${DS.diff===k}">${l}</button>`).join('')}</span></label>
-    <button type="button" class="btn ds-go" data-dsstart${DS.map?'':' disabled'}>${DS.d?'↺ New draft':'Start draft'}</button>`;
-  if(!DS.d)return `<section class="panel">${drSubHTML()}<h2 class="ttl" style="margin:6px 0">Practice vs bot</h2><div class="ds-setup">${setupIn}</div><p class="msg">Choose your team and the rival the bot plays like (or leave both on the meta), the map and who picks first.</p></section>`;
-  if(!window.KXOLD)return kxSimHTML(setupIn); // rev429: new Practice vs bot layout
-  const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(),pa=Math.round(100*P.p),meFirst=d.coin==='blue';
-  const myTurnP=()=>DS.phase==='bans'||(DS.phase==='picks'&&nx&&nx.who==='me'&&!DS.busy);
-  const tin=(ph)=>`<input class="dr-input tyIn" data-tyk="ds" list="tyDL" placeholder="${ph}" autocomplete="off">`;
-  // rev255: the bans and picks use the same boxes as Save Draft and Draft Suggestion
-  const pickCard=(n)=>{const b=d.picks[n-1],cur=nx&&nx.n===n&&DS.phase==='picks',me=cur&&!DS.busy&&nx.who==='me',sd=pos[0].includes(n)?'blue':'red';
-    return `<div class="dr-pk ${sd}${b?' fill':''}${cur?' act':''}${me?' dz-me':''}"${me?' data-dspop="1" role="button" tabindex="0" title="Click to choose your pick"':''}><span class="dr-pn">${n}</span>${cur&&!b?`<span class="dr-next">${me?'YOUR PICK':'BOT…'}</span>`:''}${b?bimg(b,'bi lg'):`<span class="ph0">${me?'+':'?'}</span>`}<b>${b?esc(b):'&nbsp;'}</b></div>`};
-  const pickCardOld=(n)=>{const b=d.picks[n-1],cur=nx&&nx.n===n&&DS.phase==='picks',me=cur&&!DS.busy&&nx.who==='me';return `<div class="dz-c${b?' f':''}${cur?' cur':''}${me?' ty':''}"${me?' data-dspop="1" title="Click to choose your pick"':''}><span class="dz-n">${n}</span>${b?bimg(b,'dz-ci')+`<span class="dz-cn">${esc(b)}</span>`:me?`<span class="dz-plus">+</span><span class="dz-e">YOUR PICK</span>`:`<span class="dz-e">${cur?'…':'#'+n}</span>`}</div>`};
-  const banI=(b,i,mine)=>{const open=mine&&!b&&DS.phase==='bans',rm=b&&mine&&DS.phase==='bans';
-    return `<div class="dr-sl ban${b?' fill':''}${open&&i===DS.myBans.length?' act':''}"${rm?` data-dsb="${esc(b)}" role="button" title="Click to remove"`:open?' data-dspop="1" role="button" tabindex="0" title="Click to choose a ban"':''}>${b?`<span class="dr-imgw">${bimg(b,'bi lg')}<u class="dr-no"></u></span><b>${esc(b)}</b>`:`<small>Ban ${i+1}</small><span class="ph0">${open?'+':mine?'':'?'}</span>`}</div>`};
-  const banIOld=(b,i,mine)=>{const open=mine&&!b&&DS.phase==='bans';return `<div class="dz-ban2${b?' f':''}${open?' op':''}"${b&&mine&&DS.phase==='bans'?` data-dsb="${esc(b)}" title="Click to remove"`:open?' data-dspop="1" title="Click to choose a ban"':''}><span class="dz-bl">BAN ${i+1}</span><span class="dz-bx">${b?bimg(b,'dz-bi'):open?'+':''}</span></div>`};
-  const side=me=>{const team=me?DS.me:DS.opp,ns=(me?pos[0]:pos[1]).slice().sort((a,b)=>a-b);
-    const bans=me?[0,1,2].map(i=>DS.myBans[i]||''):(DS.phase==='bans'?['','','']:d.bans.r);
-    return `<div class="dz-side ${me?'b':'r'}"><div class="dz-th">${dsLogo(team)}<div><b>${esc(team?team:me?'You':'Meta bot')}</b><small>${me?'you':'bot · '+DS.diff}${(meFirst===me)?' · 1st pick':''}</small></div></div>
-      <div class="dz-bans">${bans.map((b,i)=>banI(b,i,me)).join('')}</div><div class="dz-col">${ns.map(pickCard).join('')}</div></div>`};
-  const order=[1,2,3,4,5,6].map(n=>{const mine=pos[0].includes(n),b=d.picks[n-1],cur=nx&&nx.n===n&&DS.phase==='picks';return `<span class="dz-o ${mine?'b':'r'}${b?' f':''}${cur?' cur':''}">${b?bimg(b,'dz-oi'):n}</span>`}).join('<i class="dz-ar">›</i>');
-  const turn=DS.phase==='bans'?`<b>BANS</b> · choose 3 (${DS.myBans.length}/3)${DS.myBans.length===3?' <button type="button" class="btn" data-dslock>Lock bans</button>':''}`:DS.phase==='done'||!nx?'<b>DRAFT FINISHED</b>':DS.busy||nx.who==='bot'?`<b class="r">${esc(dsName(DS.opp)).toUpperCase()}</b> is picking #${nx.n}…`:`<b class="b">YOUR TURN</b> · pick #${nx.n}`;
-  const mi=IMGS['mode'+mkey(modeOfMap(DS.map))];
-  const mid=`<div class="dz-mid"><div class="dz-map">${mimg(DS.map,'dz-mi')}${mi?`<img class="dz-md" src="${mi}" alt="">`:''}<span class="dz-mn">${esc(DS.map)}</span></div>
-    <div class="dz-bar"><i style="width:${pa}%"></i></div><div class="dz-pp"><b class="b">${pa}%</b><small>win chance · ${Math.round(100*P.base)}% before</small><b class="r">${100-pa}%</b></div>
-    <div class="dz-act"><button type="button" class="btn quiet" data-dsundo${DS.hist.length&&!DS.busy?'':' disabled'}>↶ Undo</button><button type="button" class="btn quiet" data-dsstart>↺ Restart</button></div></div>`;
-  const used=drUsedMap(d),q=DS.q.trim().toLowerCase();
-  const grid=drNames().filter(n=>!q||n.toLowerCase().includes(q)).map(n=>{const u=used[mkey(n)],mb=DS.phase==='bans'&&DS.myBans.includes(n);return `<button type="button" class="dz-br${u&&!mb?' used':''}${mb?' mb':''}" data-dsb="${esc(n)}" title="${esc(n)}">${bimg(n,'dz-gi')}<small>${esc(n)}</small></button>`}).join('');
-  const pop=DS.pop&&myTurnP()?`<div class="dz-popw"><div class="dz-pop"><div class="dz-poph"><b>${DS.phase==='bans'?'Choose a ban':'Choose your pick #'+(nx?nx.n:'')}</b><input type="search" data-dsq value="${esc(DS.q)}" placeholder="Search brawler…"><button type="button" class="btn quiet" data-dspopx>✕</button></div><div class="dz-grid">${grid}</div></div></div>`:'';
-  let sug='';const myTurn=myTurnP();
-  if(DS.sug&&myTurn){const L=DS.phase==='bans'?(()=>{const F=dsBanFreq(DS.me,DS.d.coin==='blue'),B=dsScores('ban',DS.me,DS.opp,[],[]),sMax=Math.max(...B.map(x=>x.score),.01);
-      return B.map(x=>{const f=F.cnt[mkey(x.name)]||0;return {name:x.name,score:.5*x.score/sMax+.5*f/F.mx,info:[['Banned '+(DS.d.coin==='blue'?'with':'without')+' 1st pick',Math.round(100*f/F.mx)+'%']].concat((x.info||[]).slice(0,1))}}).sort((a,b)=>b.score-a.score)})():dsScores('pick',DS.me,DS.opp,dsSide('me'),dsSide('bot'));
-    const top=L.filter(x=>!DS.myBans.includes(x.name)).slice(0,DS.phase==='bans'?8:12),mx=top.length?top[0].score:1;
-    const mine=dsSide('me'),X=DS.phase==='picks'?sgExtraHTML(sgExtras(DS.map,mine,dsSide('bot'),drUsedMap(d),3-mine.length),'data-dsb',mine):'';
-    sug=`<div class="dz-sug"><div class="dz-h">${DS.phase==='bans'?'SUGGESTED BANS':'SUGGESTED PICKS'}</div>${top.map((x,i)=>`<button type="button" class="dz-sg" data-dsb="${esc(x.name)}">${bimg(x.name,'dz-si')}<div class="dz-st"><b>${i+1}. ${esc(x.name)}</b><span class="dz-sb"><i style="width:${Math.round(100*x.score/mx)}%"></i></span><small>${(x.info||[]).slice(0,2).map(c=>esc(c[0])+' '+esc(c[1])).join(' · ')}</small></div></button>`).join('')}</div>${X}`}
-  return `<section class="panel">${drSubHTML()}
-    <details class="dz-set"><summary><span class="ttl">Practice vs bot</span><span class="dz-sum">${esc(DS.map)} · ${esc(DS.diff)} bot · settings ▾</span></summary><div class="ds-setup">${setupIn}</div></details>
-    <div class="dz-turn">${turn}</div><div class="dz-order">${order}</div>
-    ${(()=>{const th=me=>{const team=me?DS.me:DS.opp;return `<div class="dz-th ${me?'b':'r'}">${dsLogo(team)}<div><b>${esc(team?team:me?'You':'Meta bot')}</b><small>${me?'you':'bot · '+DS.diff}${(meFirst===me)?' · 1st pick':''}</small></div></div>`};
-      const bans=me=>(me?[0,1,2].map(i=>DS.myBans[i]||''):(DS.phase==='bans'?['','','']:d.bans.r)).map((b,i)=>banI(b,i,me)).join('');
-      const md=modeOfMap(DS.map);
-      return `<div class="dz-heads">${th(true)}${th(false)}</div><div class="dr-stagewrap dz-stage"><div class="dr-stage"><div class="dr-bans">${bans(true)}</div>
-        <div class="dr-picks">${pos[0].map(pickCard).join('')}</div><div class="dr-center"><div class="dr-mapbtn dz-mapc">${mimg(DS.map,'th')}<b>${esc(DS.map)}</b>${md?`<span class="dr-badge">${esc(md)}</span>`:''}</div></div>
-        <div class="dr-picks">${pos[1].map(pickCard).join('')}</div><div class="dr-bans">${bans(false)}</div></div></div>${mid.replace('<div class="dz-mid">','<div class="dz-mid dz-mid2">').replace(/<div class="dz-map">[\s\S]*?<\/div>/,'')}`})()}
-    <div class="dz-low dz-low2"><div class="dz-sgh"><label class="ds-tg"><input type="checkbox" data-dssug${DS.sug?' checked':''}> Show suggestions</label></div>${sug||`<div class="dz-sug"><div class="dz-h">SUGGESTIONS</div><p class="msg" style="font-size:12px">${DS.phase==='done'?'Draft finished · open <b>What happened</b> to see why the bot picked each brawler.':'They appear on your turn.'}</p></div>`}</div>${pop}
-    <details class="dz-log"${DS.phase==='done'?' open':''}><summary>What happened (${DS.log.length})</summary>${DS.log.map(x=>`<p>${x}</p>`).join('')}</details></section>`}
 function modeOfMap(m){const e=MODELIST.find(([mode,l])=>l.some(n=>mkey(n)===mkey(m)));if(e)return e[0];const x=MAPMODE[mkey(m)];if(!x)return '';return MODE_ORDER.find(o=>o.toLowerCase()===x.toLowerCase())||x}
 // modes in page order: the rotation's first, then the usual 6, then any other mode a map of the Maps table has
 function modeSeq(){return [...new Set([...(MODELIST||[]).map(x=>x[0]),...MODE_ORDER,...Object.values(MAPMODE).map(x=>MODE_ORDER.find(o=>o.toLowerCase()===String(x).toLowerCase())||x)])]}
@@ -8013,7 +7809,7 @@ function render(){
   if(!M)return;
   if(view==='bal')renderBal();
   // Dec 2026: the Draft tab opened straight (saved view) waits for the data, then draws here
-  if((view==='draft'||view==='suggest')&&DR.wait){DR.wait=false;drRender()}
+  if(view==='draft'&&DR.wait){DR.wait=false;drRender()}
   $('h2hpanel').hidden=true;
   const D=M.D;
   document.querySelectorAll('.chip[data-map]').forEach(c=>c.setAttribute('aria-pressed',sel.maps.includes(c.dataset.map)?'true':'false'));
@@ -8588,20 +8384,6 @@ function sgMeta(map,w){
 function sgTrios(w){const S=sgSrc(w);if(S.c.trios)return S.c.trios;const o={};
   for(const t of M.D.off)for(const x of sgTeam(t,w).items){const m=x.mine.filter(Boolean).map(mkey);if(m.length!==3)continue;const k=m.slice().sort().join('|'),e=o[k]||(o[k]={n:0,w:0,m:{}});e.n++;e.w+=x.win;const q=e.m[x.map]||(e.m[x.map]={n:0,w:0});q.n++;q.w+=x.win}
   return S.c.trios=o}
-function sgExtras(map,allies,enemies,used,free){allies=(allies||[]).map(mkey);enemies=(enemies||[]).map(mkey);
-  const PP=sgPairs('p'),q=e=>e?(map?(e.m[map]||SGZ):e):SGZ,MINP=map?5:12,nm=k=>drNames().find(n=>mkey(n)===k)||k,ok=k=>!used[k];
-  const one=(L,key)=>{const r=[];for(const n of drNames()){const k=mkey(n);if(!ok(k))continue;let w=0,c=0;for(const o of L){const e=q(PP[key][k+'|'+o]);w+=e.w;c+=e.n}if(c>=MINP*L.length&&w/c>=.52)r.push({b:[n],w,n:c,s:sgLB(w,c)})}return r.sort((a,b)=>b.s-a.s).slice(0,6)};
-  const syn=allies.length&&free>0?one(allies,'duo'):[],ctr=enemies.length&&free>0?one(enemies,'vs'):[];
-  const duos=[];if(free>=2)for(const key in PP.duo){const [a,b]=key.split('|');if(a>=b||!ok(a)||!ok(b))continue;const e=q(PP.duo[key]);if(e.n>=MINP&&e.w/e.n>=.52)duos.push({b:[nm(a),nm(b)],w:e.w,n:e.n,s:sgLB(e.w,e.n)})}
-  duos.sort((a,b)=>b.s-a.s);
-  const T=sgTrios('p'),trios=[];if(free>=1&&allies.length+free>=3)for(const key in T){const ks=key.split('|');if(!allies.every(a=>ks.includes(a)))continue;const rest=ks.filter(k=>!allies.includes(k));if(rest.length>free||!rest.every(ok))continue;const e=q(T[key]);if(e.n>=(map?4:8)&&e.w/e.n>=.52)trios.push({b:ks.map(nm),w:e.w,n:e.n,s:sgLB(e.w,e.n),have:allies.map(nm)})}
-  trios.sort((a,b)=>b.s-a.s);
-  return {syn,ctr,duos:duos.slice(0,6),trios:trios.slice(0,5)}}
-function sgExtraHTML(X,attr,have){const pc=(w,n)=>Math.round(100*w/n)+'%',H=new Set((have||[]).map(mkey));
-  const row=x=>`<div class="sx-r"><span class="sx-bs">${x.b.map(n=>H.has(mkey(n))?`<span class="sx-b sx-have" title="${esc(n)} · already picked">${bimg(n,'bi')}</span>`:`<button type="button" class="sx-b" ${attr}="${esc(n)}" title="${esc(n)} · click to use it">${bimg(n,'bi')}</button>`).join('')}</span><span class="sx-n">${x.b.map(esc).join(' + ')}</span><b style="${wrSoft(x.w/x.n)};background:transparent!important">${pc(x.w,x.n)}</b><small>${x.n} sets</small></div>`;
-  const sec=(t,sub,L)=>L.length?`<div class="sx-sec"><div class="sx-h">${t}<small>${sub}</small></div>${L.map(row).join('')}</div>`:'';
-  const h=sec('With your picks','win rate next to them',X.syn)+sec('Against their picks','win rate against them',X.ctr)+sec('Duos','two brawlers together',X.duos)+sec('Full combos','three together',X.trios);
-  return h?`<div class="sx-grid">${h}</div>`:''}
 function sgScores(kind,team,opp,map,allies,enemies){
   allies=(allies||[]).map(mkey);enemies=(enemies||[]).map(mkey);
   const um=drUsedMap(DR.cur),out=[],Z=SGZ,hasT=!!team&&M.D.off.includes(team),hasO=!!opp&&M.D.off.includes(opp);
@@ -8633,20 +8415,6 @@ function sgScores(kind,team,opp,map,allies,enemies){
     out.push({name,score,info,parts:why});
   }
   return out.sort((a,b)=>b.score-a.score);
-}
-function sgHTML(){
-  const d=DR.cur,tg=drTarget(),box=h=>`<section class="panel"><h3 class="ttl" style="margin-top:0">Suggestions</h3>${h}</section>`;
-  if(!tg)return box('<p class="msg">All six picks are filled.</p>');
-  const p=tg.split(':');let side,kind;
-  if(p[0]==='pick'){side=drPos(d.coin)[0].includes(+p[1])?'blue':'red';kind='pick'}else{side=p[1]==='b'?'blue':'red';kind='ban'}
-  const team=d[side],opp=d[side==='blue'?'red':'blue'],map=d.map||'';
-  const pos=drPos(d.coin),mineP=(side==='blue'?pos[0]:pos[1]).map(n=>d.picks[n-1]).filter(Boolean),theirP=(side==='blue'?pos[1]:pos[0]).map(n=>d.picks[n-1]).filter(Boolean);
-  const list=sgScores(kind,team,opp,map,kind==='pick'?mineP:[],kind==='pick'?theirP:[]).slice(0,18);
-  const X=kind==='pick'?sgExtraHTML(sgExtras(map,mineP,theirP,drUsedMap(d),3-mineP.length),'data-gb',mineP):'';
-  const what=p[0]==='pick'?'Pick '+p[1]:p[0]==='ban'?'Ban':'Global ban';
-  return box(`<p class="msg" style="margin:0 0 10px;text-align:center">${what} for <b style="color:${team?tcol(team):'inherit'}">${team?esc(team):'any team'}</b> on <b>${map?esc(map):'all maps'}</b> · ${kind==='pick'?'blends '+(team?'the team\'s own results with the brawler, ':'')+'the brawler\'s results '+(map?'on this map ':'')+'across all teams'+(opp?', and how badly the rival does against it':'')+(mineP.length?', how it pairs with '+mineP.join(' + '):'')+(theirP.length?', how it does against '+theirP.join(' + '):''):(opp?'brawlers the rival is strongest and most used with':'the strongest and most used brawlers')+(map?' on this map':'')}${team&&opp?'':' · choose the teams and the map for sharper suggestions'}. Click one to fill the slot. Only brawlers with enough sets are suggested.</p>
-   <div class="sg-list">${list.map((x,i)=>`<button type="button" class="sg-b" data-gb="${esc(x.name)}" data-rar="${rarOf(x.name)}"><span class="sg-r">${i+1}</span>${bimg(x.name,'bi lg')}<b>${esc(x.name)}</b><em style="${kind==='pick'?wrSoft(x.score):'background:transparent;color:#c4b5fd;font-weight:800'}" title="Score: ${kind==='pick'?'estimated win chance of this pick, as a %':'ban priority index (not a %)'}">${Math.round(x.score*100)}${kind==='pick'?'%':''}</em>${x.info.map(([l,v])=>`<small>${l}: ${v}</small>`).join('')}</button>`).join('')}</div>${X}
-   <p class="foot" style="margin-top:8px">Each line shows win rate [sets in the selected period / sets in all dates]. The period leads; when it has few sets, older data fills in. ${kind==='pick'?'The % is the estimated win chance of the pick: a weighted average of the signals available (team 30, meta 15, rival weakness 20, synergy with your picks 20, results against their picks 15; missing ones are dropped and the rest rescaled), not a calibrated probability.':'The number is a ban priority index (rival strength + usage + meta), not a %.'} Brawlers already picked or banned are left out.</p>`);
 }
 function showCardImg(blob,name){
   const old=document.getElementById('cardov');if(old)old.remove();
@@ -10998,124 +10766,26 @@ function dsPlanOpen(brs,team,opp,map){DS.plan=brs;DS.planT=team;DS.planM=map;
 // Practice vs bot (started draft): big pictures, the map, win probability bar, suggestions with the chance if picked, brawler grid with types
 DS.ty='';DS.plan=null;DS.pre=[];DS.ag={};DS.tyL='';DS.tyR='';
 // preselected picks (one per consecutive turn of ours: 1 or 2). Clicking a brawler preselects it, "Lock pick" confirms, like the bans
-function dsCap(){const nx=dsNext();if(!nx||nx.who!=='me'||DS.phase!=='picks')return 0;const mine=drPos(DS.d.coin)[0];let c=0;for(let n=nx.n;n<=6&&mine.includes(n)&&!DS.d.picks[n-1];n++)c++;return c}
-function dsPut(name){if(DS.phase!=='picks'||window.KXOLD){dsClick(name);return}
-  if(DS.busy||!DS.d||drUsedMap(DS.d)[mkey(name)])return;const cap=dsCap();if(!cap)return;
-  const i=DS.pre.indexOf(name);if(i>=0)DS.pre.splice(i,1);else{if(DS.pre.length>=cap)DS.pre.length=cap-1;DS.pre.push(name)}drRender()}
-function dsLockPicks(){if(DS.busy)return;const L=DS.pre;DS.pre=[];for(const n of L)dsClick(n)}
-document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!DR.sim||!DS.d)return;let b;
+// put a brawler in the next free box of the blue side (bans, or the boxes of its pick turn) as pending; again on the same brawler removes it
+function dsPut(name){if(DS.busy||!DS.d)return;const d=DS.d,k=mkey(name),slots=DS.phase==='bans'?[0,1,2].map(i=>'ban:b:'+i):(()=>{const T=dbTurn();return T&&T.s==='b'?T.L.map(n=>'pick:'+n):[]})();
+  if(!slots.length)return;const own=slots.find(x=>DS.pend.has(x)&&mkey(dbVal(x))===k);if(own){dbClear(own);return}
+  const free=slots.find(x=>!dbVal(x))||slots.filter(x=>DS.pend.has(x)).pop();if(free)dbPick(free,name)}
+// confirm the pending picks of the blue turn / the blue bans
+function dsLockPicks(){const T=dbTurn();if(T)dbOk(T.L.map(n=>'pick:'+n))}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest||view!=='draft'||!DS.d)return;let b;
   if(t.closest('[data-dslockp]')){dsLockPicks();return}
   if(b=t.closest('[data-kxidea]')){const L=b.dataset.kxidea.split('|'),same=DS.plan&&DS.plan.join('|')===L.join('|');DS.plan=same?null:L;DS.planT='';DS.planM=DS.map;drRender();return}
-  if(b=t.closest('[data-kxuse]')){const L=b.dataset.kxuse.split('|');if(DS.phase==='bans'){DS.myBans=L.slice(0,3);DS.d.bans.b=[0,1,2].map(i=>DS.myBans[i]||'')}else{const u=drUsedMap(DS.d);DS.pre=L.filter(x=>!u[mkey(x)]).slice(0,dsCap())}drRender();return}
+  if(b=t.closest('[data-kxuse]')){const L=b.dataset.kxuse.split('|'),slots=DS.phase==='bans'?[0,1,2].map(i=>'ban:b:'+i):(()=>{const T=dbTurn();return T&&T.s==='b'?T.L.map(n=>'pick:'+n):[]})();
+    for(const x of slots)if(DS.pend.has(x)||!dbVal(x)){dbPut(x,'');DS.pend.delete(x)}for(const n of L){const x=slots.find(z=>!dbVal(z)),u=dbUsed('');if(x&&!u[mkey(n)]){dbPut(x,n);DS.pend.add(x)}}drRender();return}
   if(b=t.closest('[data-kxag]')){const k=b.dataset.kxag;DS.ag[k]=b.getAttribute('aria-pressed')!=='true';drRender();return}
   if(b=t.closest('[data-kxtl]')){const s=b.dataset.kxtl==='L'?'tyL':'tyR',v=b.dataset.ty;DS[s]=DS[s]===v?'':v;drRender()}});
 // what the rival can pick against some brawlers: win rate against them, only among what the rival is likely to play
-function kxCounters(list,foes){const PP=sgPairs('p').vs,PA=sgPairs('a').vs,MP=sgMeta(DS.map,'p'),K=foes.map(mkey),c=K.length;
-  return list.map(x=>{const k=mkey(x.name),z=MP[k]||SGZ,m={w:0,n:0},g={w:0,n:0},a={w:0,n:0};
-    for(const o of K){const e=PP[k+'|'+o],f=PA[k+'|'+o];if(e){g.w+=e.w;g.n+=e.n;const q=e.m[DS.map];if(q){m.w+=q.w;m.n+=q.n}}if(f){a.w+=f.w;a.n+=f.n}}
-    const pA=shr(a.w,a.n,shr(z.w,z.n,.5,20),15*c),pG=shr(g.w,g.n,pA,15*c);return {name:x.name,score:shr(m.w,m.n,pG,10*c),a}}).sort((x,y)=>y.score-x.score)}
 // how often a team (or every team, when it has too few sets with bans here) bans each brawler on the map in the period
-function kxBanRate(team,map){const T={n:0,c:{}},A={n:0,c:{}},add=(o,L)=>{o.n++;for(const b of L){const k=mkey(b);o.c[k]=(o.c[k]||0)+1}};
-  for(const m of noSh(ds).matches){if(m.s||m.m!==map)continue;for(const [t,bn] of [[m.a,m.na],[m.b,m.nb]]){const L=(bn||[]).filter(Boolean);if(!L.length)continue;add(A,L);if(team&&t===team)add(T,L)}}
-  return T.n>=3?{n:T.n,c:T.c,own:true}:{n:A.n,c:A.c,own:false}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-kxty]');if(!b||!DR.sim)return;DS.ty=DS.ty===b.dataset.kxty?'':b.dataset.kxty;drRender()});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-kxplanx]')){DS.plan=null;drRender()}});
 function kxMapStats(map){const B={},T={};for(const m of noSh(ds).matches){if(m.s||m.m!==map||m.y===.5)continue;
     for(const [tm,bs,w] of [[m.a,m.ba,m.y===1],[m.b,m.bb,m.y===0]]){if(tm){const t=T[tm]||(T[tm]={n:0,w:0});t.n++;if(w)t.w++}for(const b of (bs||[]))if(b){const k=mkey(b),e=B[k]||(B[k]={n:0,w:0});e.n++;if(w)e.w++}}}
   return {B,T}}
-function kxSimHTML(setupIn){const d=DS.d,pos=drPos(d.coin),nx=dsNext(),P=dsProb(),pa=Math.round(100*P.p),meFirst=d.coin==='blue',MS=kxMapStats(DS.map);
-  const myTurn=DS.phase==='bans'||(DS.phase==='picks'&&nx&&nx.who==='me'&&!DS.busy),used=drUsedMap(d),pre=myTurn&&DS.phase==='picks'?DS.pre:[];
-  const md=modeOfMap(DS.map),mi=IMGS['mode'+mkey(md)],tn=t=>t?esc(t):'Meta';
-  // left panel: our best bans / picks (with the win chance if picked). right panel: what the rival bans / can pick
-  const plan=new Set((DS.plan||[]).map(mkey)),mySl=pos[0].slice().sort((a,b)=>a-b).filter(n=>!d.picks[n-1]),botLeft=pos[1].some(n=>!d.picks[n-1]),NB=10,NP=15;
-  const withPicks=(L,fn)=>{const keep=d.picks.slice();L.forEach((b,i)=>{d.picks[mySl[i]-1]=b});try{return fn()}finally{d.picks=keep}},chance=L=>Math.round(100*withPicks(L,()=>dsProb().p));
-  const teamWR=(team,b)=>{const own=team&&M.D.off.includes(team)?sgTeam(team,'p').own[mkey(b)]:null,q=own&&own.m[DS.map];return q&&q.n?{n:q.n,w:q.w}:team?null:MS.B[mkey(b)]||null};
-  const inTy=(ty,L)=>ty?L.filter(x=>typeOf(x.name)===ty):L,wrT=(team,b)=>{const q=teamWR(team,b),z=q||MS.B[mkey(b)];return z&&z.n?{p:kxPc(z.w,z.n),s:(q?'':'meta · ')+z.n}:{p:null,s:'–'}};
-  let left=[],right=[],rec=new Set(),ag=[],agAll=[],banR=null;
-  if(DS.sug&&DS.phase==='bans'){
-    const all=dsScores('ban',DS.me,DS.opp,[],[],Object.assign({},d,{bans:{b:[],r:[]}}));rec=new Set(all.slice(0,2).map(x=>x.name));
-    left=inTy(DS.tyL,all).slice(0,NB).map(x=>({name:x.name,...wrT(DS.opp,x.name)}));
-    banR=kxBanRate(DS.opp,DS.map);right=inTy(DS.tyR,dsBanRank()).slice(0,NB).map(x=>{const c=banR.c[mkey(x.name)]||0;return {name:x.name,p:banR.n?kxPc(c,banR.n):null,s:c+'×',c:'#cfcbe0'}});
-  }else if(DS.sug&&DS.phase==='picks'){
-    if(mySl.length){const base=pre.slice(0,Math.max(0,dsCap()-1)),all=dsScores('pick',DS.me,DS.opp,dsSide('me').concat(base),dsSide('bot')).filter(x=>!base.includes(x.name));rec=new Set(all.slice(0,2).map(x=>x.name));
-      left=dsRanked(inTy(DS.tyL,all),NP,b=>chance(base.concat(b))).map(({x,p})=>({name:x.name,p,s:'if picked',c:p>=pa?'#4ade80':'#f87171'}));if(!DS.tyL)rec=new Set(left.slice(0,2).map(x=>x.name))}
-    if(botLeft){agAll=dsSide('me').map(b=>({b,on:!!DS.ag[mkey(b)]})).concat(pre.map(b=>({b,on:DS.ag[mkey(b)]!==false})));ag=agAll.filter(x=>x.on).map(x=>x.b);
-      const u2=Object.assign({},used);pre.forEach(b=>{u2[mkey(b)]='PICKED'});const like=dsImit(DS.opp,DS.map,dsSide('bot'),u2);
-      right=ag.length?inTy(DS.tyR,kxCounters(like.slice(0,45),ag)).filter(x=>x.a.n>=4*ag.length).slice(0,NP).map(x=>({name:x.name,p:Math.round(100*x.score),s:x.a.n}))
-        :inTy(DS.tyR,like).slice(0,NP).map(x=>({name:x.name,...wrT(DS.opp,x.name)}))}}
-  const mapLine=(team,b)=>{const q=dsCnt(b,team,DS.map);if(team&&q.n)return `<em style="color:${kxCol(kxPc(q.w,q.n))}">${kxPc(q.w,q.n)}%</em> on this map (${plural(q.n,'set')})`;const z=MS.B[mkey(b)];return z&&z.n?`meta here: <em style="color:${kxCol(kxPc(z.w,z.n))}">${kxPc(z.w,z.n)}%</em> (${plural(z.n,'set')})`:'no sets on this map'};
-  const who=(team,b)=>{if(!team)return '';const I=dsImitData();if(!I)return '';let best='',bv=0;for(const g of dsLineup(team)){const v=((I.PP[g]||{})[mkey(b)])||0;if(v>bv){bv=v;best=g}}return best?(sheetName(best,'')||''):''};
-  const card=(n,me)=>{const b=d.picks[n-1],team=me?DS.me:DS.opp,cur=nx&&nx.n===n&&DS.phase==='picks';
-    if(b){const pl=who(team,b);return `<div class="kx-pk${plan.has(mkey(b))&&me?' plan':''}"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkb"><div class="kx-pkim">${kxBig(b,'')}</div><div><b>${esc(b)}</b><small>${mapLine(team,b)}${pl?`<br>Usually: <b>${esc(pl)}</b>`:''}</small></div></div></div>`}
-    const pb=me?pre[mySl.indexOf(n)]:'';if(pb)return `<div class="kx-pk act pre" data-dsb="${esc(pb)}" role="button" title="Click to remove"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkb"><div class="kx-pkim">${kxBig(pb,'')}</div><div><b>${esc(pb)}</b><small>${mapLine(DS.me,pb)}</small><em>PRESELECTED</em></div></div></div>`;
-    if(cur&&me&&!DS.busy)return `<div class="kx-pk act"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkm"><strong>YOUR PICK</strong></div></div>`;
-    return `<div class="kx-pk pend"><div class="kx-pkh">PICK ${n}</div><div class="kx-pkm">${cur?'<span class="kx-think">PICKING…</span>':''}</div></div>`};
-  const bans=me=>{const L=me?[0,1,2].map(i=>DS.myBans[i]||''):(DS.phase==='bans'?['','','']:d.bans.r);
-    return L.map((b,i)=>b?`<div class="kx-bn"${me&&DS.phase==='bans'?` data-dsb="${esc(b)}" role="button" title="Click to remove"`:''}>${kxBig(b,'')}<small>${esc(b)}</small></div>`:`<div class="kx-bn e">${me&&DS.phase==='bans'&&i===DS.myBans.length?'<span>BAN '+(i+1)+'</span>':'<span>?</span>'}</div>`).join('')};
-  const TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASIN','SUPPORT'],opN=DS.opp?esc(DS.opp):'the teams';
-  const sgPan=me=>{if(DS.phase==='done')return dsReviewHTML(me);if(!DS.sug)return '';const L=me?left:right,ty=me?DS.tyL:DS.tyR,bn=DS.phase==='bans',end=me?!mySl.length:!botLeft,at=me?'L':'R';
-    if(!bn&&end)return `<div class="kx-sgp2 end"><p class="kx-src">${me?'Your picks are complete':'Their picks are complete'}</p></div>`;
-    const h=bn?'Top 10 bans':me?'Suggested picks':ag.length?'They can pick against '+ag.map(esc).join(' + '):'They can pick';
-    const cap=bn?(me?`strongest for ${opN} here · win rate on this map · sets`:`most likely first · % of ${banR.own?opN+"'s":"all teams'"} sets on this map with that ban`):me?'win chance if picked':ag.length?'estimated win rate against '+(ag.length>1?'them':'it')+' (this map counts most) · sets on all maps':`most likely first · ${DS.opp?opN+"'s ":''}win rate on this map · sets`;
-    const agH=!me&&!bn&&agAll.length?`<span class="kx-agw"><span class="kx-lab">Against</span>${agAll.map(x=>`<button type="button" data-kxag="${esc(mkey(x.b))}" aria-pressed="${x.on}" title="${x.on?'Stop comparing against':'Show what they can pick against'} ${esc(x.b)}">${bimg(x.b,'')}</button>`).join('')}</span>`:'';
-    const can=me&&myTurn;
-    const tile=x=>{const mb=me&&(bn?DS.myBans:pre).includes(x.name),cl='kx-pb'+(mb?(bn?' mb':' pre'):me&&plan.has(mkey(x.name))?' plan':''),col=x.p==null?'#77738a':x.c||kxCol(x.p);
-      const in_=`${bimg(x.name,'')}<b>${esc(x.name)}</b><small style="color:${col}">${x.p==null?'–':x.p+'%'}<span>${x.s==='–'?'':' · '+x.s}</span></small>`;
-      return me?`<button type="button" class="${cl}" data-dsb="${esc(x.name)}" title="${esc(x.name)}"${can?'':' disabled'}>${in_}</button>`:`<div class="${cl} ro" title="${esc(x.name)}">${in_}</div>`};
-    return `<div class="kx-sgp2"><div class="kx-sgph"><header class="kx-h kx-h2">${h}</header>${agH}</div><small class="kx-sgpc">${cap}</small>
-      <span class="kx-chips">${[['','All']].concat(TY.map(t=>[t,kxTy(t).replace(' dealer','')])).map(([t,l])=>`<button type="button" class="kx-chip${ty===t?' on':''}" data-kxtl="${at}" data-ty="${t}">${esc(l)}</button>`).join('')}</span>
-      <div class="kx-sgpg">${L.map(tile).join('')||'<p class="kx-src">No brawler of this type with enough sets here.</p>'}</div></div>`};
-  const side=me=>{const ns=(me?pos[0]:pos[1]).slice().sort((a,b)=>a-b);return `<div class="kx-side ${me?'b':'r'}"><div class="kx-bans">${bans(me)}</div><div class="kx-pks">${ns.map(n=>card(n,me)).join('')}</div>${sgPan(me)}</div>`};
-  const steps=[['BANS',null],['PICK 1',[1]],['PICK 2-3',[2,3]],['PICK 4-5',[4,5]],['PICK 6',[6]]].map(([l,ns])=>{const on=ns?(DS.phase==='picks'&&nx&&ns.includes(nx.n)):DS.phase==='bans',done=ns?ns.every(n=>d.picks[n-1]):DS.phase!=='bans';return `<span class="${on?'on':done?'dn':''}">${l}</span>`}).join('<i>→</i>');
-  const turn=DS.phase==='bans'?`<b class="b">YOUR BANS</b> · choose 3 below (${DS.myBans.length}/3)${DS.myBans.length===3?' <button type="button" class="kx-load" data-dslock>Lock bans</button>':''}`:DS.phase==='done'||!nx?'<b>DRAFT FINISHED</b>':DS.busy||nx.who==='bot'?`<b class="r">${tn(DS.opp).toUpperCase()}</b> is picking #${nx.n}…`:`<b class="b">YOUR TURN · PICK ${nx.n}${dsCap()>1?'-'+(nx.n+1):''}</b>${pre.length?` · ${pre.map(esc).join(' + ')} <button type="button" class="kx-load" data-dslockp>Lock pick${pre.length>1?'s':''}</button>`:''}`;
-  // 14 Dec list, Hugo's pick B: the settings live in the draft header (team names and map are dropdowns, bot level and 1st pick here too)
-  const seg=(at,L,cur)=>`<span class="kx-seg">${L.map(([k,l])=>`<button type="button" ${at}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</span>`;
-  const tm=(t,me)=>`<div class="kx-dtm${me?'':' r'}">${me?dsLogo(t):''}<div><button type="button" class="kx-dd" data-tdd="${me?'dsme':'dsopp'}" title="${me?'Your team':'The team the bot drafts like'}"><b>${t?esc(t):me?'You':'Meta bot'}</b><i>▾</i></button><small>${me?'YOU · BLUE':'BOT · RED'}${(meFirst===me)?' · 1ST PICK':''}${me?'':seg('data-dsdiff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],DS.diff)}</small></div>${me?'':dsLogo(t)}</div>`;
-  const tq=t=>{const o=t?MS.T[t]:null;return `<div><span class="kx-lab">${t?esc(t):'Meta'} here</span><strong style="color:${o&&o.n?kxCol(kxPc(o.w,o.n)):'#77738a'}">${o&&o.n?kxPc(o.w,o.n)+'%':'–'}</strong>${o&&o.n?`${o.w}W ${o.n-o.w}L · ${plural(o.n,'set')}`:t?'no sets on this map':''}</div>`};
-  const sq=d.picks.some(Boolean)?(()=>{const q1=dsQuality('me'),q2=dsQuality('bot');return `<div class="kx-why"><span class="kx-lab">Why the % moves</span>${dsSide('me').length?`<div><i style="color:#4ade80">▲</i>Your picks: ${dsSide('me').map(esc).join(' + ')}${q1!=null?` (pick score ${Math.round(100*q1)})`:''}</div>`:''}${dsSide('bot').length?`<div><i style="color:#f87171">▼</i>Bot picks: ${dsSide('bot').map(esc).join(' + ')}${q2!=null?` (pick score ${Math.round(100*q2)})`:''}</div>`:''}</div>`})():'';
-  const q=(DS.q||'').trim().toLowerCase();
-  const pool=drNames().filter(n=>(!q||n.toLowerCase().includes(q))&&(!DS.ty||typeOf(n)===DS.ty)).map(n=>({n,c:MS.B[mkey(n)]||{n:0,w:0}}))
-    .sort((a,b)=>(plan.has(mkey(b.n))-plan.has(mkey(a.n)))||(rec.has(b.n)-rec.has(a.n))||b.c.n-a.c.n||(a.n<b.n?-1:1))
-    .map(({n,c})=>{const u=used[mkey(n)]&&!(DS.phase==='bans'&&DS.myBans.includes(n)),mb=DS.phase==='bans'&&DS.myBans.includes(n),p=c.n?kxPc(c.w,c.n):null,pr=pre.includes(n);
-      return `<button type="button" class="kx-pb${u?' x':mb?' mb':pr?' pre':plan.has(mkey(n))?' plan':rec.has(n)?' rec':''}" data-dsb="${esc(n)}" title="${esc(n)}"${u?' disabled':''}>${bimg(n,'')}<b>${esc(n)}</b><small style="color:${p==null?'#77738a':kxCol(p)}">${p==null?'–':p+'%'}<span> · ${c.n}</span></small></button>`}).join('');
-  // the prepared comp: what to do with each brawler after what the bot has done (pick it now, swap it, or what to ban to protect it)
-  const pl=DS.plan&&DS.plan.length?(()=>{const PL=DS.plan,mineK=new Set(dsSide('me').map(mkey)),bot=dsSide('bot'),btn=(b,t)=>`<button type="button" class="kx-plb" data-dsb="${esc(b)}" title="${t} ${esc(b)}"${myTurn?'':' disabled'}>${bimg(b,'')}</button>`;
-    const allies=[...new Set([...dsSide('me'),...PL.filter(b=>!used[mkey(b)])])];
-    const swap=b=>dsScores('pick',DS.me,DS.opp,allies.filter(x=>mkey(x)!==mkey(b)),bot).filter(x=>!plan.has(mkey(x.name))).slice(0,3).map(x=>x.name);
-    let cells='',side='';
-    if(DS.phase==='bans'){cells=PL.map(b=>`<div class="kx-plc">${bimg(b,'')}<div><b>${esc(b)}</b></div></div>`).join('');
-      const C=kxCounters(dsImit(DS.opp,DS.map,[],{}).filter(x=>!plan.has(mkey(x.name))).slice(0,45),PL).filter(x=>x.a.n>=4*PL.length).slice(0,3);
-      if(C.length)side=`<div class="kx-plw"><span class="kx-lab">Ban to protect it</span>${C.map(x=>`<span>${btn(x.name,'Ban')}<small>${esc(x.name)}<br>${Math.round(100*x.score)}% vs it</small></span>`).join('')}</div>`}
-    else{const now=DS.phase==='picks'&&mySl.length,F=now?PL.filter(b=>!used[mkey(b)]).map(b=>({b,p:chance([b])})):[],best=F.slice().sort((a,b)=>b.p-a.p)[0];
-      cells=PL.map(b=>{const k=mkey(b),u=used[k];if(mineK.has(k))return `<div class="kx-plc ok">${bimg(b,'')}<div><b>${esc(b)}</b><small>✓ picked</small></div></div>`;
-        const alt=now?swap(b):[],altH=alt.length?`<div class="kx-pla"><small>Swap for</small>${alt.map(a=>btn(a,'Preselect')).join('')}</div>`:'';
-        if(u)return `<div class="kx-plc no">${bimg(b,'')}<div><b>${esc(b)}</b><small>${u==='BANNED'?'banned':'taken by the bot'}</small></div>${altH}</div>`;
-        const f=F.find(x=>x.b===b),bad=bot.map(e=>({e,x:kxCounters([{name:e}],[b])[0]})).filter(o=>o.x.a.n>=4&&o.x.score>=.55).sort((a,c)=>c.x.score-a.x.score)[0];
-        return `<div class="kx-plc${bad?' bad':''}">${now?btn(b,'Preselect'):bimg(b,'')}<div><b>${esc(b)}</b>${f?`<small><em style="color:${f.p>=pa?'#4ade80':'#f87171'}">${f.p}%</em> if picked${f===best&&F.length>1?' · <strong>pick first</strong>':''}</small>`:''}${bad?`<small class="w">▼ ${esc(bad.e)} wins ${Math.round(100*bad.x.score)}% vs it</small>`:''}</div>${bad?altH:''}</div>`}).join('')}
-    return `<div class="kx-plan"><div class="kx-plt"><b>YOUR PLAN</b><small>${[DS.planT,DS.planM].filter(Boolean).map(esc).join(' · ')}</small></div>${cells}${side}<button type="button" class="kx-tg" data-kxplanx title="Remove the plan">✕</button></div>`})():'';
-  // Draft prep: the sheet of this map and rival, step by step, and the comps saved there as ideas
-  if(PP.st===0)ppLoad().then(()=>{if(DR.sim&&view==='draft'&&DS.d&&kxSheet())drRender()});
-  const prep=(()=>{const S=kxSheet();if(!S)return '';const N=kxPrepNow(),dot={g:'#4ade80',y:'#f4aa0b',r:'#f87171'},free=b=>!used[mkey(b)]||(DS.phase==='bans'&&DS.myBans.includes(b))||dsSide('me').some(x=>mkey(x)===mkey(b));
-    const opt=x=>{const all=x.b.every(free);return `<button type="button" class="kx-pro" data-kxuse="${esc(x.b.join('|'))}"${all&&myTurn?'':' disabled'}>${dot[x.c]?`<i style="background:${dot[x.c]}"></i>`:''}${x.b.map(b=>`<span class="${free(b)?'':'x'}">${bimg(b,'')}</span>`).join('')}<small>${x.b.map(esc).join(' + ')}</small></button>`};
-    const ideas=(S.ideas||[]).filter(x=>x.by==='us').map(x=>(x.bs||[]).map(y=>y.b).filter(Boolean)).filter(b=>b.length);
-    const st=N?`<span class="kx-lab">${esc(N.t)}</span>${N.L.length?N.L.slice(0,6).map(opt).join(''):'<small>nothing prepared for this</small>'}`:'';
-    const id=ideas.length?`<span class="kx-lab">Ideas</span>${ideas.slice(0,5).map(b=>{const on=DS.plan&&b.map(mkey).join()===DS.plan.map(mkey).join();return `<button type="button" class="kx-pro${on?' on':''}" data-kxidea="${esc(b.join('|'))}" title="Use as your plan: ${esc(b.join(' + '))}">${b.map(y=>`<span class="${free(y)?'':'x'}">${bimg(y,'')}</span>`).join('')}</button>`}).join('')}`:'';
-    return st||id?`<div class="kx-prep"><b>DRAFT PREP</b>${st}${id?`<span class="kx-prr">${id}</span>`:''}</div>`:''})();
-  return `<section class="panel kx-sim">${drSubHTML()}${prep}${pl}
-   <div class="kx-dban">${tm(DS.me,true)}<div class="kx-dc"><button type="button" class="kx-dmp kx-dd" data-tdd="dsmap" title="Map">${mi?`<img src="${mi}" alt="">`:''}${esc(DS.map).toUpperCase()}${md?' · '+esc(md).toUpperCase():''}<i>▾</i></button><div class="kx-steps">${steps}</div><div class="kx-turn">${turn}</div><div class="kx-hset"><span class="kx-lab">1st pick</span>${seg('data-dsfirst',[['me','You'],['bot','Bot'],['rand','Coin toss']],DS.first)}<button type="button" class="kx-load" data-dsstart>↺ New draft</button></div></div>${tm(DS.opp,false)}</div>
-   <div class="kx-dg">${side(true)}
-    <div class="kx-box kx-an"><div class="kx-mapb">${mimg(DS.map,'kx-mpi')}<div class="kx-mt"><span class="kx-lab">Map</span><b class="kx-mnm">${esc(DS.map)}</b><div>${mi?`<img src="${mi}" alt="" class="kx-mdi">`:''}${esc(md||'')}</div>${tq(DS.me)}${tq(DS.opp)}</div></div>
-     <header class="kx-h kx-h2">Win probability</header><div class="kx-pp"><span class="b">${pa}%</span><span class="r">${100-pa}%</span></div><div class="kx-pbar"><i style="width:${pa}%"></i><i></i></div>
-     <div class="kx-pl"><span>YOU</span><span>${pre.length?`<b class="kx-ifl">${chance(pre)}%</b> if you lock ${pre.map(esc).join(' + ')}`:Math.round(100*P.base)+'% before the draft'}</span><span>BOT</span></div>
-     <p class="kx-src">Teams' results on this map + how good each side's picks are (same model as before).</p>
-     ${DS.phase==='done'?dsReviewSum():''}${sq}
-     <div class="kx-acts"><button type="button" class="btn quiet" data-dsundo${DS.hist.length&&!DS.busy?'':' disabled'}>↶ Undo</button><button type="button" class="btn quiet" data-dsstart>↺ Restart</button><label class="ds-tg"><input type="checkbox" data-dssug${DS.sug?' checked':''}> Suggestions</label></div></div>
-    ${side(false)}</div>
-   <div class="kx-box kx-poolw"><header class="kx-h kx-h2">${DS.phase==='bans'?'Choose 3 bans':'Brawlers'}<small>number = win rate of the brawler on ${esc(DS.map)} · sets (all teams in the period)</small></header>
-    <div class="kx-cbar"><input type="search" class="dr-input" data-dsq value="${esc(DS.q||'')}" placeholder="Search brawler…" autocomplete="off"><span class="kx-chips"><button type="button" class="kx-chip${DS.ty?'':' on'}" data-kxty="">All</button>${TY.map(t=>`<button type="button" class="kx-chip${DS.ty===t?' on':''}" data-kxty="${t}">${esc(kxTy(t))}</button>`).join('')}</span></div>
-    <div class="kx-pool">${pool||'<p class="msg">No brawler matches.</p>'}</div></div>
-   <details class="dz-log"${DS.phase==='done'?' open':''}><summary>What happened (${DS.log.length})</summary>${DS.log.map(x=>`<p>${x}</p>`).join('')}</details></section>`}
-
 // ===== 14 Dec list, step 3: Comps with 2 teams = "Comps played 2+ times" of each team side by side; the set list of one team at a time (tabs) =====
 let KXET=0;
 function kxCompsCol(team,items){const its=(items||[]).filter(x=>!x.s&&x.win!==.5),G={};
@@ -11151,7 +10821,7 @@ function tddOpen(b){const k=b.dataset.tdd;if(TDD.k===k){tddClose();return}tddClo
   p.style.left=(r.left+scrollX)+'px';p.style.top=(r.bottom+scrollY+4)+'px';p.style.minWidth=Math.max(280,r.width)+'px';document.body.appendChild(p);
   const q=p.querySelector('.tdd-q');if(q)q.focus({preventScroll:true});const on=p.querySelector('.tdd-o.on');if(on)on.scrollIntoView({block:'nearest'})}
 function tddPick(k,v){tddClose();
-  if(k==='dsme'||k==='dsopp'||k==='dsmap'){DS[k.slice(2)==='me'?'me':k.slice(2)==='opp'?'opp':'map']=v;dsSave();drRender();return}
+  if(k==='dsme'||k==='dsopp'||k==='dsmap'){DS[k.slice(2)==='me'?'me':k.slice(2)==='opp'?'opp':'map']=v;dsSave();dbSet();return}
   if(k==='nmus'){store.set('tvt:nmus',v);if(NM.riv===v)NM.riv=''}
   else if(k==='nmriv'){NM.riv=v;nmSave()}
   renderDetail()}
@@ -12220,6 +11890,135 @@ function dsReviewHTML(me){const R=dsReview();if(!R)return '';const team=me?DS.me
 function dsReviewSum(){const R=dsReview();if(!R)return '';
   return `<div class="rv-s"><span class="kx-lab">Draft review · good picks</span><div class="rv-sc"><span><b>${R.me}</b>You</span><i>–</i><span><b>${R.bot}</b>Bot</span></div>
     <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 55% (886 sets), so it helps but does not decide the set.</p></div>`}
+// ===== Draft (Dec 2026, Hugo's pick B): ONE board for practising against the bot and for following a real draft =====
+// Left = blue = DS.me (always played by hand). Right = red = DS.opp, played by the bot or by hand (DS.ctl).
+// Every ban / pick box is chosen in the box itself: a popover with the best options for that box, a search and every brawler.
+// A chosen brawler stays "pending" (✕ removes it, ✓ confirms it); when a turn is confirmed the draft moves on (the bot plays its part).
+DS.ctl=store.get('tvt:dsctl')==='me'?'me':'bot';DS.pend=new Set();DS.cell='';DS.cq='';DS.cty='';
+const dbManual=s=>s==='b'||DS.ctl==='me';
+const dbSideOf=n=>drPos(DS.d.coin)[0].includes(n)?'b':'r';
+const dbTeam=s=>s==='b'?DS.me:DS.opp;
+const dbName=s=>{const t=dbTeam(s);return t?t:s==='b'?'Blue':DS.ctl==='bot'?'Meta bot':'Red'};
+// nothing confirmed yet: changing a setting simply starts the draft again
+const dbEmpty=()=>!DS.d||(!DS.d.picks.some(Boolean)&&![...DS.d.bans.b,...DS.d.bans.r].some(Boolean));
+function dbSet(){DS.cell='';if(dbEmpty())DS.d=null;drRender()}
+// the boxes of the current pick turn (1 or 2 boxes of the same side), empty or pending
+function dbTurn(){if(!DS.d||DS.phase!=='picks')return null;const nx=dsNext();if(!nx)return null;const s=dbSideOf(nx.n),L=[];
+  for(let n=nx.n;n<=6&&dbSideOf(n)===s;n++){if(DS.d.picks[n-1]&&!DS.pend.has('pick:'+n))continue;L.push(n)}return {s,L}}
+function dbVal(slot){const p=slot.split(':');return p[0]==='ban'?DS.d.bans[p[1]][+p[2]]:DS.d.picks[+p[1]-1]}
+function dbPut(slot,v){const p=slot.split(':');if(p[0]==='ban')DS.d.bans[p[1]][+p[2]]=v;else DS.d.picks[+p[1]-1]=v}
+function dbEditable(slot){if(!DS.d||DS.busy)return false;const p=slot.split(':');
+  if(p[0]==='ban')return DS.phase==='bans'&&dbManual(p[1])&&(!dbVal(slot)||DS.pend.has(slot));
+  const T=dbTurn();return !!T&&dbManual(T.s)&&T.L.includes(+p[1])}
+function dbUsed(except){const u={};if(!DS.d)return u;for(const s of ['b','r'])DS.d.bans[s].forEach((b,i)=>{if(b&&'ban:'+s+':'+i!==except)u[mkey(b)]='BANNED'});
+  DS.d.picks.forEach((b,i)=>{if(b&&'pick:'+(i+1)!==except)u[mkey(b)]='PICKED'});return u}
+function dbPick(slot,name){if(!dbEditable(slot)||!name||dbUsed(slot)[mkey(name)])return;dbPut(slot,name);DS.pend.add(slot);DS.cell='';drRender()}
+function dbClear(slot){if(!dbEditable(slot))return;dbPut(slot,'');DS.pend.delete(slot);drRender()}
+const dbSnap=()=>DS.hist.push(JSON.stringify({d:DS.d,log:DS.log,pend:[...DS.pend],phase:DS.phase}));
+function dbOk(slots){slots=slots.filter(s=>DS.pend.has(s)&&dbVal(s));if(!slots.length)return;dbSnap();
+  for(const s of slots){DS.pend.delete(s);const p=s.split(':');if(p[0]==='pick'){const n=+p[1],sd=dbSideOf(n);DS.log.push(`Pick ${n} · ${esc(dbName(sd))} picks <b>${esc(DS.d.picks[n-1])}</b>.`)}}
+  DS.cell='';dbAdvance()}
+function dbAdvance(){const d=DS.d,done=s=>[0,1,2].every(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i));
+  if(DS.phase==='bans'){if(!done('b')||(DS.ctl==='me'&&!done('r'))){drRender();return}
+    if(DS.ctl==='bot'){DS.myBans=d.bans.b.slice();dsLockBans();return}
+    DS.log.push(`Bans · ${esc(dbName('b'))} bans <b>${d.bans.b.map(esc).join(', ')}</b>; ${esc(dbName('r'))} bans <b>${d.bans.r.map(esc).join(', ')}</b>.`);DS.phase='picks'}
+  if(DS.phase==='picks'){const nx=dsNext();if(!nx){DS.phase='done';drRender();return}if(nx.who==='bot'&&DS.ctl==='bot'){dsBotMove();return}}
+  drRender()}
+// ---- what the page shows for a brawler on this map: the team's own sets, else every team's
+function dbStat(team,b,MS){const q=team?dsCnt(b,team,DS.map):{n:0,w:0};
+  if(q.n)return `${esc(team)} <em style="color:${kxCol(kxPc(q.w,q.n))}">${kxPc(q.w,q.n)}%</em> · ${plural(q.n,'set')}`;
+  const z=MS.B[mkey(b)];return z&&z.n?`All teams <em style="color:${kxCol(kxPc(z.w,z.n))}">${kxPc(z.w,z.n)}%</em> · ${plural(z.n,'set')}`:'No sets on this map'}
+function dbWho(team,b){if(!team)return '';const I=dsImitData();if(!I)return '';let best='',bv=0;for(const g of dsLineup(team)){const v=((I.PP[g]||{})[mkey(b)])||0;if(v>bv){bv=v;best=g}}return best?(sheetName(best,'')||''):''}
+// win chance of the blue side with brawler b in a box (the box's own value left out)
+function dbChance(slot,b){const keep=dbVal(slot);dbPut(slot,b);try{return Math.round(100*dsProb().p)}finally{dbPut(slot,keep)}}
+// the best options for a box, from the side of the box
+function dbSug(slot,MS){const d=DS.d,p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSideOf(+p[1]),me=s==='b',team=dbTeam(s),opp=dbTeam(me?'r':'b'),used=dbUsed(slot);
+  if(ban){const all=dsScores('ban',team,opp,[],[],Object.assign({},d,{bans:{b:[],r:[]}})).filter(x=>!used[mkey(x.name)]);
+    let L=all;if(L.length<3)L=Object.keys(MS.B).filter(k=>MS.B[k].n>=5&&!used[k]).sort((a,b)=>MS.B[b].w/MS.B[b].n-MS.B[a].w/MS.B[a].n).map(k=>({name:drNames().find(n=>mkey(n)===k)})).filter(x=>x.name);
+    return {h:all.length<3?'Strongest on this map (all teams)':'Best bans for '+esc(dbName(s)),L:L.slice(0,6).map(x=>({name:x.name,a:dbStat(opp,x.name,MS),b:'strong for '+esc(dbName(me?'r':'b'))}))}}
+  const n=+p[1],keep=d.picks[n-1];d.picks[n-1]='';
+  try{const pos=drPos(d.coin),mine=(me?pos[0]:pos[1]).map(k=>d.picks[k-1]).filter(Boolean),theirs=(me?pos[1]:pos[0]).map(k=>d.picks[k-1]).filter(Boolean);
+    const all=dsScores('pick',team,opp,mine,theirs).filter(x=>!used[mkey(x.name)]);
+    const L=dsRanked(all,15,b=>{const c=dbChance(slot,b);return me?c:100-c}).slice(0,6).map(({x,p})=>({name:x.name,p,a:`<em style="color:${kxCol(p)}">${p}%</em> if picked`,b:dsWhy(x,null,team,opp)||''}));
+    return {h:'Best for pick '+n+' · '+esc(dbName(s)),L}}finally{d.picks[n-1]=keep}}
+function dbPopHTML(MS){const slot=DS.cell;if(!slot||!dbEditable(slot))return '';const p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSideOf(+p[1]);
+  const S=dbSug(slot,MS),used=dbUsed(slot),cur=dbVal(slot),q=DS.cq.trim().toLowerCase();
+  const TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASIN','SUPPORT'];
+  let ans='';if(!ban&&s==='b'&&DS.ctl==='bot'){const like=dsImit(DS.opp,DS.map,dsSide('bot'),Object.assign({},dbUsed('')));ans=like.slice(0,5).map(x=>x.name);}
+  return `<div class="db-pop" data-dbfor="${slot}" role="dialog" aria-label="${ban?'Choose the ban':'Choose the pick'}">
+    <div class="db-ph"><b>${ban?'Ban '+(+p[2]+1):'Pick '+p[1]} · ${esc(dbName(s))}</b><input type="search" class="dr-input" data-dbq value="${esc(DS.cq)}" placeholder="Search brawler" autocomplete="off"><button type="button" class="btn quiet" data-dbx aria-label="Close">✕</button></div>
+    ${S.L.length?`<div class="db-sh">${S.h}</div><div class="db-sg">${S.L.map((x,i)=>`<button type="button" class="db-so${i<2?' top':''}${x.name===cur?' on':''}" data-dbb="${esc(x.name)}">${bimg(x.name,'')}<span><b>${esc(x.name)}</b><small>${x.a}</small>${x.b?`<small>${x.b}</small>`:''}</span></button>`).join('')}</div>`:''}
+    ${ans.length?`<div class="db-ans"><span class="db-sh">${esc(dbName('r'))} may answer with</span>${ans.map(b=>bimg(b,'')).join('')}</div>`:''}
+    <div class="db-ty"><button type="button" class="${DS.cty?'':'on'}" data-dbty="">All</button>${TY.map(t=>`<button type="button" class="${DS.cty===t?'on':''}" data-dbty="${t}">${esc(kxTy(t))}</button>`).join('')}</div>
+    <div class="db-all">${drNames().filter(n=>!DS.cty||typeOf(n)===DS.cty).map(n=>{const u=!!used[mkey(n)],z=MS.B[mkey(n)],hide=q&&!n.toLowerCase().includes(q);
+      return `<button type="button" class="db-b${n===cur?' on':''}" data-dbb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${u?' disabled':''}${hide?' hidden':''} title="${esc(n)}${z&&z.n?' · all teams '+kxPc(z.w,z.n)+'% · '+z.n+' sets here':''}">${bimg(n,'')}<span>${esc(n)}</span></button>`}).join('')}</div></div>`}
+function dbHTML(){
+  if(!DS.d&&DS.map&&!(DS.opp&&DS.opp===DS.me))dsInit();
+  const d=DS.d,md=modeOfMap(DS.map)||'',mi=IMGS['mode'+mkey(md)],MS=DS.map?kxMapStats(DS.map):{B:{},T:{}};
+  const seg=(at,L,cur)=>`<span class="db-seg">${L.map(([k,l])=>`<button type="button" ${at}="${k}" aria-pressed="${cur===k}">${esc(l)}</button>`).join('')}</span>`;
+  const nx=d?dsNext():null,T=dbTurn(),meFirst=d?d.coin==='blue':DS.first==='me';
+  const steps=d?[['BANS',null],['PICK 1',[1]],['PICK 2-3',[2,3]],['PICK 4-5',[4,5]],['PICK 6',[6]]].map(([l,ns])=>{const on=ns?(DS.phase==='picks'&&nx&&ns.includes(nx.n)):DS.phase==='bans',dn=ns?ns.every(n=>d.picks[n-1]&&!DS.pend.has('pick:'+n)):DS.phase!=='bans';return `<span class="${on?'on':dn?'dn':''}">${l}${dn&&!on?' ✓':''}</span>`}).join(''):'';
+  const team=(s)=>{const b=s==='b',t=dbTeam(s),first=d&&(meFirst===b);
+    return `<div class="db-tm ${s}">${b?dsLogo(t):''}<button type="button" class="kx-dd db-dd" data-tdd="${b?'dsme':'dsopp'}" title="${b?'Blue team':'Red team'}"><b>${t?esc(t):b?'Any team':DS.ctl==='bot'?'Meta bot':'Any team'}</b><i>▾</i></button><small>${b?'BLUE':'RED'}${first?' · 1ST PICK':''}</small>${b?'':dsLogo(t)}</div>`};
+  const bar=`<div class="db-bar">${team('b')}
+    <button type="button" class="kx-dd db-map" data-tdd="dsmap" title="Map">${mi?`<img src="${mi}" alt="">`:''}<b>${DS.map?esc(DS.map):'Choose a map'}</b>${md?`<small>${esc(md)}</small>`:''}<i>▾</i></button>
+    <span class="db-l">1st pick</span>${seg('data-dsfirst',[['me','Blue'],['bot','Red'],['rand','Coin']],DS.first)}
+    <span class="db-steps">${steps}</span>
+    ${seg('data-dsctl',[['me','Me'],['bot','Bot']],DS.ctl)}${DS.ctl==='bot'?seg('data-dsdiff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],DS.diff):''}
+    ${team('r')}
+    <button type="button" class="btn quiet db-ic" data-dsundo title="Undo"${d&&DS.hist.length&&!DS.busy?'':' disabled'}>↶</button><button type="button" class="btn quiet" data-dsstart title="Start the draft again">↺ New</button></div>`;
+  if(!d)return `<section class="panel db">${bar}<div class="db-empty">${DS.opp&&DS.opp===DS.me?'Choose two different teams.':`<button type="button" class="kx-dd db-map big" data-tdd="dsmap">Choose a map<i>▾</i></button>`}</div></section>`;
+  const sb=(s,i)=>{const slot='ban:'+s+':'+i,b=d.bans[s][i],pe=DS.pend.has(slot),ed=dbEditable(slot),hidden=s==='r'&&DS.ctl==='bot'&&DS.phase==='bans';
+    if(b&&!hidden)return `<div class="db-c db-ban db-f${pe?' db-pe':''}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''} data-slot="${slot}">${bimg(b,'')}${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}</div>`;
+    return `<div class="db-c db-ban${ed?' db-ed':''}${DS.cell===slot?' db-op':''}" data-slot="${slot}"${ed?` data-dbcell="${slot}" role="button" tabindex="0" aria-label="Ban ${i+1}"`:''}><span>${ed?'+':hidden&&DS.phase==='bans'?'?':''}</span><small>BAN ${i+1}</small></div>`};
+  const pk=n=>{const slot='pick:'+n,b=d.picks[n-1],s=dbSideOf(n),pe=DS.pend.has(slot),ed=dbEditable(slot),cur=T&&T.L.includes(n),t=dbTeam(s);
+    if(b){const w=dbWho(t,b);return `<div class="db-c db-pick db-s${s} db-f${pe?' db-pe':''}" data-slot="${slot}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''}><span class="db-n">PICK ${n}</span>${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}
+      <div class="db-im">${bimg(b,'')}</div><b>${esc(b)}</b><small>${dbStat(t,b,MS)}</small>${w?`<small class="db-us">Usually ${esc(w)}</small>`:''}</div>`}
+    return `<div class="db-c db-pick db-s${s}${ed?' db-ed':''}${cur?' db-cur':''}${DS.cell===slot?' db-op':''}" data-slot="${slot}"${ed?` data-dbcell="${slot}" role="button" tabindex="0" aria-label="Pick ${n}"`:''}><span class="db-n">PICK ${n}</span>${ed?'<span class="db-plus">+</span><span class="db-cl">CHOOSE</span>':cur?'<span class="db-cl bot">PICKING…</span>':''}</div>`};
+  const pos=drPos(d.coin),L=pos[0].slice().sort((a,b)=>a-b),R=pos[1].slice().sort((a,b)=>b-a),P=dsProb(),pa=Math.round(100*P.p);
+  const pendT=T&&dbManual(T.s)?T.L.filter(n=>DS.pend.has('pick:'+n)):[];
+  const msg=DS.phase==='bans'?(()=>{const need=s=>3-[0,1,2].filter(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i)).length,a=need('b'),b=DS.ctl==='me'?need('r'):0;
+      return a||b?`Bans: confirm ${a?a+' for '+esc(dbName('b')):''}${a&&b?' and ':''}${b?b+' for '+esc(dbName('r')):''}`:''})()
+    :DS.phase==='done'||!nx?'Draft finished':DS.busy||(nx.who==='bot'&&DS.ctl==='bot')?`${esc(dbName('r'))} is picking…`:`${esc(dbName(T?T.s:'b'))} · pick ${T?T.L.join('-'):''}`;
+  const mid=`<div class="db-mid">${mimg(DS.map,'db-mi')}<div class="db-mn">${mi?`<img src="${mi}" alt="">`:''}<b>${esc(DS.map)}</b></div>
+    <div class="db-wp"><div class="db-pp"><span class="b">${pa}%</span><span class="r">${100-pa}%</span></div><div class="db-pb"><i style="width:${pa}%"></i><i></i></div>
+    <small title="Teams' results on this map and how good each side's picks are">Win chance · ${Math.round(100*P.base)}% before the draft</small></div>
+    <div class="db-msg">${msg}${pendT.length>1?` <button type="button" class="btn db-oka" data-dbokall>✓ Confirm both</button>`:''}</div>${DS.phase==='done'?dsReviewSum():''}</div>`;
+  const side=s=>`<div class="db-side ${s}">${s==='b'?`<div class="db-bans">${[0,1,2].map(i=>sb('b',i)).join('')}</div>`:''}${(s==='b'?L:R).map(pk).join('')}${s==='r'?`<div class="db-bans">${[0,1,2].map(i=>sb('r',i)).join('')}</div>`:''}</div>`;
+  // Draft prep sheet of this map and rival + the prepared comp: same as before, above the board
+  const prep=(()=>{if(PP.st===0)ppLoad().then(()=>{if(view==='draft'&&DS.d&&kxSheet())drRender()});const S=kxSheet();if(!S)return '';const N=kxPrepNow(),dot={g:'#4ade80',y:'#f4aa0b',r:'#f87171'},used=dbUsed(''),free=b=>!used[mkey(b)]||DS.pend.has([...DS.pend].find(x=>dbVal(x)===b)||'');
+    const can=DS.phase==='bans'||(T&&T.s==='b');
+    const opt=x=>`<button type="button" class="kx-pro" data-kxuse="${esc(x.b.join('|'))}"${x.b.every(free)&&can?'':' disabled'}>${dot[x.c]?`<i style="background:${dot[x.c]}"></i>`:''}${x.b.map(b=>`<span class="${free(b)?'':'x'}">${bimg(b,'')}</span>`).join('')}<small>${x.b.map(esc).join(' + ')}</small></button>`;
+    const ideas=(S.ideas||[]).filter(x=>x.by==='us').map(x=>(x.bs||[]).map(y=>y.b).filter(Boolean)).filter(b=>b.length);
+    const st=N?`<span class="kx-lab">${esc(N.t)}</span>${N.L.length?N.L.slice(0,6).map(opt).join(''):'<small>nothing prepared for this</small>'}`:'';
+    const id=ideas.length?`<span class="kx-lab">Ideas</span>${ideas.slice(0,5).map(b=>{const on=DS.plan&&b.map(mkey).join()===DS.plan.map(mkey).join();return `<button type="button" class="kx-pro${on?' on':''}" data-kxidea="${esc(b.join('|'))}" title="Use as your plan: ${esc(b.join(' + '))}">${b.map(y=>`<span class="${free(y)?'':'x'}">${bimg(y,'')}</span>`).join('')}</button>`}).join('')}`:'';
+    return st||id?`<div class="kx-prep"><b>DRAFT PREP</b>${st}${id?`<span class="kx-prr">${id}</span>`:''}</div>`:''})();
+  const plan=DS.plan&&DS.plan.length?(()=>{const used=dbUsed(''),mine=new Set(dsSide('me').map(mkey));
+    return `<div class="kx-plan"><div class="kx-plt"><b>YOUR PLAN</b><small>${[DS.planT,DS.planM].filter(Boolean).map(esc).join(' · ')}</small></div>${DS.plan.map(b=>{const k=mkey(b),st=mine.has(k)?'ok':used[k]?'no':'';
+      return `<div class="kx-plc ${st}">${st?bimg(b,''):`<button type="button" class="kx-plb" data-dsb="${esc(b)}" title="Put ${esc(b)} in your box"${T&&T.s==='b'?'':' disabled'}>${bimg(b,'')}</button>`}<div><b>${esc(b)}</b>${st==='ok'?'<small>✓ picked</small>':st==='no'?`<small>${used[k]==='BANNED'?'banned':'taken by the rival'}</small>`:''}</div></div>`}).join('')}<button type="button" class="kx-tg" data-kxplanx title="Remove the plan">✕</button></div>`})():'';
+  const rv=DS.phase==='done'?`<div class="db-rv">${dsReviewHTML(true)}${dsReviewHTML(false)}</div>`:'';
+  return `<section class="panel db">${bar}${prep}${plan}<div class="db-wrap"><div class="db-board">${side('b')}${mid}${side('r')}</div>${dbPopHTML(MS)}</div>${rv}</section>`}
+// the popover sits under its box (above it when there is no room below)
+function dbPlacePop(){const p=document.querySelector('#drmain .db-pop');if(!p)return;const c=document.querySelector(`#drmain [data-slot="${p.dataset.dbfor}"]`),w=p.parentElement;if(!c||!w)return;
+  const cr=c.getBoundingClientRect(),wr=w.getBoundingClientRect(),pw=p.offsetWidth;let x=cr.left-wr.left+cr.width/2-pw/2;x=Math.max(0,Math.min(x,wr.width-pw));
+  p.style.left=x+'px';p.style.top=(cr.bottom-wr.top+6)+'px';const need=cr.bottom-wr.top+6+p.offsetHeight-w.offsetHeight;w.style.paddingBottom=need>0?need+12+'px':'';const q=p.querySelector('[data-dbq]');if(q)setTimeout(()=>q.focus({preventScroll:true}),0)}
+// ---- clicks
+document.addEventListener('click',e=>{if(view!=='draft')return;const t=e.target;if(!t.closest)return;let b;
+  if(b=t.closest('[data-dbno]')){dbClear(b.dataset.dbno);return}
+  if(b=t.closest('[data-dbok]')){dbOk([b.dataset.dbok]);return}
+  if(t.closest('[data-dbokall]')){const T=dbTurn();if(T)dbOk(T.L.map(n=>'pick:'+n));return}
+  if(b=t.closest('.db-pop [data-dbb]')){if(!b.disabled&&DS.cell)dbPick(DS.cell,b.dataset.dbb);return}
+  if(b=t.closest('[data-dbty]')){DS.cty=DS.cty===b.dataset.dbty?'':b.dataset.dbty;drRender();return}
+  if(t.closest('[data-dbx]')){DS.cell='';drRender();return}
+  if(b=t.closest('[data-dbcell]')){const s=b.dataset.dbcell;DS.cell=DS.cell===s?'':s;DS.cq='';drRender();return}
+  if(b=t.closest('[data-dsctl]')){DS.ctl=b.dataset.dsctl;try{store.set('tvt:dsctl',DS.ctl)}catch(_){}dbSet();return}
+  if(DS.cell&&!t.closest('.db-pop')&&t.closest('#drmain')){DS.cell='';drRender()}});
+document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-dbq]')))return;DS.cq=t.value;const q=DS.cq.trim().toLowerCase();
+  document.querySelectorAll('#drmain .db-all .db-b').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q)})});
+document.addEventListener('keydown',e=>{if(view!=='draft'||!DS.cell)return;
+  if(e.key==='Escape'){DS.cell='';drRender();return}
+  if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-dbq]')){e.preventDefault();const b=[...document.querySelectorAll('#drmain .db-all .db-b')].find(x=>!x.hidden&&!x.disabled);if(b)dbPick(DS.cell,b.dataset.dbb)}});
+document.addEventListener('keydown',e=>{if(view!=='draft'||(e.key!=='Enter'&&e.key!==' '))return;const c=e.target.closest&&e.target.closest('[data-dbcell]');if(!c||e.target.closest('button,input'))return;e.preventDefault();DS.cell=c.dataset.dbcell;DS.cq='';drRender()});
 })();
 </script>
 
@@ -15659,8 +15458,8 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#predview .cas-g5'),t:'Rivals and win rates',d:'Head to head, common rivals and the win rate of every team on these maps and modes.'},
       {opt:1,el:()=>$v('#h2hpanel'),t:'Head to head',d:'Every set between the two teams in the period, with players, bans and brawlers.'}],
     'Draft':[
-      {el:()=>{const b=$v('#draftview [data-vsub]');return b&&vis(b.parentElement)?b.parentElement:tabBtn('Draft')},t:'Two modes',d:'<b>Draft Suggestion</b> and <b>Practice vs bot</b>. Click the Draft tab to choose one from its menu. A practice draft ends with a review: which picks were good and which had a better one free. The 1st pick, the order of the picks and the bans of a real set are set in <b>Match Selector</b>.'},
-      {el:()=>$v('#draftview .dr-stagewrap'),t:'The draft',d:'Teams, bans, picks and map. The suggestions and the win probability change with every pick.'}],
+      {el:()=>$v('#draftview .db-bar'),t:'One board',d:'Blue is your side. Red is played by the <b>Bot</b> (Easy, Normal or Hard) or by you (<b>Me</b>) to follow a real draft. Choose the teams, the map and who picks first here.'},
+      {el:()=>$v('#draftview .db-board')||$v('#draftview .db-empty'),t:'Choose in the box',d:'Click a ban or pick box: the best options for it appear there, with a search and every brawler. <b>✓</b> confirms it, <b>✕</b> removes it. A finished draft ends with a review of the picks.'}],
     'Rosters':[
       {el:()=>$v('#detail .rsb-kp'),t:'Four lists',d:'<b>Trios playing</b>, <b>New trios</b>, <b>Roster changes</b> and <b>Players discovered</b>. Click a box to see its list.'},
       {el:()=>$v('#detail .rs6-bar'),t:'Filters',d:'Search a player, then region, subregion, activity, type of games, minimum sets and kind of team.'},
@@ -17611,9 +17410,6 @@ body.sbdd-on #sbtip{display:none}
       btn:k=>q(`#detail .u-sub [data-tss="${k}"]`)},
     'Tier List':{sel:'#detail [data-tlview]',key:b=>b.dataset.tlview,on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>{const v=st('tvt:tlview');return v==='mu'||v==='hm'?v:'tier'},
       L:[['tier','Tier list'],['mu','Matchups'],['hm','Heatmap']],btn:k=>q(`#detail [data-tlview="${k}"]`)},
-    'Draft':{sel:'#draftview .dr-sub button',key:b=>b.dataset.dsim?'sim':'suggest',on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>st('tvt:drsub')==='sim'?'sim':'suggest',
-      L:[['suggest','Draft Suggestion'],['sim','Practice vs bot']],
-      btn:k=>q(k==='sim'?'#draftview [data-dsim]':'#draftview [data-vsub="suggest"]')},
     'Data':{sel:'#datosview [data-dxsec]',key:b=>b.dataset.dxsec,on:b=>b.classList.contains('on'),saved:()=>st('tvt:dxsec')||'equipos',
       L:[['equipos','Teams'],['seguimiento','Tracked players'],['nombres','Names'],['mapas','Maps'],['viajes','Travels'],['brawlers','Brawlers'],['brawler_stats','Brawler stats'],['balance','Balance'],['torneos','Tournaments'],['pagina','Saved by the page']],
       btn:k=>q(`#datosview [data-dxsec="${k}"]`)}};
@@ -18846,4 +18642,80 @@ html body .mxbp-b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;whi
 html body .mxbp-b:hover{border-color:#a855f7}
 html body .mxbp-b.on{border-color:#a855f7;background:#1f1a2e}
 html body .mxbp-b:disabled{opacity:.3;cursor:not-allowed}
+</style><style id="dboard">/* Dec 2026, Hugo's pick B: Draft = one board. Blue (left) = #38bdf8, red (right) = #ff4d5e, as before */
+html body .db{padding:12px}
+html body .db-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #24222f;padding:6px 8px;background:linear-gradient(90deg,#38bdf826,transparent 30%,transparent 70%,#ff4d5e26)}
+html body .db-tm{display:flex;align-items:center;gap:8px;min-width:0}
+html body .db-tm small{font-size:10.5px;font-weight:700;letter-spacing:.08em;white-space:nowrap}
+html body .db-tm.b small{color:#38bdf8}html body .db-tm.r small{color:#ff4d5e}
+html body .db-tm .l28,html body .db-tm .ds-meta{width:26px;height:26px;flex:none}
+html body .db-dd{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:4px 2px;color:#e5e3f0;font:inherit;cursor:pointer}
+html body .db-dd b{font-size:16px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+html body .db-dd i,html body .db-map i{font-style:normal;font-size:10px;color:#a8a4c8}
+html body .db-map{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #2c2a3a;background:#13121b;color:#e5e3f0;font:inherit;cursor:pointer;margin-left:6px}
+html body .db-map img{width:18px;height:18px}html body .db-map b{white-space:nowrap}
+html body .db-map small{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8;font-weight:600}
+html body .db-map.big{height:44px;font-size:16px;padding:0 18px}
+html body .db-l{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#77738a;font-weight:700;margin-left:6px}
+html body .db-seg{display:inline-flex;border:1px solid #2c2a3a;height:30px}
+html body .db-seg button{background:none;border:0;color:#a8a4c8;font:inherit;font-size:12px;font-weight:600;padding:0 9px;cursor:pointer}
+html body .db-seg button[aria-pressed="true"]{background:#a855f7;color:#fff}
+html body .db-steps{flex:1;display:flex;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;letter-spacing:.06em;min-width:0}
+html body .db-steps span{padding:4px 6px;color:#5d5a70;white-space:nowrap}html body .db-steps span.dn{color:#a8a4c8}html body .db-steps span.on{background:#a855f7;color:#fff}
+html body .db-bar .btn{height:30px;padding:0 10px}html body .db-ic{font-size:15px}
+html body .db-empty{padding:60px 0;text-align:center}
+html body .db-wrap{position:relative;margin-top:10px}
+html body .db-wrap.pop{padding-bottom:var(--dbpad,0px)}
+html body .db-board{display:grid;grid-template-columns:1fr 250px 1fr;gap:10px;align-items:start}
+html body .db-side{display:grid;gap:8px;padding:10px;border:1px solid #24222f;min-width:0}
+html body .db-side.b{grid-template-columns:78px repeat(3,minmax(0,1fr));background:linear-gradient(180deg,#38bdf81c,transparent 70%);border-color:#38bdf855}
+html body .db-side.r{grid-template-columns:repeat(3,minmax(0,1fr)) 78px;background:linear-gradient(180deg,#ff4d5e1c,transparent 70%);border-color:#ff4d5e55}
+html body .db-bans{display:flex;flex-direction:column;gap:8px}
+html body .db-c{position:relative;border:1px dashed #3a3650;background:#13121b88;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#5d5a70;min-width:0}
+html body .db-c.db-ed{cursor:pointer;color:#a8a4c8}html body .db-c.db-ed:hover,html body .db-c.db-ed:focus-visible,html body .db-c.db-op{border:2px solid #a855f7;outline:0}
+html body .db-c.db-ban{height:82px}html body .db-c.db-ban>span{font-size:22px;font-weight:700;line-height:1}html body .db-c.db-ban>small{font-size:9.5px;letter-spacing:.08em;margin-top:4px}
+html body .db-c.db-ban.db-f{border:1px solid #7f1d1d;overflow:hidden}html body .db-c.db-ban.db-f img{width:60px;height:60px;filter:grayscale(.45) brightness(.85)}
+html body .db-c.db-ban.db-f::after{content:'';position:absolute;left:10px;right:10px;top:50%;height:3px;background:#ef4444;transform:rotate(-45deg);pointer-events:none}
+html body .db-c.db-pick{min-height:276px;padding:30px 8px 12px;justify-content:flex-start;text-align:center}
+html body .db-c.db-pick.db-sb{border-top:3px solid #38bdf8}html body .db-c.db-pick.db-sr{border-top:3px solid #ff4d5e}
+html body .db-c.db-pick.db-f{border-style:solid;border-color:#2c2a3a;background:#13121b}html body .db-c.db-pick.db-f.db-sb{border-top-color:#38bdf8}html body .db-c.db-pick.db-f.db-sr{border-top-color:#ff4d5e}
+html body .db-c.db-pick.db-cur:not(.db-ed){border-color:#a855f766}
+html body .db-n{position:absolute;top:7px;left:9px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#a8a4c8}
+html body .db-plus{font-size:30px;line-height:1;margin-top:70px;color:#c084fc}html body .db-cl{font-size:11px;font-weight:700;letter-spacing:.08em;margin-top:8px;color:#c084fc}
+html body .db-cl.bot{margin-top:100px;color:#a8a4c8}
+html body .db-im{width:min(120px,100%);aspect-ratio:1}html body .db-im img{width:100%;height:100%;object-fit:contain;display:block}
+html body .db-c.db-pick b{display:block;margin-top:8px;font-size:15px;color:#e5e3f0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .db-c.db-pick small{display:block;margin-top:5px;font-size:12px;color:#a8a4c8;line-height:1.35}html body .db-c.db-pick small em{font-style:normal;font-weight:700}
+html body .db-c.db-pick small.db-us{margin-top:2px;font-size:11px;color:#77738a}
+html body .db-c.db-pe{border:2px solid #4ade80!important;cursor:pointer}
+html body .db-ok,html body .db-no{position:absolute;top:4px;z-index:1;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:#0d0c12;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+html body .db-ok{right:4px;color:#4ade80;border:1px solid #4ade8077}html body .db-no{right:34px;color:#f87171;border:1px solid #f8717177}
+html body .db-ok:hover{background:#4ade80;color:#0d0c12}html body .db-no:hover{background:#f87171;color:#0d0c12}
+html body .db-c.db-ban .db-ok,html body .db-c.db-ban .db-no{top:2px;width:22px;height:22px;font-size:12px}html body .db-c.db-ban .db-ok{right:2px}html body .db-c.db-ban .db-no{right:26px}
+html body .db-mid{border:1px solid #24222f;background:#13121b;display:flex;flex-direction:column;min-width:0}
+html body .db-mid img.db-mi{width:100%;height:190px;object-fit:cover;display:block}
+html body .db-mn{display:flex;align-items:center;gap:6px;padding:8px 10px 0}html body .db-mn img{width:18px;height:18px}html body .db-mn b{font-size:15px;color:#e5e3f0}
+html body .db-wp{padding:6px 10px}html body .db-pp{display:flex;justify-content:space-between;font-weight:700;font-size:22px}
+html body .db-pp .b{color:#38bdf8}html body .db-pp .r{color:#ff4d5e}
+html body .db-pb{display:flex;height:8px;margin-top:4px}html body .db-pb i:first-child{background:#38bdf8}html body .db-pb i:last-child{flex:1;background:#ff4d5e}
+html body .db-wp small{display:block;font-size:11px;color:#77738a;margin-top:6px}
+html body .db-msg{padding:4px 10px 10px;font-size:12.5px;color:#e5e3f0;font-weight:600}html body .db-msg .btn{margin-top:6px;height:28px}
+html body .db-pop{position:absolute;z-index:40;width:560px;max-width:100%;background:#121119;border:1px solid #4a4760;box-shadow:0 18px 40px rgba(0,0,0,.6);padding:12px}
+html body .db-ph{display:flex;align-items:center;gap:8px}html body .db-ph b{white-space:nowrap;color:#e5e3f0}html body .db-ph .dr-input{flex:1;min-width:100px}
+html body .db-sh{display:block;margin:12px 0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8;font-weight:700}
+html body .db-sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+html body .db-so{display:flex;gap:8px;align-items:center;text-align:left;padding:6px;background:#17161f;border:1px solid #2c2a3a;color:#e5e3f0;font:inherit;cursor:pointer;min-width:0}
+html body .db-so:hover,html body .db-so.on{border-color:#a855f7}html body .db-so.top{border-color:#a855f799}
+html body .db-so img{width:42px;height:42px;flex:none}html body .db-so span{min-width:0}html body .db-so b{display:block;font-size:13px}
+html body .db-so small{display:block;font-size:11px;color:#a8a4c8;line-height:1.3;overflow:hidden;text-overflow:ellipsis}html body .db-so small em{font-style:normal;font-weight:700}
+html body .db-ans{display:flex;align-items:center;gap:6px;flex-wrap:wrap}html body .db-ans .db-sh{width:100%;margin-bottom:2px}html body .db-ans img{width:34px;height:34px;border:1px solid #ff4d5e55}
+html body .db-ty{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
+html body .db-ty button{background:none;border:1px solid #2c2a3a;color:#a8a4c8;font:inherit;font-size:11px;padding:3px 8px;cursor:pointer}html body .db-ty button.on{border-color:#a855f7;color:#e5e3f0}
+html body .db-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px;margin-top:8px;max-height:260px;overflow:auto}
+html body .db-b{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px;background:#17161f;border:1px solid #24222f;color:#a8a4c8;font:inherit;font-size:9px;cursor:pointer;min-width:0}
+html body .db-b img{width:40px;height:40px}html body .db-b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .db-b:hover,html body .db-b.on{border-color:#a855f7;color:#e5e3f0}html body .db-b:disabled{opacity:.25;cursor:not-allowed}html body .db-b[hidden]{display:none}
+html body .db-rv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+html body .db .kx-prep,html body .db .kx-plan{margin-top:10px}
+@media (max-width:1100px){html body .db-board{grid-template-columns:1fr}html body .db-mid{order:-1}html body .db-rv{grid-template-columns:1fr}html body .db-steps{order:9;flex-basis:100%}}
 </style>
