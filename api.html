@@ -116,14 +116,18 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
   var sesPut=function(j){var o={a:j.access_token,r:j.refresh_token,e:Date.now()+((+j.expires_in||3600)-30)*1000};ss(BK,JSON.stringify(o));ss(SK,o.a);return o};
   // Dec 2026 (step 32): two private workspaces. Only an account with both gets tvt:espn ('1,2') and chooses one (tvt:esp); every read and save then
   // carries the header x-espacio. Accounts with one workspace send nothing new and see nothing new.
-  var EK='tvt:esp',ENK='tvt:espn',ESPN={1:'Team 1',2:'Team 2',3:'Team 3'};
+  // Team names are NOT written here (this code is public): Supabase sends them inside "who am I" only to accounts in several workspaces (step 44).
+  var EK='tvt:esp',ENK='tvt:espn',NMK='tvt:espnm';
+  var espNames=function(){try{var o=JSON.parse(gs(NMK)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}};
   var espList=function(){return gs(ENK).split(',').filter(function(x){return /^[123]$/.test(x)})};
   window.__esp=function(){var L=espList();if(L.length<2)return '';var e=gs(EK);return L.indexOf(e)>=0?e:L[0]};
-  window.__espName=function(n){return ESPN[n]||('Team '+n)};
+  window.__espName=function(n){var v=espNames()[n];return v?String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):'Team '+n};
+  window.__espList=function(){return espList()};window.__espNameRaw=function(n){return String(espNames()[n]||'')};
+  window.__espNameSet=function(n,v){var o=espNames();if(v)o[n]=v;else delete o[n];ss(NMK,JSON.stringify(o));if(window.__badge)window.__badge()};
   var espSync=function(y){var L=y&&Array.isArray(y.espacios)?y.espacios.map(String).filter(function(x){return /^[123]$/.test(x)}):[];
-    if(L.length>1){ss(ENK,L.join(','));if(L.indexOf(gs(EK))<0)ss(EK,String(y.espacio&&L.indexOf(String(y.espacio))>=0?y.espacio:L[0]))}else{ss(ENK,'');ss(EK,'')}};
+    if(L.length>1){ss(ENK,L.join(','));ss(NMK,y.nombres&&typeof y.nombres==='object'?JSON.stringify(y.nombres):'');if(L.indexOf(gs(EK))<0)ss(EK,String(y.espacio&&L.indexOf(String(y.espacio))>=0?y.espacio:L[0]))}else{ss(ENK,'');ss(EK,'');ss(NMK,'')}};
   window.__espSet=function(n){if(espList().indexOf(String(n))<0||window.__esp()===String(n))return;ss(EK,String(n));location.reload()};
-  var sesEnd=function(){ss(BK,'');ss(SK,'');ss(RK,'');ss(ENK,'');ss(EK,'')};
+  var sesEnd=function(){ss(BK,'');ss(SK,'');ss(RK,'');ss(ENK,'');ss(EK,'');ss(NMK,'')};
   var auth=function(grant,body){return fetch(SBU+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'})
     .then(function(r){return r.json().catch(function(){return {}}).then(function(j){j.__s=r.status;return j})})};
   // a valid access token ('' = not signed in). Refreshed shortly before it runs out; one refresh at a time.
@@ -140,6 +144,7 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
       .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}return {s:r.status,ok:r.ok,j:j}})})};
     var bad=function(x){return {ok:false,error:x.s===404?'nofn':(x.j&&(x.j.message||x.j.error))||('error '+x.s)}};
     if(action==='acc_list')return go('/rest/v1/rpc/cuentas_lista').then(function(x){return x.ok&&x.j?{ok:true,users:x.j.users||[],me:x.j.me,old:x.j.old||[]}:bad(x)});
+    if(action==='acc_teamname')return go('/rest/v1/rpc/espacio_nombre_poner',{p_espacio:o.space,p_nombre:o.name}).then(function(x){return x.ok?{ok:true}:bad(x)});
     if(action==='acc_spaces')return go('/rest/v1/rpc/cuenta_espacios',{p_usuario:o.name,p_espacios:o.spaces}).then(function(x){return x.ok?{ok:true}:bad(x)});
     if(action==='acc_role')return go('/rest/v1/rpc/cuenta_rol',{p_usuario:o.name,p_rol:o.role}).then(function(x){return x.ok?{ok:true}:bad(x)});
     return go('/functions/v1/cuentas',Object.assign({action:action},o)).then(function(x){return x.j&&typeof x.j.ok==='boolean'?x.j:bad(x)})};
@@ -14371,7 +14376,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   '#accOv td b{font-size:13.5px}#accOv .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#accOv .btn{border:1px solid #2e2b3d;background:#0f0e15;color:#e5e3f0;border-radius:9px;padding:8px 13px;font:600 12.5px Inter,sans-serif;cursor:pointer}#accOv .del{color:#f87171}#accOv .yes{background:#f87171;color:#120808;border-color:#f87171}#accOv .btn:disabled{opacity:.5}'+
   '#accOv .ac-note{color:#6e6a85;font-size:12px;margin-top:12px}#accOv .ac-msg{margin:0 0 12px;padding:10px 14px;border-radius:10px;font-size:13px}#accOv .ac-msg.ok{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);color:#86efac}#accOv .ac-msg.bad{background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3);color:#fca5a5}'+
   '#accOv .ac-box{background:#121118;border:1px solid #3b2a5a;border-radius:14px;padding:18px 20px;max-width:440px;margin:0 0 16px}#accOv .ac-box h3{margin:0 0 4px;font-size:15px}#accOv .ac-box p{margin:0 0 14px;color:#8e8ab0;font-size:12.5px}'+
-  '#accOv .f{display:block;margin-bottom:10px}#accOv .f span{display:block;font-size:10.5px;letter-spacing:.08em;color:#6e6a85;font-weight:800;margin-bottom:5px}#accOv .f input,#accOv .f select{width:100%;box-sizing:border-box;border:1px solid #2e2b3d;background:#0d0c12;border-radius:9px;padding:10px 12px;font:14px Inter,sans-serif;color:#e5e3f0}'+
+  '#accOv .f{display:block;margin-bottom:10px}#accOv .ac-tn{max-width:none;margin:16px 0 0}#accOv .ac-tn .tnr{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:12px}#accOv .ac-tn .f{margin:0;width:240px}#accOv .ac-tn .ok2{margin:0;height:41px}#accOv .f span{display:block;font-size:10.5px;letter-spacing:.08em;color:#6e6a85;font-weight:800;margin-bottom:5px}#accOv .f input,#accOv .f select{width:100%;box-sizing:border-box;border:1px solid #2e2b3d;background:#0d0c12;border-radius:9px;padding:10px 12px;font:14px Inter,sans-serif;color:#e5e3f0}'+
   '#accOv .pw{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1a1426;border:1px solid #a855f7;border-radius:9px;padding:10px 12px;font:15px ui-monospace,monospace;letter-spacing:.05em;color:#fff}#accOv .pw button{background:none;border:0;color:#c4b5fd;font:700 12.5px Inter,sans-serif;cursor:pointer}'+
   '#accOv .ok2{background:#a855f7;color:#fff;border:0;border-radius:9px;padding:10px 16px;font:700 13px Inter,sans-serif;cursor:pointer;margin-top:6px}';
   css+='#helloBar{display:flex;align-items:center;gap:16px;background:linear-gradient(90deg,rgba(168,85,247,.14),#121118);border:1px solid #3b2a5a;border-radius:14px;padding:14px 18px;margin:0 0 14px;font:13.5px/1.6 Inter,sans-serif;color:#e5e3f0}#helloBar div{flex:1}#helloBar span{display:block;color:#cfcbe6}#helloBar small{display:block;color:#8e8ab0;margin-top:4px}#helloBar button{background:#a855f7;color:#fff;border:0;border-radius:9px;padding:9px 16px;font:700 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}';
@@ -14403,6 +14408,7 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
     o.innerHTML='<div class="ac-w"><div class="ac-top"><h2>Accounts</h2><small>only admins see this · '+A.users.length+' account'+(A.users.length===1?'':'s')+'</small><button class="ac-new" data-accnew>+ New account</button><button class="ac-x" data-accclose>Close</button></div>'+
       (A.err?'<div class="ac-msg bad">'+e_(A.err)+'</div>':A.msg?'<div class="ac-msg ok">'+e_(A.msg)+'</div>':'')+pw+nb+
       '<div class="ac-card"><table><tr><th>USER</th><th>ROLE</th>'+(hasSp()?'<th>TEAM</th>':'')+'<th>LAST CONNECTED</th><th>LAST SESSION</th><th>THIS WEEK</th><th></th></tr>'+(A.users.length?A.users.map(row).join(''):'<tr><td colspan="'+(hasSp()?7:6)+'" style="color:#8e8ab0">'+(A.busy?'Loading…':'No accounts')+'</td></tr>')+'</table></div>'+
+      (window.__esp&&window.__esp()?'<div class="ac-box ac-tn"><h3>Team names</h3><p>Only accounts in more than one team see these names.</p><div class="tnr">'+(window.__espList?window.__espList():[]).map(function(n){return '<label class="f"><span>TEAM '+n+'</span><input data-acctn="'+n+'" value="'+e_(window.__espNameRaw(n))+'" placeholder="Team '+n+'" maxlength="40" autocomplete="off" spellcheck="false"></label>'}).join('')+'<button class="ok2" data-acctnsave>Save names</button></div></div>':'')+
       (A.old&&A.old.length?'<div class="ac-box" style="max-width:none;margin:16px 0 0"><h3>Accounts of the old sign-in · '+A.old.length+'</h3><p>They do not work any more. Create the ones you still need: each gets a new password.</p><div class="acts" style="justify-content:flex-start">'+A.old.map(function(x){return '<button class="btn" data-accold="'+e_(x.name)+'" data-accoldrole="'+e_(x.role)+'">+ '+e_(x.name)+' <small style="display:inline;color:#8e8ab0">'+e_(x.role)+'</small></button>'}).join('')+'</div></div>':'')+
       '<p class="ac-note">'+(hasSp()?'Each account sees only the Draft prep, notes, VOD reviews, Global bans and Reports of its team. Drafts saved before teams were split are seen by every team. ':'Everyone sees the whole page. ')+'Viewers only look: no Draft, Draft prep, Next match, VOD review or Data check, and nothing they do is saved. Only admins see Accounts. Times are in your time zone. A minute counts when the page is open and used.</p></div>';
     var n=o.querySelector('[data-accnewname]');if(n)n.focus()}
@@ -14416,6 +14422,12 @@ html body table.typet .tchip:not(#_){display:inline-flex;align-items:center;gap:
   window.accOpen=function(){A.msg='';A.err='';A.pw=null;A.ask=null;A.newOpen=false;ov().classList.add('on');document.body.style.overflow='hidden';load()};
   var close=function(){ov().classList.remove('on');document.body.style.overflow=''};
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&document.getElementById('accOv')&&ov().classList.contains('on'))close();if(ev.key==='Enter'&&ev.target.matches&&ev.target.matches('[data-accnewname]')){var b=document.querySelector('[data-acccreate]');if(b)b.click()}});
+  // team names (step 44): saved in Supabase, never in the page code
+  document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('#accOv [data-acctnsave]');if(!t)return;ev.preventDefault();
+    var L=[].slice.call(document.querySelectorAll('#accOv [data-acctn]')).map(function(i){return {space:+i.dataset.acctn,name:i.value.trim().slice(0,40)}}).filter(function(x){return x.name!==window.__espNameRaw(x.space)});
+    if(!L.length){A.msg='Nothing changed.';paint();return}
+    var run=function(k){if(k>=L.length){A.msg='Team names saved.';load();return}window.__accCall('acc_teamname',L[k]).then(function(o){if(o&&o.ok){window.__espNameSet(L[k].space,L[k].name);run(k+1)}else{A.msg='';A.err=errTxt(o);paint()}}).catch(function(){A.msg='';A.err=errTxt(null);paint()})};
+    A.err='';A.msg='Saving…';paint();run(0)});
   document.addEventListener('change',function(ev){var t=ev.target;if(t.matches&&t.matches('#accOv [data-accsp]')){var nm=t.dataset.accsp,sp=t.value.split(',').map(Number);act('acc_spaces',{name:nm,spaces:sp},function(){A.msg=nm+' is now in '+(sp.length>2?'all teams':sp.map(EN).join(' + '))});return}
     if(t.matches&&t.matches('[data-accnewrole]')){var sb=document.querySelector('[data-accspbox]');if(sb)sb.style.display=t.value==='Viewer'?'none':'';return}
     if(!t.matches||!t.matches('[data-accrole]'))return;var name=t.dataset.accrole,role=t.value;act('acc_role',{name:name,role:role},function(){A.msg=name+' is now '+role})});
