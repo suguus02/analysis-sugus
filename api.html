@@ -5410,8 +5410,8 @@ function datesTab(){
     return `<tr class="mx-tr${op?' on':''}${e.tour?' tour':''}" data-mxo="${i}"><td class="mx-time">${mxHM(e.t0)}–${mxHM(e.t1)}${e.tour?'<em class="tb">T</em>':''}</td><td class="mx-ta">${e.a?`${logo(e.a,'l28')}<b>${esc(e.a)}</b>`:`<span class="mx-pp">${(e.ap&&e.ap.size)?ppH([...e.ap].slice(0,3)):'Rival'}</span>`}${mxStBtn(i,'a')}</td>
       <td class="mx-sc"><b class="${e.w>e.l?'w':e.w<e.l?'l':''}">${e.w}</b>–<b class="${e.l>e.w?'w':e.l<e.w?'l':''}">${e.l}</b></td><td class="mx-tb">${tn(e)}${mxStBtn(i,'b')}</td><td class="num">${e.sets.filter(x=>!x.m.s).length}</td><td class="mx-mds">${modes}</td><td class="mx-cc">↗</td></tr>
 `}).join('');
-  const di=dates.findIndex(x=>x.d===dateSel),dOld=dates[di+1],dNew=dates[di-1];
-  const arr=(x,c,t)=>`<button type="button" class="mxday" data-mxday="${x?x.d:''}"${x?'':' disabled'} title="${x?t+' · '+fmtDate(x.d):'No more days with matches'}">${c}</button>`;
+  const di=dates.findIndex(x=>x.d===dateSel),dOld=mxDayNext(dates,di,1,team),dNew=mxDayNext(dates,di,-1,team);
+  const arr=(x,c,t)=>`<button type="button" class="mxday" data-mxday="${x?x.d:''}"${x?'':' disabled'} title="${x?t+' · '+fmtDate(x.d):'No more days with matches'+(team?' of '+(isTr?'this trio':esc(team)):'')}">${c}</button>`;
   // rev280: selector bar (day · team · score · rival) like the Results sheet; the chosen match is shown on the page (same design as the old window)
   const mk=e=>(e.a||(e.at||[]).join(','))+'|'+(e.b||(e.bt||[]).join(','))+'|'+e.t0;
   if(team||mxSelK)msNone=false;
@@ -5940,6 +5940,13 @@ function msIndex(){const k=ds.matches.length+'|'+(ds.matches[0]&&ds.matches[0].i
     // rev403: a match that has just started (only 1 game of its set so far) still makes the day and the team choosable; it is not counted as a set
     for(const [x,y] of [[m.a,m.b],[m.b,m.a]]){if(!T.has(x))continue;const D=V[m.d]||(V[m.d]={}),e=D[x]||(D[x]={n:0,riv:{}});if(!m.s&&!FN.has(m))e.n++;e.riv[T.has(y)?y:'']=1}}
   _msK=k;_msV=V;return V}
+// 24 Dec 2026 (Hugo): with a team or a trio chosen, the arrows of the date only stop at the days it played (dates = newest first; st 1 = older, -1 = newer)
+let _tdK='',_tdV=null;
+function mxTrioDays(trio){const k=_msK+'|'+trio;if(_tdK===k&&_tdV)return _tdV;const S=new Set();
+  for(const m of ds.matches.concat(ds.fun||[]))if((!MSEV||m.evn===MSEV)&&!S.has(m.d)&&(mxTrioKey(m.ta)===trio||mxTrioKey(m.tb)===trio))S.add(m.d);
+  _tdK=k;_tdV=S;return S}
+function mxDayNext(dates,i,st,team){if(!team)return dates[i+st];const IX=msIndex(),T=String(team).startsWith('trio:')?mxTrioDays(team):null;
+  for(let j=i+st;j>=0&&j<dates.length;j+=st){const d=dates[j].d;if((T?T.has(d):IX[d]&&IX[d][team])&&mxMatches(d,team).length)return dates[j]}return undefined}
 function setDraftIdx(){const A=drAll(),k=A.length+'|'+DRV;if(_sdK===k)return _sdI;const id={},by={};
   for(const d of A){if(String(d.id).startsWith('set:'))id[d.id]=d;else{const q=d.date+'|'+mkey(d.map||'');(by[q]=by[q]||[]).push(d)}}
   _sdK=k;_sdI={id,by};return _sdI}
