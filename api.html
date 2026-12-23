@@ -7369,7 +7369,7 @@ function nmHTML(){
   // win probability (Team Predictor model)
   const wp=wpTeamProb(us,R),wpv=wp==null?null:Math.round(100*wp);
   // head to head and quick facts
-  const h2h=nmMatches(us).filter(z=>z.opp===R),hw=h2h.filter(z=>z.w>z.l).length;
+  const h2h=nmH2HTot(us,R);
   const all=nmSets(R),last=all.length?all.map(x=>x.m.d).sort().slice(-1)[0]:'',from21=last?addDays(last,-21):'',rec=nmSets(R,from21),rw=rec.reduce((a,x)=>a+x.win,0);
   const BM=nmByMode(R),modes=Object.keys(BM).filter(k=>k!=='?'&&BM[k].n>=4).sort((a,b)=>BM[b].w/BM[b].n-BM[a].w/BM[a].n);
   const bestM=modes[0],worstM=modes[modes.length-1];
@@ -7407,7 +7407,7 @@ function nmHTML(){
       <div class="vs"><input type="datetime-local" data-nmf="when" value="${esc(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(o.when||'')?o.when:'')}"> · we are <button type="button" data-nmseed class="nmseed${o.seed?' on':''}">${o.seed==='L'?'Lower seed':o.seed==='H'?'Higher seed':'Seed ?'}</button></div>
       <div class="pl">WIN PROBABILITY</div>${wpv==null?'<div class="nmmut">not enough data</div>':`<div class="nmprob"><i style="width:${wpv}%"></i></div><div class="pp"><b style="color:${nmCol(wpv)}">${wpv}%</b><span>${100-wpv}%</span></div>`}</div>
     <div class="nmt r">${logo(R,'nmlg')}<div><h2>${esc(R)}</h2>${thLine(R)}${trioHTML(trioSets(R))}${thForm(R)}</div></div></div>
-  <div class="nmkp">${kp('HEAD TO HEAD',h2h.length?`${hw} – ${h2h.length-hw}`:'–','matches in the period')}${kp('THEIR SET WR',nmP(rw,rec.length),`last 3 weeks · ${rec.length} sets`)}
+  <div class="nmkp">${kp('HEAD TO HEAD',h2h.sets?`${h2h.sw} – ${h2h.sl}`:h2h.w+h2h.l?`${h2h.w} – ${h2h.l}`:'–',h2h.sets?'sets in the period':'matches in the period')}${kp('THEIR SET WR',nmP(rw,rec.length),`last 3 weeks · ${rec.length} sets`)}
     ${kp('THEIR BEST MODE',bestM?esc(bestM):'–',bestM?`${nmP(BM[bestM].w,BM[bestM].n)} · ${BM[bestM].n} sets`:'')}${kp('THEIR WEAKEST MODE',worstM&&worstM!==bestM?esc(worstM):'–',worstM&&worstM!==bestM?`${nmP(BM[worstM].w,BM[worstM].n)} · ${BM[worstM].n} sets`:'')}
     ${kp('SETS IN THE PERIOD',String(all.length),'theirs · all types in the filter')}</div></div>
   ${nmH2HHTML(us,R)}
@@ -12134,6 +12134,8 @@ function brxPlayers(team,PS){const P=PS.filter(p=>(p.list||[]).length);if(!P.len
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-brxpl]');if(!b||!BRX.ps)return;BRX.pl=b.dataset.brxpl;const box=b.closest('[data-brx]');if(box)box.outerHTML=brxPlayers(BRX.ps.team,BRX.ps.PS)});
 
 // ---- Next match: direct results map by map
+// head to head of two teams: matches won, or the sets when nobody won a match (a 5 – 5 day is nobody's)
+function nmH2HTot(us,R){const mt=nmMatches(us).filter(z=>z.opp===R),S=nmSets(us).filter(x=>x.opp===R),sw=S.reduce((a,x)=>a+x.win,0),w=mt.filter(z=>z.w>z.l).length,l=mt.filter(z=>z.w<z.l).length;return {w,l,sw,sl:S.length-sw,sets:!(w+l)&&S.length>0}}
 function nmH2H(us,R){const o={};nmSets(us).forEach(x=>{if(x.opp!==R)return;const e=o[x.m.m]||(o[x.m.m]={m:x.m.m,w:0,l:0});e.w+=x.win;e.l+=1-x.win});return Object.values(o).sort((a,b)=>b.w+b.l-a.w-a.l||(a.m<b.m?-1:1))}
 const mhsScore=(a,b)=>a+b?`<span class="hbm-s"><b class="${a>b?'g':a<b?'r':''}">${a}</b> – <b class="${b>a?'g':b<a?'r':''}">${b}</b></span>`:'<span class="hbm-s">–</span>';
 const mhsIc=m=>{const u=IMGS['mode'+mkey(modeOfMap(m)||'')];return u?`<img src="${u}" alt="">`:''};
@@ -12147,8 +12149,7 @@ const mhsBg=(html,cls)=>{const m=/src="([^"]+)"/.exec(html||'');return `<span cl
 function mhsMaps(us,R,o){const H=nmH2H(us,R),plan=[...new Set(nmSetsOf(o).map(s=>s.m).filter(Boolean))];if(plan.length)return plan;
   const rot=new Set([].concat(...(MODELIST||[]).map(x=>x[1]))),MT=nmByMap(R),L=H.map(e=>e.m).filter(m=>rot.has(m)).slice(0,7);
   for(const m of [...rot].sort((a,b)=>((MT[b]||{}).n||0)-((MT[a]||{}).n||0))){if(L.length>=6)break;if(!L.includes(m))L.push(m)}return L}
-function mhsHTML(us,R){const o=nmObj(),H={};nmH2H(us,R).forEach(e=>H[e.m]=e);const ME=nmByMap(us),MT=nmByMap(R),S=nmSets(R),mt=nmMatches(us).filter(z=>z.opp===R),mw=mt.filter(z=>z.w>z.l).length,ml=mt.filter(z=>z.w<z.l).length;
-  const sw=Object.values(H).reduce((a,e)=>a+e.w,0),sl=Object.values(H).reduce((a,e)=>a+e.l,0);
+function mhsHTML(us,R){const o=nmObj(),H={};nmH2H(us,R).forEach(e=>H[e.m]=e);const ME=nmByMap(us),MT=nmByMap(R),S=nmSets(R),T=nmH2HTot(us,R);
   const wr=e=>e&&e.n?`${nmP(e.w,e.n)}<small>${plural(e.n,'set')}</small>`:'–',br=(b,t)=>`<span class="mhs-br">${bimg(b,'')}${t?`<i>${t}</i>`:''}</span>`;
   const rows=mhsMaps(us,R,o).map(m=>{const h=H[m]||{w:0,l:0},st=p3Stats(m,R),top=Object.keys(st).sort((a,b)=>st[b].n-st[a].n).slice(0,3);
     return `<div class="mhs-r"><div class="mhs-m">${mhsBg(mimg(m,''),'mhs-mi')}<b>${mhsIc(m)}${esc(m)}</b></div><div>${mhsScore(h.w,h.l)}</div><div>${wr(ME[m])}</div><div>${wr(MT[m])}</div><div>${top.map(b=>br(b)).join('')||'–'}</div></div>`}).join('');
@@ -12159,7 +12160,7 @@ function mhsHTML(us,R){const o=nmObj(),H={};nmH2H(us,R).forEach(e=>H[e.m]=e);con
   const pls=Object.entries(PL).sort((a,b)=>b[1].n-a[1].n).slice(0,3).map(([nm,e])=>`<div class="mhs-x"><h4>${esc(nm)}</h4>${Object.entries(e.b).sort((a,b)=>b[1].n-a[1].n).slice(0,3).map(([b,f])=>`<div class="mhs-p">${br(b)}<span><b>${f.n}</b> ${f.n===1?'set':'sets'}</span>${nmP(f.w,f.n)}</div>`).join('')}</div>`).join('');
   const w=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(o.when||''),notes=String(o.notes||'').trim();
   return `<div class="mhs" id="tc-nmsheet"><div class="mhs-t"><b>ANALYSIS SUGUS</b><span>MATCH SHEET${w?` · ${esc(fmtDate(w[1]))} · ${w[2]}`:''} · BO${nmN(o)}</span></div>
-    <div class="mhs-h"><div>${mhsBg(logo(us,''),'mhs-lg')}<strong>${esc(us)}</strong></div><div><small>HEAD TO HEAD</small><p>${mhsScore(mw,ml)}</p><small>${sw+sl?`${sw} – ${sl} in sets`:'no sets in the period'}</small></div><div>${mhsBg(logo(R,''),'mhs-lg')}<strong>${esc(R)}</strong></div></div>
+    <div class="mhs-h"><div>${mhsBg(logo(us,''),'mhs-lg')}<strong>${esc(us)}</strong></div><div><small>HEAD TO HEAD</small><p>${T.sets?mhsScore(T.sw,T.sl):mhsScore(T.w,T.l)}</p><small>${T.sets?'in sets':T.sw+T.sl?`${T.sw} – ${T.sl} in sets`:'no sets in the period'}</small></div><div>${mhsBg(logo(R,''),'mhs-lg')}<strong>${esc(R)}</strong></div></div>
     <div class="mhs-x"><h3>Map by map</h3><div class="mhs-r hd"><div>MAP</div><div>HEAD TO HEAD</div><div>OUR WIN RATE</div><div>THEIR WIN RATE</div><div>THEY PLAY</div></div>${rows}</div>
     <div class="mhs-2"><div class="mhs-x"><h3>They ban most</h3><div class="mhs-l">${bans||'–'}</div></div><div class="mhs-x"><h3>Their best brawlers</h3><div class="mhs-l">${MY||'–'}</div></div></div>
     ${pls?`<h3>Their players</h3><div class="mhs-3">${pls}</div>`:''}${notes?`<div class="mhs-x"><h3>Staff notes</h3><p>${esc(notes).replace(/\n/g,'<br>')}</p></div>`:''}</div>`}
