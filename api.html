@@ -5209,7 +5209,7 @@ function dsCnt(name,team,map){const k=mkey(name),T=new Set(M.D.off);let n=0,w=0;
   return {n,w}}
 function dsStart(){dsInit();drRender()}
 // a new draft with the current settings (no drawing)
-function dsInit(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();DS.pend=new Set();DS.cell='';DS.busy=false;DS.phase='bans';const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
+function dsInit(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();DS.pend=new Set();DS.cell='';DS.busy=false;DS.phase='bans';DS.nbKey='';DS.nbNote='';DS.nbTag='';const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
   DS.d={picks:Array(6).fill(''),bans:{b:['','',''],r:['','','']},gb:{b:[],r:[]},coin:meFirst?'blue':'red',map:DS.map};DS.phase='bans';DS.myBans=[];DS.pre=[];DS.ag={};DS.log=[`Coin: ${esc(dbName(meFirst?'b':'r'))} has the 1st pick.`];DS.hist=[]}
 function dsBotMove(){const nx=dsNext();if(!nx||nx.who!=='bot'||DS.ctl==='me'){DS.busy=false;if(!nx)DS.phase='done';drRender();return}
   DS.busy=true;drRender();setTimeout(()=>{const p=dsBotPick();if(p){DS.d.picks[nx.n-1]=p.name;DS.log.push(`Pick ${nx.n} · ${esc(dsName(DS.opp))} picks <b>${esc(p.name)}</b> — ${esc(p.why)}.`)}dsBotMove()},450)}
@@ -12050,7 +12050,7 @@ function dsReviewSum(){const R=dsReview();if(!R)return '';
 // Left = blue = DS.me (always played by hand). Right = red = DS.opp, played by the bot or by hand (DS.ctl).
 // Every ban / pick box is chosen in the box itself: a popover with the best options for that box, a search and every brawler.
 // A chosen brawler stays "pending" (✕ removes it, ✓ confirms it); when a turn is confirmed the draft moves on (the bot plays its part).
-DS.ctl=store.get('tvt:dsctl')==='me'?'me':'bot';DS.pend=new Set();DS.cell='';DS.cq='';DS.cty='';
+DS.ctl=store.get('tvt:dsctl')==='me'?'me':'bot';DS.tabv=store.get('tvt:dstab')==='nb'?'nb':'board';DS.pend=new Set();DS.cell='';DS.cq='';DS.cty='';
 const dbManual=s=>s==='b'||DS.ctl==='me';
 const dbSideOf=n=>drPos(DS.d.coin)[0].includes(n)?'b':'r';
 const dbTeam=s=>s==='b'?DS.me:DS.opp;
@@ -12124,7 +12124,8 @@ function dbHTML(){
     ${seg('data-dsctl',[['me','Me'],['bot','Bot']],DS.ctl)}${DS.ctl==='bot'?seg('data-dsdiff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],DS.diff):''}
     ${team('r')}
     <button type="button" class="btn quiet db-ic" data-dsundo title="Undo"${d&&DS.hist.length&&!DS.busy?'':' disabled'}>↶</button><button type="button" class="btn quiet" data-dsstart title="Start the draft again">↺ New</button></div>`;
-  if(!d)return `<section class="panel db">${bar}<div class="db-empty">${DS.opp&&DS.opp===DS.me?'Choose two different teams.':`<button type="button" class="kx-dd db-map big" data-tdd="dsmap">Choose a map<i>▾</i></button>`}</div></section>`;
+  if(DS.tabv==='nb')return `<section class="panel db">${dbTabsHTML()}${nbHTML()}</section>`;
+  if(!d)return `<section class="panel db">${dbTabsHTML()}${bar}<div class="db-empty">${DS.opp&&DS.opp===DS.me?'Choose two different teams.':`<button type="button" class="kx-dd db-map big" data-tdd="dsmap">Choose a map<i>▾</i></button>`}</div></section>`;
   const sb=(s,i)=>{const slot='ban:'+s+':'+i,b=d.bans[s][i],pe=DS.pend.has(slot),ed=dbEditable(slot),hidden=s==='r'&&DS.ctl==='bot'&&DS.phase==='bans';
     if(b&&!hidden)return `<div class="db-c db-ban db-f${pe?' db-pe':''}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''} data-slot="${slot}">${bimg(b,'')}${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}</div>`;
     return `<div class="db-c db-ban${ed?' db-ed':''}${DS.cell===slot?' db-op':''}" data-slot="${slot}"${ed?` data-dbcell="${slot}" role="button" tabindex="0" aria-label="Ban ${i+1}"`:''}><span>${ed?'+':hidden&&DS.phase==='bans'?'?':''}</span><small>BAN ${i+1}</small></div>`};
@@ -12154,7 +12155,7 @@ function dbHTML(){
     return `<div class="kx-plan"><div class="kx-plt"><b>YOUR PLAN</b><small>${[DS.planT,DS.planM].filter(Boolean).map(esc).join(' · ')}</small></div>${DS.plan.map(b=>{const k=mkey(b),st=mine.has(k)?'ok':used[k]?'no':'';
       return `<div class="kx-plc ${st}">${st?bimg(b,''):`<button type="button" class="kx-plb" data-dsb="${esc(b)}" title="Put ${esc(b)} in your box"${T&&T.s==='b'?'':' disabled'}>${bimg(b,'')}</button>`}<div><b>${esc(b)}</b>${st==='ok'?'<small>✓ picked</small>':st==='no'?`<small>${used[k]==='BANNED'?'banned':'taken by the rival'}</small>`:''}</div></div>`}).join('')}<button type="button" class="kx-tg" data-kxplanx title="Remove the plan">✕</button></div>`})():'';
   const rv=DS.phase==='done'?`<div class="db-rv">${dsReviewHTML(true)}${dsReviewHTML(false)}</div>`:'';
-  return `<section class="panel db">${bar}${prep}${plan}<div class="db-wrap"><div class="db-board">${side('b')}${mid}${side('r')}</div>${dbPopHTML(MS)}</div>${rv}</section>`}
+  return `<section class="panel db">${dbTabsHTML()}${bar}${prep}${plan}<div class="db-wrap"><div class="db-board">${side('b')}${mid}${side('r')}</div>${dbPopHTML(MS)}</div>${DS.phase==='done'?dsAnHTML():''}${rv}</section>`}
 // the popover sits under its box (above it when there is no room below)
 function dbPlacePop(){const p=document.querySelector('#drmain .db-pop');if(!p)return;const c=document.querySelector(`#drmain [data-slot="${p.dataset.dbfor}"]`),w=p.parentElement;if(!c||!w)return;
   const cr=c.getBoundingClientRect(),wr=w.getBoundingClientRect(),pw=p.offsetWidth;let x=cr.left-wr.left+cr.width/2-pw/2;x=Math.max(0,Math.min(x,wr.width-pw));
@@ -12483,8 +12484,10 @@ function mpPages(us,R){const o=nmObj(),D=mpData(us,R),pick=nmSetsOf(o).map((s,i)
   const d=(ds.matches||[]).map(m=>m.d).sort(),per=d.length?mpDay(d[0])+' to '+mpDay(d[d.length-1]):'',P=[mpCover(us,R,o,S)];if(D.T.length)P.push(mpRival(D,per),mpPlayers(D,per),mpDraft(D,per),mpLately(D,per));P.push(mpSets(D,o,S,num));
   for(const s of S)P.push(mpBoth(s,D),mpWatch(s,D),...mpPlan(s,D));return P}
 // ---- hidden frame with the pages
-async function mpFrame(us,R){const old=document.getElementById('mpFrame');if(old)old.remove();const f=document.createElement('iframe');f.id='mpFrame';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.cssText='position:absolute;left:-5000px;top:0;width:1600px;height:900px;border:0;visibility:hidden';document.body.appendChild(f);
-  const d=f.contentDocument;d.open();d.write(`<!doctype html><base href="${esc(document.baseURI)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"><style>${MPCSS}</style><body>${mpPages(us,R).join('')}</body>`);d.close();
+// the Draft notebook (33-draft-cuaderno.js) makes its pages with the same frame: mpFrameOf(pages, extra CSS)
+const mpFrame=(us,R)=>mpFrameOf(mpPages(us,R).join(''),'');
+async function mpFrameOf(pages,css){const old=document.getElementById('mpFrame');if(old)old.remove();const f=document.createElement('iframe');f.id='mpFrame';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.style.cssText='position:absolute;left:-5000px;top:0;width:1600px;height:900px;border:0;visibility:hidden';document.body.appendChild(f);
+  const d=f.contentDocument;d.open();d.write(`<!doctype html><base href="${esc(document.baseURI)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"><style>${MPCSS}${css||''}</style><body>${pages}</body>`);d.close();
   const lim=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
   await lim(new Promise(r=>{const l=d.querySelector('link');if(!l||l.sheet)return r();l.onload=l.onerror=r}),4000);await lim(Promise.all([400,600,700].map(w=>d.fonts.load(w+" 20px 'IBM Plex Sans'").catch(()=>0))),5000);
   await lim(Promise.all([...d.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r}))),12000);return f}
@@ -12527,6 +12530,163 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'.'+k;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
   catch(x){console.error('match plan',x);err='Could not create it, try again'}
   finally{if(f)f.remove();MP.busy=false;b.disabled=false;b.textContent=err||t0;if(err)setTimeout(()=>{b.textContent=t0},3500)}});
+// ===== Draft: analysis at the end of a draft + Notebook of saved drafts (Hugo, 23 Dec 2026, sketch approved) =====
+// The analysis is made only from what the page already computes for the board: the win chance (dsProb) with the picks made up to each
+// step, the review of every pick (dsReview: its place in the suggestions and the better free options) and the real sets of the
+// period (dsCnt: how often a team played a brawler on this map and how many it won). Nothing is guessed: each sentence names its numbers.
+// Saved drafts go to the same table as Draft prep under the key "nb|<id>" (each team space keeps its own, SQL step 46 only adds delete).
+const NB={sel:'',fm:'',fr:'',ft:'',del:'',busy:false,k:'',v:null};
+const NB_TAG=[['repeat','To repeat'],['mistake','Mistake'],['idea','Idea for the match']];
+const NB_TAGF=[['','All'],['repeat','To repeat'],['mistake','Mistakes'],['idea','Ideas']];
+const nbDot=s=>String(s||'').replace(/ · /g,' | ');
+const nbPc=p=>Math.round(100*p);
+// win chance of the blue side with only the first k picks on the board
+function nbChanceAt(k,swap){const d=DS.d,keep=DS.d;DS.d=Object.assign({},d,{picks:d.picks.map((x,i)=>i<k?(swap&&swap[i+1]!=null?swap[i+1]:x):'')});try{return dsProb().p}finally{DS.d=keep}}
+function nbFact(team,b){const q=dsCnt(b,team,DS.map);return q}
+// ---- the analysis of the finished draft on the board
+function dsAnalysis(){const d=DS.d;if(!d||DS.phase!=='done'||d.picks.some(b=>!b))return null;
+  const key=[DS.me,DS.opp,DS.map,d.coin,d.picks.join(),JSON.stringify(d.bans),flt2.from,flt2.to,flt2.type,ds.matches.length].join('|');if(NB.k===key)return NB.v;
+  const R=dsReview(),pos=drPos(d.coin),blue=new Set(pos[0]),me=dbName('b'),op=dbName('r'),opT=DS.opp||'',meT=DS.me||'',E=esc,map=E(DS.map);
+  const who=t=>t?E(t):'the listed teams';
+  // 1) win chance step by step
+  const G=[[1],[2,3],[4,5],[6]],base=nbChanceAt(0);let prev=nbPc(base);
+  const steps=[{l:'Before the draft',p:prev,dl:0,s:''}];
+  for(const g of G){const p=nbPc(nbChanceAt(g[g.length-1])),s=blue.has(g[0])?'b':'r';steps.push({l:'Pick '+g.join('–'),p,dl:p-prev,s,b:g.map(n=>d.picks[n-1])});prev=p}
+  const fin=prev,st0=steps[0].p;
+  const ours=steps.filter(x=>x.s==='b'),theirs=steps.filter(x=>x.s==='r');
+  const up=ours.slice().sort((a,b)=>b.dl-a.dl)[0],down=theirs.slice().sort((a,b)=>a.dl-b.dl)[0];
+  const sum=`${E(me)} finished at <b>${fin}%</b>, ${fin===st0?'the same as':Math.abs(fin-st0)+(Math.abs(fin-st0)===1?' point':' points')+(fin>st0?' above':' below')} where the draft started.`+
+    (up&&up.dl>0?` The best step was ${up.l.toLowerCase()} (+${up.dl}).`:'')+(down&&down.dl<0?` ${E(op)} took the most at ${down.l.toLowerCase()} (${down.dl}).`:'');
+  // team types, as facts
+  const ty=L=>{const c={};L.forEach(b=>{const t=typeOf(b);c[t]=(c[t]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([t,n])=>(n>1?n+' ':'')+t.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase())).join(', ')};
+  const comp={b:ty(pos[0].map(n=>d.picks[n-1])),r:ty(pos[1].map(n=>d.picks[n-1]))};
+  // 2) key moments
+  const M=[];
+  const bp=R?R.L.filter(x=>x.me):[];
+  let W;const worstOf=()=>{if(W!==undefined)return W;W=null;for(const x of bp){if(x.st!=='better'||!x.alt.length)continue;const a=x.alt[0],sw={};sw[x.n]=a.name;
+    const p0=nbPc(nbChanceAt(x.n)),p1=nbPc(nbChanceAt(x.n,sw)),g=p1-p0;if(g>0&&(!W||g>W.g))W={x,a,p0,p1,g}}return W};
+  // the costliest pick is said once: as COULD BE BETTER, not also as the best move
+  if(up&&up.dl>0&&!(worstOf()&&up.b.includes(worstOf().x.b))){const x=bp.find(y=>up.b.includes(y.b)&&y.own)||null,why=x?dsWhy(x.own,null,DS.me,DS.opp):'';
+    M.push({k:'g',t:'BEST MOVE',b:up.b[0],h:`<b>${up.l} ${up.b.map(E).join(' + ')}</b> moved your win chance from ${up.p-up.dl}% to ${up.p}%.${why?' '+why+'.':''}`})}
+  if(down&&down.dl<0){const F=down.b.map(b=>({b,q:nbFact(opT,b)})).sort((a,b)=>b.q.n-a.q.n)[0],q=F.q;
+    M.push({k:'r',t:'BIGGEST LOSS',b:F.b,h:`<b>${down.l}: ${E(op)} took ${down.b.map(E).join(' + ')}</b> and your win chance went from ${down.p-down.dl}% to ${down.p}%.`+
+      (q.n?` ${who(opT)} played ${E(F.b)} in ${plural(q.n,'set')} on ${map} and won ${q.w}.`:'')})}
+  // the costliest of your picks against the best free option at that moment
+  const worst=worstOf();
+  if(worst){const own=nbFact(meT,worst.x.b);
+    M.push({k:'a',t:'COULD BE BETTER',b:worst.x.b,h:`<b>Pick ${worst.x.n} ${E(worst.x.b)}</b>: ${E(worst.a.name)} was still free and gave ${worst.p1}% instead of ${worst.p0}%.`+
+      (meT?` ${E(worst.x.b)} has ${plural(own.n,'set')} for ${E(meT)} on ${map}.`:'')})}
+  // bans
+  const bb=d.bans.b.filter(Boolean).map(b=>({b,q:nbFact(opT,b)})).sort((a,b)=>b.q.n-a.q.n);
+  if(bb.length&&bb[0].q.n)M.push({k:'g',t:'GOOD BAN',b:bb[0].b,h:`<b>Your ban ${E(bb[0].b)}</b> took away a brawler ${who(opT)} played in ${plural(bb[0].q.n,'set')} on ${map} (${bb[0].q.w} won).`});
+  else if(bb.length&&opT)M.push({k:'a',t:'BANS',b:bb[0].b,h:`None of your bans is a brawler ${E(opT)} played on ${map} in this period.`});
+  // 3) what to learn (at most 3, the most useful first)
+  const Lr=[];
+  const taken=new Set(d.picks.concat(d.bans.b,d.bans.r).filter(Boolean).map(mkey));
+  const strong=pos[1].map(n=>d.picks[n-1]).map(b=>({b,q:nbFact(opT,b)})).filter(x=>x.q.n>=3&&x.q.w/x.q.n>=.55).sort((a,b)=>b.q.n-a.q.n)[0];
+  if(strong)Lr.push(`Against ${who(opT)} on ${map}, ${E(strong.b)} is a ban to think about: ${plural(strong.q.n,'set')} here, ${strong.q.w} won.`);
+  else if(opT&&bb.length&&!bb[0].q.n){const top=drNames().map(b=>({b,q:nbFact(opT,b)})).filter(x=>x.q.n>=2).sort((a,b)=>b.q.n-a.q.n).slice(0,3);
+    if(top.length)Lr.push(`${E(opT)} plays most on ${map}: ${top.map(x=>`${E(x.b)} (${x.q.n})`).join(', ')}. Your bans did not touch any of them.`)}
+  if(worst)Lr.push(`At pick ${worst.x.n}, look at ${E(worst.a.name)} before ${E(worst.x.b)} with a board like this one (${worst.p1}% against ${worst.p0}%).`);
+  if(meT){const few=pos[0].map(n=>d.picks[n-1]).map(b=>({b,q:nbFact(meT,b)})).filter(x=>x.q.n<=1);
+    if(few.length)Lr.push(`${few.map(x=>E(x.b)).join(' and ')} ${few.length>1?'have':'has'} ${few.length>1?'at most 1 set':plural(few[0].q.n,'set')} for ${E(meT)} on ${map}, so ${few.length>1?'their':'its'} numbers come from other teams.`)}
+  if(R&&R.me===3&&!worst)Lr.push('All your picks were among the 3 best options at their moment.');
+  const out={steps,fin,base:st0,sum,comp,M:M.slice(0,4).map(m=>Object.assign(m,{h:nbDot(m.h)})),L:Lr.slice(0,3).map(nbDot),rev:R?{me:R.me,bot:R.bot}:null};
+  NB.k=key;return NB.v=out}
+// ---- drawing (board and notebook use the same pieces)
+function nbStepsHTML(A,me){return A.steps.map(x=>`<div class="nb-st"><span>${esc(x.l)}</span><div class="nb-bar"><i style="width:${x.p}%"></i></div><b>${x.p}%</b><em class="${x.dl>0?'up':x.dl<0?'dn':''}">${x.dl>0?'+'+x.dl:x.dl<0?'−'+(-x.dl):''}</em></div>`).join('')}
+function nbMomHTML(A){return A.M.length?A.M.map(m=>`<div class="nb-m">${bimg(m.b,'')}<div><span class="nb-tg ${m.k}">${m.t}</span><p>${m.h}</p></div></div>`).join(''):'<p class="nb-0">No step changed the win chance much.</p>'}
+function nbLearnHTML(A){return A.L.length?`<ol class="nb-l">${A.L.map(t=>`<li>${t}</li>`).join('')}</ol>`:'<p class="nb-0">Nothing stands out in this draft.</p>'}
+function nbTagsHTML(cur,at){return `<div class="nb-tags">${NB_TAG.map(([k,l])=>`<button type="button" ${at}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</div>`}
+function dsAnHTML(){const A=dsAnalysis();if(!A)return '';const saved=DS.nbKey&&PP.data[DS.nbKey];
+  return `<div class="nb-an"><div class="nb-h"><h3>Draft analysis</h3><button type="button" class="btn quiet" data-nbpdf="board">⬇ PDF</button>
+    <button type="button" class="btn${saved?' quiet':''}" data-nbsave${saved?' disabled':''}>${saved?'✓ In the notebook':'Save to notebook'}</button></div>
+    <div class="nb-g"><div class="nb-box"><p class="nb-t">Win chance for ${esc(dbName('b'))}, step by step</p>${nbStepsHTML(A)}<p class="nb-sum">${A.sum}</p>
+      <p class="nb-cp"><span class="b">${esc(dbName('b'))}</span> ${esc(A.comp.b)}<br><span class="r">${esc(dbName('r'))}</span> ${esc(A.comp.r)}</p></div>
+    <div class="nb-box"><p class="nb-t">Key moments</p>${nbMomHTML(A)}</div>
+    <div class="nb-box"><p class="nb-t">What to learn</p>${nbLearnHTML(A)}<p class="nb-t" style="margin-top:14px">Your note</p>
+      <textarea class="nb-note" data-nbnote="board" rows="3" maxlength="2000">${esc(DS.nbNote||'')}</textarea>${nbTagsHTML(DS.nbTag||'','data-nbtag')}</div></div></div>`}
+// ---- saved drafts
+const nbAll=()=>Object.keys(PP.data).filter(k=>k.startsWith('nb|')&&PP.data[k]&&PP.data[k].obj&&PP.data[k].obj.v).map(k=>Object.assign({k},PP.data[k].obj)).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+const nbList=()=>nbAll().filter(o=>(!NB.fm||o.map===NB.fm)&&(!NB.fr||(o.opp||'')===NB.fr)&&(!NB.ft||o.tag===NB.ft));
+const nbDay=iso=>{const t=new Date(iso);return isNaN(t)?'':t.getDate()+' '+MON[t.getMonth()]};
+const nbWhen=iso=>{const t=new Date(iso);return isNaN(t)?'':nbDay(iso)+', '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')};
+function nbEntry(){const d=DS.d,A=dsAnalysis();if(!A)return null;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  return {v:1,id,at:new Date().toISOString(),me:DS.me||'',opp:DS.opp||'',map:DS.map,coin:d.coin,ctl:DS.ctl,diff:DS.diff,bans:{b:d.bans.b.slice(),r:d.bans.r.slice()},picks:d.picks.slice(),
+    nm:{b:dbName('b'),r:dbName('r')},A,note:DS.nbNote||'',tag:DS.nbTag||''}}
+function nbSave(){if(isVw())return;const o=nbEntry();if(!o)return;const k='nb|'+o.id;PP.data[k]={obj:o,upd:'',by:'',fresh:1};DS.nbKey=k;ppTouch(k);drRender()}
+function nbEdit(k,f){const d=PP.data[k];if(!d||!d.obj||isVw())return;f(d.obj);ppTouch(k)}
+async function nbDelete(k){if(isVw())return;let ok=true;
+  try{if(pgOn()&&await pgEn('prep')){const j=await pgRpc('prep_borrar',{p_clave:k});ok=!!(j&&j.ok!==false)}}catch(e){ok=false}
+  if(!ok){NB.msg='Could not delete it (SQL step 46 is needed)';drRender();return}
+  delete PP.data[k];try{const L=JSON.parse(store.get('tvt:pplocal')||'{}');delete L[k];store.set('tvt:pplocal',JSON.stringify(L))}catch(e){}
+  if(DS.nbKey===k)DS.nbKey='';if(NB.sel===k)NB.sel='';NB.del='';NB.msg='';drRender()}
+function nbOpen(k){const o=(PP.data[k]||{}).obj;if(!o)return;DS.me=o.me;DS.opp=o.opp;DS.map=o.map;DS.ctl=o.ctl||'bot';if(o.diff)DS.diff=o.diff;DS.first=o.coin==='blue'?'me':'bot';
+  DS.d={picks:o.picks.slice(),bans:{b:o.bans.b.slice(),r:o.bans.r.slice()},gb:{b:[],r:[]},coin:o.coin,map:o.map};DS.phase='done';DS.pend=new Set();DS.cell='';DS.busy=false;DS.hist=[];DS.log=[];DS.plan=null;
+  DS.nbKey=k;DS.nbNote=o.note||'';DS.nbTag=o.tag||'';DS.tabv='board';try{store.set('tvt:dstab','board')}catch(e){}drRender()}
+function nbMini(o){const pos=drPos(o.coin),L=pos[0].slice().sort((a,b)=>a-b).map(n=>o.picks[n-1]),R=pos[1].slice().sort((a,b)=>a-b).map(n=>o.picks[n-1]),A=o.A||{fin:50};
+  return `<div class="nb-mini"><div class="sd">${o.bans.b.map(b=>b?bimg(b,'nb-bn'):'').join('')}${L.map(b=>bimg(b,'')).join('')}</div><div class="pc"><em>${A.fin}%</em><i>${100-A.fin}%</i></div><div class="sd r">${R.map(b=>bimg(b,'')).join('')}${o.bans.r.map(b=>b?bimg(b,'nb-bn'):'').join('')}</div></div>`}
+function nbHTML(){if(PP.st===0||(PP.st===3&&Date.now()-PP.at>60000))ppLoad(true).then(()=>{if(view==='draft'&&DS.tabv==='nb')drRender()});
+  const all=nbAll(),L=nbList();if(NB.sel&&!L.some(o=>o.k===NB.sel))NB.sel='';if(!NB.sel&&L.length)NB.sel=L[0].k;
+  const maps=[...new Set(all.map(o=>o.map))].sort(),rivs=[...new Set(all.map(o=>o.opp||''))].sort();
+  const sel=(at,cur,first,L2)=>`<select class="nb-sel" ${at}><option value="">${first}</option>${L2.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v||'Meta bot')}</option>`).join('')}</select>`;
+  const filt=`<div class="nb-f">${sel('data-nbfm',NB.fm,'All maps',maps)}${sel('data-nbfr',NB.fr,'All rivals',rivs)}<span class="db-seg">${NB_TAGF.map(([k,l])=>`<button type="button" data-nbft="${k}" aria-pressed="${NB.ft===k}">${l}</button>`).join('')}</span><span class="nb-n">${plural(L.length,'draft')}</span></div>`;
+  if(!all.length)return `<div class="nb-v"><div class="nb-box nb-e">${PP.st===1?'Loading…':'No drafts in the notebook yet'}</div></div>`;
+  const tag=k=>(NB_TAG.find(x=>x[0]===k)||[])[1]||'';
+  const rows=L.map(o=>{const pos=drPos(o.coin),p=o.A&&o.A.fin!=null?o.A.fin:null;
+    return `<tr class="${o.k===NB.sel?'on':''}" data-nbsel="${esc(o.k)}" tabindex="0"><td>${nbDay(o.at)}</td><td class="nb-nm"><span class="nb-mp">${mimg(o.map,'')}${esc(o.map)}</span></td><td class="nb-nm"><span class="nb-tm">${o.opp?logo(o.opp,''):''}${esc(o.opp||(o.nm&&o.nm.r)||'Meta bot')}</span></td>
+      <td><span class="nb-pk b">${pos[0].map(n=>bimg(o.picks[n-1],'')).join('')}</span></td><td><span class="nb-pk r">${pos[1].map(n=>bimg(o.picks[n-1],'')).join('')}</span></td>
+      <td>${p==null?'':`<b style="color:${p>=50?'#4ade80':'#f87171'}">${p}%</b>`}</td><td>${o.A&&o.A.rev?`${o.A.rev.me} – ${o.A.rev.bot}`:''}</td><td>${o.tag?`<span class="nb-tgs">${tag(o.tag)}</span>`:''}</td></tr>`}).join('');
+  const o=L.find(x=>x.k===NB.sel),A=o&&o.A;
+  const right=o?`<div class="nb-box nb-o"><h3>${esc((o.nm&&o.nm.b)||o.me||'Blue')} vs ${esc((o.nm&&o.nm.r)||o.opp||'Red')}, ${esc(o.map)}</h3>
+      <div class="nb-sub">${nbWhen(o.at)} | ${o.ctl==='me'?'Both sides by hand':'Bot on '+esc((o.diff||'normal').replace(/^./,c=>c.toUpperCase()))} | ${esc((o.coin==='blue'?(o.nm&&o.nm.b):(o.nm&&o.nm.r))||'')} had the 1st pick</div>
+      ${nbMini(o)}${A?`<p class="nb-t">Win chance, step by step</p>${nbStepsHTML(A)}<p class="nb-t" style="margin-top:12px">Key moments</p>${nbMomHTML(A)}<p class="nb-t" style="margin-top:12px">What to learn</p>${nbLearnHTML(A)}`:''}
+      <p class="nb-t" style="margin-top:12px">Your note</p><textarea class="nb-note" data-nbnote="${esc(o.k)}" rows="3" maxlength="2000"${isVw()?' readonly':''}>${esc(o.note||'')}</textarea>${nbTagsHTML(o.tag||'','data-nbtag2')}
+      <div class="nb-btns"><button type="button" class="btn" data-nbopen="${esc(o.k)}">Open on the board</button><button type="button" class="btn quiet" data-nbpdf="${esc(o.k)}">⬇ PDF</button><button type="button" class="btn quiet" data-nbpdf="all">⬇ PDF of the ${plural(L.length,'draft')}</button><span style="flex:1"></span>
+      ${isVw()?'':NB.del===o.k?`<button type="button" class="btn quiet" data-nbdelno>Keep it</button><button type="button" class="btn nb-del" data-nbdel="${esc(o.k)}">Delete for good</button>`:`<button type="button" class="btn quiet" data-nbdelask="${esc(o.k)}">Delete</button>`}</div>${NB.msg?`<p class="nb-msg">${esc(NB.msg)}</p>`:''}</div>`:`<div class="nb-box nb-e">No drafts with these filters</div>`;
+  return `<div class="nb-v"><div class="nb-box">${filt}<div class="nb-tw"><table class="nb-tb"><thead><tr><th>Day</th><th>Map</th><th>Rival</th><th>Blue picks</th><th>Red picks</th><th>Win chance</th><th>Good picks</th><th>Tag</th></tr></thead><tbody>${rows}</tbody></table></div></div>${right}</div>`}
+function dbTabsHTML(){const n=nbAll().length;return `<div class="nb-tabs" role="tablist"><button type="button" role="tab" data-dbtab="board" aria-selected="${DS.tabv!=='nb'}">Board</button><button type="button" role="tab" data-dbtab="nb" aria-selected="${DS.tabv==='nb'}">Notebook${n?` <small>${n}</small>`:''}</button></div>`}
+// ---- PDF: one page per draft (1600x900), drawn by the same code as the match plan
+const NBCSS=`.nb1{display:grid;grid-template-columns:1fr 1fr;gap:26px;height:640px}.nb1 .box{padding:20px 24px}.nb1 h2{text-align:left;font-size:21px;color:#aaa495;margin-bottom:14px;font-weight:600}
+.pk{display:flex;gap:10px;align-items:center}.pk img{width:84px;height:84px}.pk .bn img{width:46px;height:46px;opacity:.5}.vs{font-size:44px;font-weight:700;text-align:center}
+.stp{display:grid;grid-template-columns:200px 1fr 80px 60px;align-items:center;gap:14px;height:44px;font-size:19px}.stp .wb{height:12px;background:#f87171}.stp .wb i{display:block;height:12px;background:#4cb8f0}
+.mm{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:14px 0;border-top:1px solid #2c2a24}.mm:first-of-type{border-top:0}.mm img{width:64px;height:64px}.mm .t{font-size:14px;font-weight:700;letter-spacing:.06em}.mm p{font-size:21px;line-height:1.35;color:#d8d3c5}
+.ln2{display:grid;grid-template-columns:40px 1fr;gap:10px;font-size:19px;line-height:1.35;padding:7px 0;color:#d8d3c5}.ln2 .n{width:32px;height:32px;background:#fbab0f;color:#0c0b0a;font-weight:700;display:flex;align-items:center;justify-content:center}
+.note{border-left:4px solid #fbab0f;padding:6px 14px;font-size:19px;margin-top:10px;color:#efece4}`;
+function nbPage(o){const pos=drPos(o.coin),L=pos[0].slice().sort((a,b)=>a-b).map(n=>o.picks[n-1]),R=pos[1].slice().sort((a,b)=>b-a).map(n=>o.picks[n-1]),A=o.A,nm=o.nm||{b:o.me||'Blue',r:o.opp||'Red'};
+  const ib=(b,c)=>`<span class="${c||''}"><img src="${mpSrc(bimg(b,''))}"></span>`,strip=h=>nbDot(String(h||'')).replace(/<(?!\/?(b|em)\b)[^>]*>/g,'');
+  const tagT=(NB_TAG.find(x=>x[0]===o.tag)||[])[1]||'';
+  return `<div class="p">${mpHd(`<div><h1 style="font-size:38px">${esc(nm.b)} vs ${esc(nm.r)}</h1><div class="m" style="font-size:19px;margin-top:4px">${esc(o.map)} | ${nbWhen(o.at)}${tagT?' | '+esc(tagT):''}</div></div>`,`<div class="pk">${o.bans.b.filter(Boolean).map(b=>ib(b,'bn')).join('')}${L.map(b=>ib(b)).join('')}</div><div class="vs"><span class="us">${A.fin}%</span></div><div class="pk">${R.map(b=>ib(b)).join('')}${o.bans.r.filter(Boolean).map(b=>ib(b,'bn')).join('')}</div>`)}
+    <div class="nb1"><div class="box"><h2>Win chance for ${esc(nm.b)}, step by step</h2>${A.steps.map(x=>`<div class="stp"><div>${esc(x.l)}</div><div class="wb"><i style="width:${x.p}%"></i></div><b>${x.p}%</b><b class="${x.dl>0?'g':x.dl<0?'d':'m'}">${x.dl>0?'+'+x.dl:x.dl<0?'−'+(-x.dl):''}</b></div>`).join('')}
+      <h2 style="margin-top:18px">What to learn</h2>${A.L.map((t,i)=>`<div class="ln2"><div class="n">${i+1}</div><div>${strip(t)}</div></div>`).join('')}${o.note?`<div class="note">${esc(o.note)}</div>`:''}</div>
+    <div class="box"><h2>Key moments</h2>${A.M.map(m=>`<div class="mm">${ib(m.b)}<div><div class="t ${m.k==='g'?'g':m.k==='r'?'d':'y'}">${m.t}</div><p>${strip(m.h)}</p></div></div>`).join('')}</div></div></div>`}
+async function nbPdf(btn,list,name){if(NB.busy||!list.length)return;NB.busy=true;const t0=btn.textContent;btn.disabled=true;btn.textContent='Preparing…';let f=null,err='';
+  try{await mpWait();f=await mpFrameOf(list.map(nbPage).join(''),NBCSS);const N=list.length,blob=await mpPdf(f,n=>{btn.textContent=`Page ${n} of ${N}`});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[^A-Za-z0-9]+/g,'-')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  catch(x){console.error('notebook pdf',x);err='Could not create it, try again'}
+  finally{if(f)f.remove();NB.busy=false;btn.disabled=false;btn.textContent=err||t0;if(err)setTimeout(()=>{btn.textContent=t0},3500)}}
+// ---- events
+document.addEventListener('click',e=>{if(view!=='draft')return;const t=e.target;if(!t.closest)return;let b;
+  if(b=t.closest('[data-dbtab]')){DS.tabv=b.dataset.dbtab;try{store.set('tvt:dstab',DS.tabv)}catch(_){}DS.cell='';drRender();return}
+  if(t.closest('[data-nbsave]')){nbSave();return}
+  if(b=t.closest('[data-nbtag]')){DS.nbTag=DS.nbTag===b.dataset.nbtag?'':b.dataset.nbtag;if(DS.nbKey)nbEdit(DS.nbKey,o=>{o.tag=DS.nbTag});drRender();return}
+  if(b=t.closest('[data-nbtag2]')){const k=NB.sel;nbEdit(k,o=>{o.tag=o.tag===b.dataset.nbtag2?'':b.dataset.nbtag2});if(DS.nbKey===k)DS.nbTag=PP.data[k].obj.tag;drRender();return}
+  if(b=t.closest('[data-nbft]')){NB.ft=b.dataset.nbft;NB.del='';drRender();return}
+  if(b=t.closest('[data-nbsel]')){if(NB.sel!==b.dataset.nbsel){NB.sel=b.dataset.nbsel;NB.del='';NB.msg='';drRender()}return}
+  if(b=t.closest('[data-nbopen]')){nbOpen(b.dataset.nbopen);return}
+  if(b=t.closest('[data-nbdelask]')){NB.del=b.dataset.nbdelask;drRender();return}
+  if(t.closest('[data-nbdelno]')){NB.del='';drRender();return}
+  if(b=t.closest('[data-nbdel]')){nbDelete(b.dataset.nbdel);return}
+  if(b=t.closest('[data-nbpdf]')){const k=b.dataset.nbpdf;
+    if(k==='board'){const o=nbEntry();if(o)nbPdf(b,[o],'draft-'+o.nm.b+'-vs-'+o.nm.r+'-'+o.map)}
+    else if(k==='all')nbPdf(b,nbList(),'draft-notebook');
+    else{const o=nbAll().find(x=>x.k===k);if(o)nbPdf(b,[o],'draft-'+((o.nm&&o.nm.b)||o.me)+'-vs-'+((o.nm&&o.nm.r)||o.opp)+'-'+o.map)}return}});
+document.addEventListener('change',e=>{if(view!=='draft')return;const t=e.target;if(!t.matches)return;
+  if(t.matches('[data-nbfm]')){NB.fm=t.value;drRender()}else if(t.matches('[data-nbfr]')){NB.fr=t.value;drRender()}});
+document.addEventListener('keydown',e=>{if(view!=='draft'||e.key!=='Enter')return;const r=e.target.closest&&e.target.closest('[data-nbsel]');if(r){NB.sel=r.dataset.nbsel;drRender()}});
+// the note is kept while typing (no redraw, so the box keeps the cursor) and saved a moment after the last key
+document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-nbnote]')))return;const k=t.dataset.nbnote;
+  if(k==='board'){DS.nbNote=t.value;if(DS.nbKey)nbEdit(DS.nbKey,o=>{o.note=t.value})}else{nbEdit(k,o=>{o.note=t.value});if(DS.nbKey===k)DS.nbNote=t.value}});
 })();
 </script>
 
@@ -15974,7 +16134,8 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {opt:1,el:()=>$v('#h2hpanel'),t:'Head to head',d:'Every set between the two teams in the period, with players, bans and brawlers.'}],
     'Draft':[
       {el:()=>$v('#draftview .db-bar'),t:'One board',d:'Blue is your side. Red is played by the <b>Bot</b> (Easy, Normal or Hard) or by you (<b>Me</b>) to follow a real draft. Choose the teams, the map and who picks first here.'},
-      {el:()=>$v('#draftview .db-board')||$v('#draftview .db-empty'),t:'Choose in the box',d:'Click a ban or pick box: the best options for it appear there, with a search and every brawler. <b>✓</b> confirms it, <b>✕</b> removes it. A finished draft ends with a review of the picks.'}],
+      {el:()=>$v('#draftview .db-board')||$v('#draftview .db-empty'),t:'Choose in the box',d:'Click a ban or pick box: the best options for it appear there, with a search and every brawler. <b>✓</b> confirms it, <b>✕</b> removes it. A finished draft ends with a review of the picks and an analysis: what changed the win chance and what to learn.'},
+      {el:()=>$v('#draftview .nb-tabs'),t:'Notebook',d:'<b>Save to notebook</b> keeps a finished draft with its analysis, your note and a tag. The Notebook lists them by map and rival, opens them again on the board and makes a PDF of one or all.'}],
     'Rosters':[
       {el:()=>$v('#detail .rsb-kp'),t:'Four lists',d:'<b>Trios playing</b>, <b>New trios</b>, <b>Roster changes</b> and <b>Players discovered</b>. Click a box to see its list.'},
       {el:()=>$v('#detail .rs6-bar'),t:'Filters',d:'Search a player, then region, subregion, activity, type of games, minimum sets and kind of team.'},
@@ -19434,4 +19595,62 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) 
 @font-face{font-display:swap;font-family:'TwOsw';font-style:normal;font-weight:700;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
 @font-face{font-display:swap;font-family:'TwPix';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
 @font-face{font-display:swap;font-family:'TwPlay';font-style:normal;font-weight:900;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+</style><style id="dcuaderno">/* Dec 2026: Draft analysis at the end of a draft + Notebook of saved drafts (33-draft-cuaderno.js). Same colours as the board. */
+html body .nb-tabs{display:flex;margin-bottom:8px;border-bottom:1px solid #24222f}
+html body .nb-tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:#a8a4c8;font:inherit;font-size:14px;font-weight:600;padding:6px 14px;cursor:pointer}
+html body .nb-tabs button:hover{color:#e5e3f0}
+html body .nb-tabs button[aria-selected="true"]{color:#e5e3f0;border-bottom-color:#a855f7}
+html body .nb-tabs small{color:#77738a;font-size:12px;margin-left:3px}
+html body .nb-an{margin-top:12px;border:1px solid #24222f;background:#100f17;padding:14px 16px}
+html body .nb-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+html body .nb-h h3{margin:0;font-size:18px;font-weight:700;color:#e5e3f0;flex:1}
+html body .nb-h .btn{height:32px;padding:0 12px}
+html body .nb-g{display:grid;grid-template-columns:330px minmax(0,1fr) minmax(0,1fr);gap:12px}
+html body .nb-box{border:1px solid #24222f;background:#13121b;padding:12px 14px;min-width:0}
+html body .nb-t{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#77738a;margin:0 0 10px}
+html body .nb-st{display:grid;grid-template-columns:110px 1fr 42px 34px;align-items:center;gap:8px;font-size:13px;color:#a8a4c8;padding:4px 0}
+html body .nb-st b{color:#e5e3f0;font-weight:600;text-align:right}
+html body .nb-st em{font-style:normal;font-weight:700;text-align:right;color:#77738a}html body .nb-st em.up{color:#4ade80}html body .nb-st em.dn{color:#f87171}
+html body .nb-bar{height:8px;background:#ff4d5e;position:relative}html body .nb-bar i{position:absolute;left:0;top:0;bottom:0;background:#38bdf8}
+html body .nb-sum{margin:12px 0 0;font-size:13px;color:#a8a4c8;line-height:1.5}html body .nb-sum b{color:#e5e3f0}
+html body .nb-cp{margin:10px 0 0;font-size:12.5px;color:#a8a4c8;line-height:1.6}html body .nb-cp .b{color:#38bdf8;font-weight:700}html body .nb-cp .r{color:#ff4d5e;font-weight:700}
+html body .nb-m{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #1e1c28}
+html body .nb-m:first-of-type{border-top:0;padding-top:0}
+html body .nb-m>img{width:40px;height:40px;flex:none}
+html body .nb-m p,html body .nb-0{margin:0;font-size:13.5px;line-height:1.5;color:#c9c6dc}html body .nb-m p b{color:#e5e3f0}
+html body .nb-tg{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:2px 6px;margin-bottom:4px;border:1px solid}
+html body .nb-tg.g{color:#4ade80;border-color:#4ade8066}html body .nb-tg.r{color:#f87171;border-color:#f8717166}html body .nb-tg.a{color:#fbbf24;border-color:#fbbf2466}
+html body .nb-l{margin:0;padding:0;list-style:none;counter-reset:l}
+html body .nb-l li{counter-increment:l;display:grid;grid-template-columns:26px 1fr;gap:6px;font-size:13.5px;line-height:1.5;color:#c9c6dc;padding:6px 0}
+html body .nb-l li:before{content:counter(l);width:22px;height:22px;display:flex;align-items:center;justify-content:center;background:#a855f7;color:#fff;font-weight:700;font-size:12px}
+html body .nb-note{display:block;width:100%;min-height:70px;background:#0c0b12;border:1px solid #2c2a3a;color:#e5e3f0;font:inherit;font-size:13.5px;padding:8px 10px;resize:vertical;box-sizing:border-box}
+html body .nb-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+html body .nb-tags button{font:inherit;font-size:12px;border:1px solid #2c2a3a;background:none;padding:3px 8px;color:#a8a4c8;cursor:pointer}
+html body .nb-tags button[aria-pressed="true"]{border-color:#a855f7;color:#e5e3f0;background:#a855f722}
+html body .nb-v{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start}
+html body .nb-e{padding:50px 0;text-align:center;color:#77738a;grid-column:1/-1}
+html body .nb-v .nb-e{grid-column:auto}
+html body .nb-f{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+html body .nb-sel{width:auto;max-width:220px;height:30px;background:#13121b;border:1px solid #2c2a3a;color:#e5e3f0;font:inherit;font-size:13px;padding:0 8px}
+html body .nb-n{margin-left:auto;font-size:12px;color:#77738a}
+html body .nb-tw{overflow-x:auto}
+html body .nb-tb{width:100%;border-collapse:collapse;font-size:13px}
+html body .nb-tb th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#77738a;font-weight:700;padding:6px;text-align:center;border-bottom:1px solid #24222f}
+html body .nb-tb td{padding:6px;text-align:center;border-bottom:1px solid #1e1c28;color:#c9c6dc;white-space:nowrap}
+html body .nb-tb tbody tr{cursor:pointer}html body .nb-tb tbody tr:hover td{background:#ffffff08}html body .nb-tb tr.on td{background:#a855f71f}
+html body .nb-tb td.nb-nm{text-align:left}
+html body .nb-mp,html body .nb-tm{display:inline-flex;align-items:center;gap:6px}html body .nb-mp img,html body .nb-tm img{width:20px;height:20px;object-fit:contain}
+html body .nb-pk{display:inline-flex;gap:2px}html body .nb-pk img{width:24px;height:24px}
+html body .nb-pk.r img{outline:1px solid #ff4d5e66}html body .nb-pk.b img{outline:1px solid #38bdf866}
+html body .nb-tgs{font-size:11px;border:1px solid #2c2a3a;padding:2px 6px;color:#a8a4c8}
+html body .nb-o h3{margin:0 0 2px;font-size:18px;color:#e5e3f0}
+html body .nb-sub{font-size:13px;color:#a8a4c8;margin-bottom:12px}
+html body .nb-mini{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:10px;border:1px solid #24222f;background:#100f17;margin-bottom:12px}
+html body .nb-mini .sd{display:flex;gap:4px;align-items:center;min-width:0}html body .nb-mini .sd.r{justify-content:flex-end}
+html body .nb-mini .sd img{width:44px;height:44px}html body .nb-mini .sd img.nb-bn{width:26px;height:26px;opacity:.55;filter:grayscale(.6)}
+html body .nb-mini .pc{white-space:nowrap;font-size:20px;font-weight:700;display:flex;gap:10px}html body .nb-mini .pc em{font-style:normal;color:#38bdf8}html body .nb-mini .pc i{font-style:normal;color:#ff4d5e}
+html body .nb-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}html body .nb-btns .btn{height:32px;padding:0 12px}
+html body .nb-del{background:#f87171;border-color:#f87171;color:#0c0b12}
+html body .nb-msg{margin:8px 0 0;font-size:12.5px;color:#f87171}
+@media (max-width:1100px){html body .nb-g,html body .nb-v{grid-template-columns:1fr}}
 </style>
