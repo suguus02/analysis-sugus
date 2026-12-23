@@ -2488,20 +2488,21 @@ window.sbPre=(t,k)=>{if(t==='Team Stats'){TSS=k;store.set('tvt:tss',k)}else if(t
     // Dec 2026 (Hugo): the tab lights up at once, before the page draws it; a new tab or section fades in (261-js-pestanas.js)
     const nw=!t.classList.contains('on');if(nw&&t.matches('#sheetbar [data-sb]')&&window.sbMark)sbMark(t);
     requestAnimationFrame(()=>setTimeout(()=>{replay=true;try{t.click()}finally{replay=false}if(nw&&window.sbFade)sbFade();requestAnimationFrame(()=>setTimeout(()=>document.body.classList.remove('ld-on'),80))},16))},true)})();
-// ===== rivals filter for Team Stats: all rivals / Worlds teams / chosen teams
-const RIV={m:'all',L:[],open:false};try{const x=JSON.parse(store.get('tvt:riv')||'null');if(x){RIV.m=x.m||'all';RIV.L=x.L||[]}}catch(e){}
+// ===== rivals filter for Team Stats: all rivals / chosen teams (Dec 2026, Hugo: chosen with the same columns as Team, the trios without a team under them; a saved "Worlds teams" is dropped)
+const RIV={m:'all',L:[]};try{const x=JSON.parse(store.get('tvt:riv')||'null');if(x&&x.m==='pick'){RIV.L=(x.L||[]).filter(Boolean);if(RIV.L.length)RIV.m='pick'}}catch(e){}
 const rivSave=()=>store.set('tvt:riv',JSON.stringify({m:RIV.m,L:RIV.L}));
 const rivWorlds=()=>{const W=M.D.off.filter(t=>/^worlds$/i.test(String(TOUR[t]||'').trim()));return W.length?W:M.D.off};
-const rivSet=()=>RIV.m==='worlds'?new Set(rivWorlds()):RIV.m==='pick'?new Set(RIV.L):null;
+const rivSet=()=>RIV.m==='pick'?new Set(RIV.L):null;
 const rivOn=()=>RIV.m!=='all'&&view==='stats'&&tab==='stats'&&!!rivSet();
-// rev227: only rivals the chosen team(s) played in this period; a rival that is not a Picks team is its exact trio of players
+// a rival that is not a Picks team is its exact trio of players
 const rivKey=(name,tags)=>name?name:'trio:'+(tags||[]).filter(Boolean).slice().sort().join(',');
-const rivLabel=k=>{if(!String(k).startsWith('trio:'))return {logo:logo(k,'l20'),name:esc(k)};const T=k.slice(5).split(',');return {logo:'<span class="riv-tr">3</span>',name:T.map(g=>esc(sheetName(g,(ds.names||{})[g])||g)).join(' · ')}};
-document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const b=t.closest('[data-riv]');
-  if(b){const v=b.dataset.riv;if(v==='pick'){RIV.open=!RIV.open;if(RIV.L.length)RIV.m='pick'}else{RIV.m=v;RIV.open=false}rivSave();renderDetail();return}
-  const o=t.closest('[data-rivt]');if(o){const x=o.dataset.rivt,i=RIV.L.indexOf(x);if(i>=0)RIV.L.splice(i,1);else RIV.L.push(x);RIV.m=RIV.L.length?'pick':'all';rivSave();renderDetail();return}
-  if(t.closest('[data-rivdone]')){RIV.open=false;renderDetail()}});
-document.addEventListener('input',e=>{if(e.target.id!=='rivQ')return;const q=e.target.value.toUpperCase();document.querySelectorAll('.riv-l .lb-op').forEach(b=>{b.style.display=!q||(b.dataset.rivq||b.dataset.rivt).toUpperCase().includes(q)?'':'none'})});
+const rivTrio=k=>String(k).startsWith('trio:'),rivName=k=>rivTrio(k)?abcN(k.slice(5).split(',').map(g=>sheetName(g,(ds.names||{})[g])||g)).join(' · '):k;
+const rivWhat=()=>RIV.m!=='pick'?'All rivals':RIV.L.length===1?'1 chosen':RIV.L.length+' chosen';
+function rivPick(L){RIV.L=L;RIV.m=L.length?'pick':'all';rivSave();
+  document.querySelectorAll('#statsscope .uxchip[data-uxchip="rivsel"]').forEach(b=>{const on=L.includes(b.dataset.t);if(b.classList.contains('on')!==on)b.classList.toggle('on',on)});renderDetailSoon()}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
+  if(t.closest('[data-riv]')){rivPick([]);return}
+  if(t.closest('[data-rivall]')){const own=selTeams();rivPick([...new Set([...RIV.L,...grpWith(GRPRV,grpTeams).filter(x=>!own.includes(x))])])}});
 (function(){const f=Engine.setList;Engine.setListRaw=f;Engine.setList=function(){const r=f.apply(this,arguments);if(!rivOn())return r;const S=rivSet();return r.filter(x=>S.has(rivKey(x.opTeam,x.opTags)))}})();
 const resSeg=()=>`<div class="seg2\" role="group" aria-label="Result">${[['all','All results'],['win','Wins only'],['loss','Losses only']].map(([v,l])=>`<button type="button" data-cres="${v}" aria-pressed="${comboRes===v}">${l}</button>`).join('')}</div>`;
 const LHUE={};
@@ -2883,7 +2884,7 @@ document.addEventListener('input',e=>{if(typeof tab==='undefined'||tab!=='scout'
     var ty=(flt2&&flt2.type)||'all';P.push(chip('','TYPE',ty==='all'?'All games':ty==='tournament'?'Tournament':'Friendly','g:[data-ty]',ty==='all'?'':'type'));if(ty!=='all')rm++;
     if(view==='stats'&&tab!=='scout'&&tab!=='tier'&&tab!=='prep'){
       if(statMaps&&statMaps.length){P.push(chip('','MAP',E(filterLabel()),'panel','map'));rm++}
-      var rv=q('#statsscope [data-riv][aria-pressed=true]');if(rv&&rv.dataset.riv!=='all'&&rv.offsetParent){P.push(chip('','RIVALS',E(rv.textContent.replace('▾','').trim()),'panel','riv'));rm++}}
+      if(rivOn()){P.push(chip('','RIVALS',E(rivWhat()),'panel','riv'));rm++}}
     if(view==='pred'&&sel&&sel.maps)P.push(chip('','MAPS',sel.maps.length?sel.maps.length+(sel.maps.length===1?' map':' maps'):'none','none'));
     if(rm)P.push('<button type="button" class="cxr" data-cxx="all">Reset filters</button>');
     var last=base.length?base[base.length-1]:'';if(last&&/updated|newest|set/i.test(last))P.push('<span class="cxu">'+last+'</span>');
@@ -2904,7 +2905,7 @@ document.addEventListener('input',e=>{if(typeof tab==='undefined'||tab!=='scout'
     if(k==='vs'||k==='all'){if(scope==='pair'&&sel&&sel.a&&typeof setSelTeams==='function'){setSelTeams([sel.a]);try{renderDetail()}catch(er){}}}
     if(k==='type'||k==='all')clickIt('#statsscope [data-ty="all"],[data-ty="all"]');
     if(k==='map'||k==='all')clickIt('#statsscope [data-sm=""]');
-    if(k==='riv'||k==='all')clickIt('#statsscope [data-riv="all"]');
+    if(k==='riv'||k==='all'){if(RIV.m!=='all')rivPick([])};
     return}
   var c=e.target.closest&&e.target.closest('#ctxbar [data-cx]');if(!c)return;var a=c.dataset.cx;
   var mn=q('#cxMenu');if(mn){var was=mn.dataset.for===c.dataset.cxg;mn.remove();if(was&&a==='g')return}
@@ -3051,6 +3052,9 @@ let uxHashDone=false;
 // teams by tournament / region (like the caster page)
 // rev246: two separate filters for the team lists: competition (League, Challengers…) and region
 const GRP=(()=>{const d={tour:'*',reg:'*',sub:'*'};try{const o=JSON.parse(store.get('tvt:grp')||'{}')||{};if(o.by){if(o.by==='tour'&&o.v)d.tour=o.v;if(o.by==='reg'&&o.v)d.reg=o.v}else Object.assign(d,o)}catch(e){}return d})();
+// the Rivals window has its own competition / region: the same code runs with that choice in GRP and puts Team's back
+const GRPRV={tour:'*',reg:'*',sub:'*'};
+function grpWith(o,fn){const was=Object.assign({},GRP);Object.assign(GRP,o);try{return fn()}finally{Object.assign(o,GRP);Object.assign(GRP,was)}}
 const grpT=t=>String(TOUR[t]||'').trim(),grpR=t=>REGION[t]||'';
 const GRPQ={};
 // rev353: League | Challengers in each region column of the team picker (remembered)
@@ -3058,15 +3062,16 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   let LV={};try{LV=JSON.parse(store.get('tvt:grplv')||'{}')||{}}catch(x){}LV[g]=m;try{store.set('tvt:grplv',JSON.stringify(LV))}catch(x){}
   document.querySelectorAll('.grpcol[data-g="'+g+'"]').forEach(c=>c.dataset.mode=m)},true);
 document.addEventListener('input',e=>{const i=e.target;if(!i.matches||!i.matches('.grpq'))return;const k=i.dataset.grpq,q=i.value.trim().toLowerCase();GRPQ[k]=i.value;
-  const box=i.closest('.grpk');if(box)box.querySelectorAll('.uxchip[data-t]').forEach(b=>{b.hidden=!!q&&!b.dataset.t.toLowerCase().includes(q)});if(box){const gc=box.querySelector('.grpcols');if(gc)gc.classList.toggle('q',!!q)}if(box)box.querySelectorAll('.grp-rl').forEach(l=>{let n=l.nextElementSibling,any=false;while(n&&!n.classList.contains('grp-rl')){if(n.matches('.uxchip[data-t]')&&!n.hidden&&!n.classList.contains('out'))any=true;n=n.nextElementSibling}l.hidden=!any})});
+  const box=i.closest('.grpw,.grpk');if(box)box.querySelectorAll('.uxchip[data-t]').forEach(b=>{b.hidden=!!q&&!(b.dataset.q||b.dataset.t).toLowerCase().includes(q)});if(box){const gc=box.querySelector('.grpcols');if(gc)gc.classList.toggle('q',!!q)}if(box)box.querySelectorAll('.grp-rl').forEach(l=>{let n=l.nextElementSibling,any=false;while(n&&!n.classList.contains('grp-rl')){if(n.matches('.uxchip[data-t]')&&!n.hidden&&!n.classList.contains('out'))any=true;n=n.nextElementSibling}l.hidden=!any})});
 document.addEventListener('keydown',e=>{const i=e.target;if(!i.matches||!i.matches('.grpq'))return;
-  if(e.key==='Enter'){const b=[...i.closest('.grpk').querySelectorAll('.uxchip[data-t]')].find(x=>!x.hidden);if(b){GRPQ[i.dataset.grpq]='';b.click()}e.preventDefault()}
+  if(e.key==='Enter'){const b=[...i.closest('.grpw,.grpk').querySelectorAll('.uxchip[data-t]')].find(x=>!x.hidden);if(b){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));b.click()}e.preventDefault()}
   if(e.key==='Escape'){i.value='';GRPQ[i.dataset.grpq]='';i.dispatchEvent(new Event('input',{bubbles:true}))}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-drper]');if(!b)return;DR.fPer=b.dataset.drper;try{store.set('tvt:drper',DR.fPer)}catch(_){}if(view==='draft')drRender();else renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-grpt],[data-grpr],[data-grps],[data-grpall],[data-grpnone]');if(!b)return;
-  if(b.dataset.grpt!=null){GRP.tour=b.dataset.grpt;GRP.reg='*';GRP.sub='*'}
-  else if(b.dataset.grps!=null)GRP.sub=b.dataset.grps
-  else if(b.dataset.grpr!=null){GRP.reg=b.dataset.grpr;GRP.sub='*'}
+  const G=b.closest('.riv')?GRPRV:GRP;
+  if(b.dataset.grpt!=null){G.tour=b.dataset.grpt;G.reg='*';G.sub='*'}
+  else if(b.dataset.grps!=null)G.sub=b.dataset.grps
+  else if(b.dataset.grpr!=null){G.reg=b.dataset.grpr;G.sub='*'}
   else if(b.dataset.grpall!=null){const L=selTeams();grpTeams().forEach(t=>{if(!L.includes(t))L.push(t)});setSelTeams(L);clrF()}
   else{setSelTeams([]);clrF()}
   store.set('tvt:grp',JSON.stringify(GRP));renderDetail()});
@@ -3248,7 +3253,7 @@ document.addEventListener('click',e=>{if(calOpen&&e.target.isConnected&&!e.targe
   if(!e.target.isConnected)return;document.querySelectorAll('details.bpick[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 $('detailpanel').addEventListener('click',e=>{
   const mp=e.target.closest('[data-mspop]');if(mp){e.stopPropagation();const k=mp.dataset.mspop;msPop=msPop===k?'':k;calOpen=false;if(mp.closest('.msbar,.msf-ctl')&&msPaintPops())return;renderDetail();return}
-  if(msPop&&(e.target.closest('.mspop [data-mt]')||e.target.closest('.mspop [data-ri]')||e.target.closest('[data-calopen]')))msPop='';
+  if(msPop&&(e.target.closest('.mspop [data-mt]')||e.target.closest('.mspop [data-ri]')||e.target.closest('.msf-x')||e.target.closest('[data-calopen]')))msPop='';
 },true);
 document.addEventListener('click',e=>{if(msPop&&e.target.isConnected&&!e.target.closest('.dbox,.msb-pop')){msPop='';if(!msPaintPops())renderDetail()}});
 
@@ -3326,23 +3331,24 @@ window.__soon=(function(){let n=0,armed=false;return function(f){if(!armed){arme
     let on=[];try{on=(scope==='one'?[oneTeam]:scope==='pair'?[sel.a,sel.b]:(poolTeams||[])).filter(Boolean)}catch(e){}
     if(!on.length)on=[...sc.querySelectorAll('.uxchip.on[data-uxchip="stsel"]')].map(x=>x.dataset.t||txt(x.querySelector('.uxn'))||x.title||'').filter(Boolean);
     const teamL=on.length===0?'Choose a team':on.length===1?on[0]:on.length===2?'2 teams':'2+ teams';
-    const img=on.length===1&&typeof logo==='function'?(()=>{const d=document.createElement('div');d.innerHTML=logo(on[0],'l20');return d.querySelector('img')})():null;
-    const rv=sc.querySelector('.riv .seg2 button[aria-pressed=true],.riv .seg2 button.on');
+    const imgOf=t=>{const d=document.createElement('div');d.innerHTML=logo(t,'l20');return d.querySelector('img')},img=on.length===1&&typeof logo==='function'?imgOf(on[0]):null;
     const allMaps=sc.querySelector('.scm-r .toolrow .chip');const mOn=sc.querySelectorAll('.scm-r .mcol .on,.scm-r [aria-pressed=true].mt');
     const nm=[...sc.querySelectorAll('.scm-r .mpk[aria-pressed=true]')].length;
     const rows=sc.querySelectorAll('.grpbar .grprow');const act=r=>{const b=r&&r.querySelector('button[aria-pressed=true],button.on');return b?txt(b):'All'};
     const rot=document.querySelector('#uxAllMaps button[aria-pressed=true]');
     const set=(k,h)=>{const b=C.querySelector(`[data-fsx="${k}"] b`);if(b&&b.innerHTML!==h)b.innerHTML=h};
     set('team',(img?`<img src="${img.src}" alt="">`:'')+'<span class="fsxn">'+teamL.replace(/</g,'&lt;')+'</span>▾');
-    set('riv',(rv?txt(rv):'All rivals')+' ▾');
+    const r1=RIV.m==='pick'&&RIV.L.length===1?RIV.L[0]:'',rI=r1&&!rivTrio(r1)?imgOf(r1):null;
+    set('riv',r1?(rI?`<img src="${rI.src}" alt="">`:'')+'<span class="fsxn">'+rivName(r1).replace(/</g,'&lt;')+'</span>▾':(RIV.m==='pick'?RIV.L.length+' rivals':'All rivals')+' ▾');
     set('maps',(nm?nm+(nm===1?' map':' maps'):(rot?txt(rot):'All maps'))+' ▾');
     set('comp',act(rows[0])+' · '+act(rows[1])+' ▾');
     [...document.getElementsByClassName('fsx-rot')].flatMap(r=>[...r.querySelectorAll('[data-fsxrot]')]).forEach(x=>{const o=document.querySelectorAll('#uxAllMaps button')[+x.dataset.fsxrot];x.setAttribute('aria-pressed',o&&o.getAttribute('aria-pressed')==='true'?'true':'false')});
     C.querySelectorAll('[data-fsx]').forEach(b=>b.classList.toggle('on',!!open&&b.dataset.fsx===openK))}
   function close(){open='';const p=host();if(p)p.hidden=true;labels()}
-  function show(k){const p=host();if(!p)return;const which=k==='maps'?'maps':'team';if(open===which&&openK===k){close();return}open=which;openK=k;p.hidden=false;p.className='fsx-'+which;
+  function show(k){const p=host();if(!p)return;const which=k==='maps'?'maps':k==='riv'?'riv':'team';   // Dec 2026 (Hugo): Rivals has its own window
+    if(open===which&&openK===k){close();return}open=which;openK=k;p.hidden=false;p.className='fsx-'+which;
     const b=document.querySelector(`#fsxcells [data-fsx="${k}"]`),fs=document.getElementById('fstrip');
-    if(b&&fs){const r=b.getBoundingClientRect(),fr=fs.getBoundingClientRect();const w=which==='maps'?Math.min(1180,fr.width-12):Math.min(720,fr.width-12);p.style.width=w+'px';p.style.left=Math.max(6,Math.min(r.left-fr.left,fr.width-w-6))+'px'}labels()}
+    if(b&&fs){const r=b.getBoundingClientRect(),fr=fs.getBoundingClientRect();const w=Math.min(which==='maps'?1180:p.querySelector(which==='riv'?'.riv .grpk5':'.grpk5')?1080:720,fr.width-12);p.style.width=w+'px';p.style.left=Math.max(6,Math.min(r.left-fr.left,fr.width-w-6))+'px'}labels()}
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fsx]');if(b){e.preventDefault();show(b.dataset.fsx);return}
     if(!open)return;const p=host();if(!e.target.isConnected)return;if(p&&p.contains(e.target))return;if(e.target.closest('#uxCal,.calpop,.uxcal,#uxAllMaps'))return;close()},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open)close()});
@@ -3384,6 +3390,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
     const ta=document.getElementById('topacct');if(ta)sbar.insertBefore(w,ta);else sbar.appendChild(w);
     const i=w.querySelector('input');i.addEventListener('focus',()=>{IDX=null;w.classList.add('open')});i.addEventListener('input',()=>{sel=0;paint()});
     i.addEventListener('keydown',e=>{const L=w.querySelector('.srch-l'),R=L._R||[];if(e.key==='ArrowDown'){sel=Math.min(sel+1,R.length-1);paint();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);paint();e.preventDefault()}else if(e.key==='Enter'){go(R[sel]);e.preventDefault()}else if(e.key==='Escape')close()});
+    w.addEventListener('focusout',e=>{if(e.relatedTarget&&!w.contains(e.relatedTarget))close()});
     w.addEventListener('click',e=>{const b=e.target.closest('[data-srch]');if(b){const L=w.querySelector('.srch-l');go((L._R||[])[+b.dataset.srch])}})}
   document.addEventListener('click',e=>{const w=document.getElementById('srchw');if(w&&w.classList.contains('open')&&!w.contains(e.target)){w.classList.remove('open');const L=w.querySelector('.srch-l');L.hidden=true}});
   document.addEventListener('keydown',e=>{if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')&&!(document.activeElement||{}).isContentEditable){const i=document.querySelector('#srchw input');if(i){e.preventDefault();i.focus()}}});
@@ -5427,7 +5434,7 @@ function datesTab(){
       queueMicrotask(()=>document.documentElement.classList.toggle('mse-lock',!!document.querySelector('#detail .mse-ov')));
       // Dec 2026 (Hugo's pick): Region and Show live in the filter bar on top (msPlaceOpts), the day and the team in the header of the matches list
       const dayTeam=`<span class="msf-ctl"><div class="msb-c msb-dt msb-pop msx-day">${arr(dOld,'‹','Previous day with matches')}<button type="button" class="msb-btn${calOpen?' open':''}" data-calopen="1" aria-expanded="${calOpen}" title="${plural(dayT.length,'team')} played"><b>${fmtDate(dateSel)}</b></button>${arr(dNew,'›','Next day with matches')}<div class="calpop"${calOpen?'':' hidden'}>${calendarHTML(played,dates)}</div></div>
-      <div class="msb-c msb-pop msb-dd msx-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${team&&!isTr?logo(team,'msb-l'):''}<span class="msb-nm">${team?tLbl:'<b>All teams</b>'}</span></span><span class="msf-lu" aria-hidden="true"></span></button><div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>${mxEvPick()}</span>`;
+      <div class="msb-c msb-pop msb-dd msx-team"><button type="button" class="msb-btn${msPop==='team'?' open':''}" data-mspop="team" aria-expanded="${msPop==='team'}"><span class="msb-sd">${team&&!isTr?logo(team,'msb-l'):''}<span class="msb-nm">${team?tLbl:'<b>All teams</b>'}</span></span>${team?'':'<span class="msf-lu" aria-hidden="true"></span>'}</button>${team?'<button type="button" class="msf-x" data-mt="" title="Show all teams" aria-label="Show all teams">✕</button>':''}<div class="calpop mspop"${msPop==='team'?'':' hidden'}>${tcards}</div></div>${mxEvPick()}</span>`;
       queueMicrotask(()=>{try{msPlaceOpts()}catch(er){}});
       return `<div class="msx mse">
       <section class="mse-col mse-wr">${dt||'<p class="msg">No sets this day.</p>'}</section>
@@ -6494,13 +6501,17 @@ function dwChart(items,team,small){const its=(items||[]).filter(x=>!x.s&&x.win!=
   const pts=L.map((e,i)=>(pl+cw*i+cw/2)+','+y(e.w/e.n)).join(' ');
   return `<section class="u-panel dw"><header><span class="u-hd">${small&&team?logo(team,'l20')+' ':''}Win rate by ${wk?'week':'day'}</span><small>average ${Math.round(100*avg)}% · dashed line = 50%${PT.length?' · purple dashes = patch':''} <span class="dw-tg"><button type="button" data-dwm="day" class="${wk?'':'on'}">Day</button><button type="button" data-dwm="week" class="${wk?'on':''}">Week</button></span></small></header>
     <div class="dw-c"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}<line x1="${pl}" x2="${W-pr}" y1="${y(avg)}" y2="${y(avg)}" stroke="#a855f7" stroke-width="1.5" opacity=".6"/>${pat}${bars}<polyline points="${pts}" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".45" pointer-events="none"/></svg></div></section>`}
-function rivBanner(){if(!rivOn())return '';const n=RIV.m==='worlds'?'Worlds teams':plural(RIV.L.length,'chosen team');return `<div class="riv-ban">Only sets against <b>${n}</b>${RIV.m==='pick'?' · '+RIV.L.map(t=>{const L=rivLabel(t);return t.startsWith('trio:')?'<span class="riv-tn">'+L.name+'</span>':L.logo}).join(' '):''}<button type="button" data-riv="all">Show all rivals</button></div>`}
-function rivPlayed(){let T=[];try{T=scope==='one'?[curOne()]:scope==='pool'?(poolTeams||[]):[sel.a,sel.b]}catch(e){}const TS=new Set(T.filter(Boolean)),c={};
-  (ds.matches||[]).forEach(m=>{if(m.s)return;for(const [me,op,ot] of [[m.a,m.b,m.tb],[m.b,m.a,m.ta]]){if(!TS.has(me)||TS.has(op))continue;const k=rivKey(op,ot);if(k==='trio:')continue;c[k]=(c[k]||0)+1}});
-  return Object.entries(c).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
-function rivHTML(){const m=RIV.m,played=rivPlayed(),list=played.map(x=>x[0]);
-  return `<div class="riv"><span class="u-lul">Rivals</span><span class="seg2"><button type="button" data-riv="all" aria-pressed="${m==='all'}">All rivals</button><button type="button" data-riv="worlds" aria-pressed="${m==='worlds'}">Worlds teams</button><button type="button" data-riv="pick" aria-pressed="${m==='pick'}">${m==='pick'&&RIV.L.length?RIV.L.length+' chosen':'Choose'} ▾</button></span>
-    ${RIV.open?`<div class="riv-p"><input class="dr-input" id="rivQ" placeholder="Search a team…" autocomplete="off"><div class="riv-l">${played.length?played.map(([t,n])=>{const L=rivLabel(t);return `<button type="button" class="lb-op${RIV.L.includes(t)?' on':''}" data-rivt="${esc(t)}" data-rivq="${esc(t.startsWith('trio:')?L.name:t)}">${L.logo}<span>${L.name}</span><small>${n} set${n===1?'':'s'}</small></button>`}).join(''):'<p class="msg">No rivals in this period.</p>'}</div><button type="button" class="btn quiet" data-rivdone>Done</button></div>`:''}</div>`}
+function rivBanner(){if(!rivOn())return '';return `<div class="riv-ban">Only sets against <b>${plural(RIV.L.length,'chosen rival')}</b> · ${RIV.L.map(t=>rivTrio(t)?`<span class="riv-tn">${esc(rivName(t))}</span>`:logo(t,'l20')).join(' ')}<button type="button" data-riv="all">Show all rivals</button></div>`}
+// sets of the chosen team(s) against each team, or trio without a team, in this period
+function rivPlayed(){const TS=new Set(selTeams()),c={};
+  (ds.matches||[]).forEach(m=>{if(m.s)return;for(const [me,op,ot] of [[m.a,m.b,m.tb],[m.b,m.a,m.ta]]){if(!TS.has(me)||TS.has(op))continue;const k=rivKey(op,ot);if(k!=='trio:')c[k]=(c[k]||0)+1}});return c}
+// the trios without a team they played, most sets first (region of the window; they have no competition). A chosen one always stays
+function rivTriosHTML(n){const R=GRPRV,q=(GRPQ.rivsel||'').toLowerCase(),rg=k=>normReg(mxRegOf('',k.slice(5).split(','))||''),on=k=>RIV.L.includes(k);
+  const L=[...new Set([...Object.keys(n),...RIV.L])].filter(rivTrio).map(k=>({k,n:n[k]||0,r:rg(k),nm:rivName(k)})).filter(x=>on(x.k)||(R.tour==='*'&&(R.reg==='*'||x.r===normReg(R.reg)))).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm));
+  return L.length?`<div class="rivt"><label>Trios without a team · ${L.length}</label><div class="rivt-l">${L.map(x=>`<button type="button"${q&&!x.nm.toLowerCase().includes(q)?' hidden':''} class="uxchip${on(x.k)?' on':''}" style="--c:#3d6ff0" data-uxchip="rivsel" data-t="${esc(x.k)}" data-q="${esc(x.nm)}" title="${esc(x.nm)}"><i class="grp-rd" style="background:${REGC[x.r]||'#6f6b88'}"></i><span class="uxn">${esc(x.nm)}</span><small class="uxs" title="${plural(x.n,'set')} against the chosen team">${x.n}</small></button>`).join('')}</div></div>`:''}
+function rivHTML(){const own=selTeams(),n=rivPlayed(),L=RIV.m==='pick'?RIV.L.filter(t=>!own.includes(t)&&!rivTrio(t)):[];
+  return `<div class="riv">${grpWith(GRPRV,()=>grpPick('rivsel',`Rivals · ${rivWhat()}`,L,'#3d6ff0',t=>{const X=RIV.L.slice(),i=X.indexOf(t);if(i>=0)X.splice(i,1);else X.push(t);rivPick(X)},
+    {excl:own,note:t=>n[t]||0,after:rivTriosHTML(n),tail:`<span class="grp-act"><button type="button" class="btn quiet" data-rivall="1">All of ${grpLabel()?esc(grpLabel()):'them'}</button><button type="button" class="btn quiet" data-riv="all"${RIV.m==='all'?' disabled':''}>Clear</button></span>`}))}</div>`}
 function hexHue(h){const r=parseInt(h.slice(1,3),16)/255,g=parseInt(h.slice(3,5),16)/255,b=parseInt(h.slice(5,7),16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 230;let H=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return Math.round((H*60+360)%360)}
 // one colour scale for every win rate: red below ~45%, neutral grey around 50%, green above ~55%; few sets = paler
 function wrSoft(p,n){p=Math.max(0,Math.min(1,+p||0));const c=p>=.6?'#4ade80':p>=.53?'#86efac':p>.47?'#a8a4c8':p>.4?'#fca5a5':'#f87171';return 'background:transparent;color:'+c+';font-weight:800'}
@@ -6843,15 +6854,18 @@ function grpVals(){const T=allTeams();const tours=[...new Set(T.map(grpT).filter
   if(!GRP.sub||(GRP.sub!=='*'&&!subs.includes(GRP.sub)))GRP.sub='*';
   return {T,tours,regs,inT,inR,subs:subs.length>1?subs:[]}}
 function grpLabel(){const p=[];if(GRP.tour!=='*')p.push(GRP.tour);if(GRP.reg!=='*')p.push(rsRegShort(GRP.reg));if(GRP.sub&&GRP.sub!=='*')p.push(GRP.sub);return p.join(' · ')}
-function grpBarHTML(){const {tours,regs,subs}=grpVals(),n=grpTeams().length;
+function grpBarHTML(end,excl){const {tours,regs,subs}=grpVals(),n=grpTeams().filter(t=>!(excl||[]).includes(t)).length;
   const seg=(k,vals,lab)=>`<div class="grprow"><label>${lab}</label><span class="cas-opt">${['*',...vals].map(v=>`<button type="button" data-grp${k}="${esc(v)}" aria-pressed="${v===GRP[k==='t'?'tour':k==='s'?'sub':'reg']}">${k==='r'&&REGC[v]?`<i class="grp-rd" style="background:${REGC[v]}"></i>`:''}${v==='*'?'All':esc(k==='r'?rsRegShort(v):v)}</button>`).join('')}</span></div>`;
-  return `<div class="grpbar grp2" data-noexport="1">${tours.length?seg('t',tours,'Competition'):''}${regs.length?seg('r',regs,'Region'):''}${subs.length?seg('s',subs,'Sub-region'):''}<small>${n} team${n===1?'':'s'}</small></div>`}
+  return `<div class="grpbar grp2" data-noexport="1">${tours.length?seg('t',tours,'Competition'):''}${regs.length?seg('r',regs,'Region'):''}${subs.length?seg('s',subs,'Sub-region'):''}<small>${n} team${n===1?'':'s'}</small>${end||''}</div>`}
+// competition, region and a small search square on one line, the teams under it (Team and Rivals of Team Stats)
+function grpPick(key,label,cur,col,fn,o){return `<div class="grpw">${grpBarHTML(`<span class="grpqs">${grpQ(key)}</span>`,o.excl)}${grpChips(key,label,cur,col,fn,Object.assign({noQ:1},o))}${o.after||''}</div>`}
+const grpQ=key=>`<input type="search" class="grpq" data-grpq="${esc(key)}" value="${esc(GRPQ[key]||'')}" placeholder="Search team" title="Search team" aria-label="Search team" autocomplete="off">`;
 function grpChips(key,label,cur,col,fn,o){o=o||{};cur=(cur||[]).filter(Boolean);TPCB[key]={fn,cur:cur[0]||'',none:'',excl:o.excl||[]};
   const ok=t=>!(o.excl||[]).includes(t)&&(!o.only||o.only.includes(t)),RO=['EMEA','North America','South America','APAC','CHINA'],rgO=t=>{const i=RO.indexOf(normReg(REGION[t]||''));return i<0?9:i},T=grpTeams().filter(ok).sort((a,b)=>rgO(a)-rgO(b)||a.localeCompare(b)),extra=cur.filter(t=>!T.includes(t)&&ok(t));
   const qv=(GRPQ[key]||'').toLowerCase(),hid=t=>qv&&!t.toLowerCase().includes(qv)?' hidden':'';
-  const sb=T.length+extra.length>8?`<input type="search" class="grpq" data-grpq="${esc(key)}" value="${esc(GRPQ[key]||'')}" placeholder="Search team" autocomplete="off">`:'';
+  const sb=!o.noQ&&T.length+extra.length>8?grpQ(key):'';
   // rev353: one column per region (EMEA · NA · SA · APAC · CHINA); in each, League | Challengers (from TOURNAMENT in Picks) and, in Challengers, the subregion (from REGION) as subtitles
-  const chip=t=>`<button type="button"${hid(t)} class="uxchip${cur.includes(t)?' on':''}${extra.includes(t)?' out':''}" style="--c:${o.colOf?o.colOf(t):col}" data-uxchip="${esc(key)}" data-t="${esc(t)}" title="${esc(t)}${extra.includes(t)?' · not in this group':''}">${logo(t,'l26')}<span class="uxn">${esc(t)}</span></button>`;
+  const chip=t=>`<button type="button"${hid(t)} class="uxchip${cur.includes(t)?' on':''}${extra.includes(t)?' out':''}" style="--c:${o.colOf?o.colOf(t):col}" data-uxchip="${esc(key)}" data-t="${esc(t)}" title="${esc(t)}${extra.includes(t)?' · not in this group':''}">${logo(t,'l26')}<span class="uxn">${esc(t)}</span>${o.note?`<small class="uxs" title="${plural(o.note(t),'set')} against the chosen team">${o.note(t)}</small>`:''}</button>`;
   const gs=[...new Set(T.map(rgO))];
   if(gs.length<2)return `<div class="uxpick grpk"><label>${label}</label>${sb}<div class="uxchips">${[...T,...extra].map(chip).join('')}${o.tail||''}</div></div>`;
   const TM=(typeof FULL!=='undefined'&&FULL&&FULL.teamMeta)||{},isC=t=>/CHALL/i.test((TM[t]||{}).tour||''),subOf=t=>{const r=String((TM[t]||{}).region||REGION[t]||'').trim().toUpperCase();return SUBREG[r]?SUBREG[r][1]:''};
@@ -8492,19 +8506,17 @@ function teamLabel(r,cls,size){ // named rival (with logo) or 'Mixed lineup' wit
 }
 function selTeams(){selRestore();return scope==='one'?[curOne()].filter(Boolean):scope==='pair'?[sel.a,sel.b].filter(Boolean):((poolTeams||(poolTeams=visTeams())).filter(x=>allTeams().includes(x)))}
 function scopeHTML(){
-  const off=allTeams(),S=selTeams();
-  const regs=[...new Set(off.map(t=>REGION[t]).filter(Boolean))].sort(regOrd);
-  const leg=`<div class="reglegend">${regs.map(r=>`<span><i style="background:${REGC[r]}"></i>${r}</span>`).join('')}</div>`;
+  const S=selTeams();
   const rs_=()=>{clrF();renderDetail()};
   const what=S.length===0?'No team selected':S.length===1?'1 team':S.length===2?'Comparing 2 teams':plural(S.length,'team')+' together';
   const colOf=t=>scope==='pair'&&t===sel.b?'#e5484d':'#3d6ff0';
-  const chips=grpChips('stsel',`Teams · ${what}`,S,'#3d6ff0',t=>{const L=selTeams(),i=L.indexOf(t);if(i>=0)L.splice(i,1);else L.push(t);setSelTeams(L);clrF();
+  const pick=grpPick('stsel',`Teams · ${what}`,S,'#3d6ff0',t=>{const L=selTeams(),i=L.indexOf(t);if(i>=0)L.splice(i,1);else L.push(t);setSelTeams(L);clrF();
       // Dec 2026: the chosen chips light up at once; the page is drawn right after (one drawing for several quick clicks)
       const n=L.length,w=n===0?'No team selected':n===1?'1 team':n===2?'Comparing 2 teams':plural(n,'team')+' together';
       document.querySelectorAll('#statsscope .uxchip[data-uxchip="stsel"]').forEach(b=>{const on=L.includes(b.dataset.t);if(b.classList.contains('on')!==on)b.classList.toggle('on',on)});
       document.querySelectorAll('#statsscope .grpk>label').forEach(l=>{if(/^Teams · /.test(l.textContent))l.textContent='Teams · '+w});renderDetailSoon()},
     {colOf,tail:`<span class="grp-act"><button type="button" class="btn quiet" data-grpall="1">All of ${grpLabel()?esc(grpLabel()):'them'}</button><button type="button" class="btn quiet" data-grpnone="1"${S.length?'':' disabled'}>Clear</button></span>`});
-  return `<div class="shd"><div class="lbl">What do you want to look at?</div>${leg}</div><p class="msg sc-hint">Click a team to select it · click another one to compare them (3 or more = several teams together) · click a selected team to remove it</p>${grpBarHTML()}${chips}`;
+  return pick;
 }
 function regTags(team){
   if(!team)return null;const F=FULL||{};
@@ -11252,10 +11264,11 @@ function mxEvList(){const E={};   // every tournament of the period (choosing on
   const R=typeof MXS!=='undefined'&&MXS.reg&&MXS.reg!=='*'?MXS.reg:'';return R?L.filter(e=>e.r===R||e.n===MSEV):L}
 function mxEvPick(){const L=mxEvList();if(!L.length&&!MSEV)return '';const on=msPop==='ev';
   const row=e=>`<button type="button" class="msl-r mxev-r${e.n===MSEV?' on':''}" data-mtev="${esc(e.n)}" data-q="${esc(e.n.toLowerCase())}"><span></span><span class="msl-n"><b>${esc(e.n)}</b></span><span class="msl-s">${e.r?`<em class="mxev-rg">${esc(e.r)}</em>`:''}${fmtDate(e.days[e.days.length-1])} · ${plural(e.s,'set')}</span><span></span></button>`;
-  return `<div class="msb-c msb-pop msb-dd msx-team msx-ev"><button type="button" class="msb-btn${on?' open':''}${MSEV?' mxev-on':''}" data-mspop="ev" aria-expanded="${on}" title="${MSEV?esc(MSEV):'Show only the matches of one tournament'}"><span class="msb-sd"><span class="msb-nm"><b>${MSEV?esc(MSEV):'All tournaments'}</b></span></span><span class="msf-lu" aria-hidden="true"></span></button>
+  return `<div class="msb-c msb-pop msb-dd msx-team msx-ev"><button type="button" class="msb-btn${on?' open':''}${MSEV?' mxev-on':''}" data-mspop="ev" aria-expanded="${on}" title="${MSEV?esc(MSEV):'Show only the matches of one tournament'}"><span class="msb-sd"><span class="msb-nm"><b>${MSEV?esc(MSEV):'All tournaments'}</b></span></span>${MSEV?'':'<span class="msf-lu" aria-hidden="true"></span>'}</button>${MSEV?'<button type="button" class="msf-x" data-mtev="" title="Show all tournaments" aria-label="Show all tournaments">✕</button>':''}
     <div class="calpop mspop mxev-pop"${on?'':' hidden'}><div class="msl"><div class="msl-hd">Tournaments${typeof MXS!=='undefined'&&MXS.reg&&MXS.reg!=='*'?' in '+esc(MXS.reg):''} · ${L.length}</div><div class="msl-q"><input type="search" class="msl-in" placeholder="Search a tournament…" autocomplete="off" spellcheck="false"></div><div class="msl-l"><button type="button" class="msl-r msl-all${!MSEV?' on':''}" data-mtev="" data-q="all tournaments all games"><span></span><span class="msl-n"><b>ALL TOURNAMENTS</b></span><span class="msl-s">scrims and every tournament</span><span></span></button>${L.map(row).join('')}<p class="msl-none msg" hidden>No tournament with that name.</p></div></div></div></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mtev]');if(!b)return;e.stopPropagation();
-  const v=b.dataset.mtev||'';msPop='';calOpen=false;if(v!==MSEV){MSEV=v;msTeam='';msTeamLbl='';mxSelK='';mxOpen=0;CDK=null;_msK=null;
+  const v=b.dataset.mtev||'';msPop='';calOpen=false;if(v!==MSEV){MSEV=v;if(!b.matches('.msf-x')){msTeam='';msTeamLbl=''}   // the X only takes the tournament off, the chosen team stays
+    mxSelK='';mxOpen=0;CDK=null;_msK=null;
     if(v){const e2=mxEvList().find(x=>x.n===v);if(e2&&e2.days.length){dateSel=e2.days[e2.days.length-1];calMonth=dateSel.slice(0,7)}}}
   renderDetail()},true);
 
@@ -19188,4 +19201,50 @@ html body .brx:not(#_a):not(#_b):not(#_c):not(#_d) :is(.brx-m,.brx-t) button.on{
 .mhs-p{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;text-align:center;padding:8px 0;border-top:1px solid #24222f}
 #cardov .cov-hint a{color:#f2f2f7;font-size:26px;text-decoration:underline}
 .nmsnt{width:calc(100% - 24px);margin:0 12px;height:32px;padding:0 8px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.2);border-radius:0;font:inherit;font-size:13px;text-align:center;box-sizing:border-box}.nmsnt:focus-visible{outline:2px solid #f4aa0b;outline-offset:0}
+</style><style id="selbusc">/* Dec 2026 (Hugo): team window without the rivals (they have their own), Competition and Region on one line,
+   X to take off the team / tournament of Match Selector, search of the top bar as a small square with the magnifier */
+#fsxpop.fsx-riv .scm-r:not(#_),#fsxpop.fsx-riv .scm-l>:not(.riv):not(#_),#fsxpop.fsx-team .riv:not(#_){display:none!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop #statsscope{border:0!important}
+#fsxpop.fsx-riv .riv:not(#_){margin:0;padding:0;border:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:0;padding:10px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2 .grprow{flex-direction:row;align-items:center;gap:8px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2 .grprow label{margin:0;white-space:nowrap}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2>small{margin-left:auto}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-team .msf-x{flex:none;align-self:stretch;width:26px;height:auto;min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:inherit;font:inherit;font-size:13px;line-height:1;cursor:pointer}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-team .msf-x:hover{background:rgba(229,72,77,.18);color:#f87171}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-team:has(.msf-x) .msb-btn{flex:1 1 auto!important;width:auto!important;min-width:0!important;padding-right:4px!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-ev:has(.mxev-on){box-shadow:inset 0 -2px 0 var(--sbA)!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-ev .mxev-on{box-shadow:none!important}
+@media (min-width:901px){
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw{width:36px!important;min-width:36px!important;height:34px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw.open{width:36px!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw input{position:absolute;top:0;right:0;width:36px!important;padding:0!important;color:transparent;cursor:pointer}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw input::placeholder{color:transparent}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw input:hover{border-color:var(--sbA)!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw::after{left:11px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw.open{z-index:5}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw.open input{width:280px!important;padding:0 10px 0 32px!important;color:var(--sbT,#e8e6f0);cursor:text;background:var(--sbBg,#141412)!important;border-color:var(--sbA)!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw.open input::placeholder{color:#8f8a80}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #srchw.open::after{left:-234px}
+}
+/* the search of the team windows: a small square at the end of the Competition / Region line, it opens to the left */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop.fsx-riv:has(.riv .grpk5){width:min(1080px,94vw)!important;max-width:none!important}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs{position:relative;flex:none;width:32px;height:28px;margin-left:-10px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs::after{content:'';position:absolute;right:9px;top:7px;width:14px;height:14px;pointer-events:none;background:#8f8a80;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq{position:absolute;top:0;right:0;z-index:3;width:32px;min-width:0;max-width:none;height:28px;min-height:0;margin:0;padding:0;box-sizing:border-box;font-size:13px;color:transparent;cursor:pointer;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.28);border-radius:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq::placeholder{color:transparent}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq:hover{border-color:var(--sbA)}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq:is(:focus,:not(:placeholder-shown)){width:240px;padding:0 10px;color:var(--sbT,#e8e6f0);cursor:text;background:var(--sbBg,#141412);border-color:var(--sbA);outline:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq:focus::placeholder{color:#8f8a80}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs:has(.grpq:is(:focus,:not(:placeholder-shown)))::after{display:none}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpcol-b{max-height:366px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .uxchip .uxs{margin-left:auto;font-size:11px;color:#8f8a80;flex:none}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .uxchip[hidden]{display:none!important}   /* typing in the search did not hide any team */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2 .grprow:has([data-grps]){order:3;flex-basis:100%}   /* sub-regions on their own line: the search stays on the first one */
+/* Rivals: trios without a team, under the team columns */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt{padding:10px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt>label{display:block;margin:0 0 8px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#c9c2d8}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px;max-height:164px;overflow-y:auto}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt-l .uxchip{width:100%!important;max-width:none;min-width:0;height:36px!important;margin:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt-l .grp-rd{flex:none;margin:0}
 </style>
