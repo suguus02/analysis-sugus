@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VOD Review · ANALYSIS SUGUS</title>
+<title>VOD Review | ANALYSIS SUGUS</title>
 <script id="theme">
 /* page colour themes: the page is written in purple; this recolours every purple (and the dark greys around it)
    to the chosen theme before it is drawn. Win green, loss red, doubt yellow and region colours never change. */
@@ -349,7 +349,7 @@ function renderLib(){
   const cnt=rid=>{const M=Object.values(DB.mk[rid]||{}).filter(m=>!m.del),c={};M.forEach(m=>c[m.ty]=(c[m.ty]||0)+1);return [M.length,c]};
   $('#app').innerHTML=`<div class="lib-h"><div><h2>VOD REVIEW</h2></div><span class="sp"></span><input type="search" id="libq" placeholder="Search a review, team or map" value="${esc(libQ)}"><button class="btn pri" id="newRv">+ New review</button></div>
   ${DB.err?`<p class="err">${esc(DB.err)}</p>`:''}
-  ${!DB.loaded&&!L.length?'<p class="msg">Loading the reviews…</p>':L.length?`<div class="lib">${L.map(r=>{const [n,c]=cnt(r.id);return `<div class="card rv" data-open="${esc(r.id)}"><div class="rv-map"${r.map?` style="background-image:url('${MAPIMG(r.map)}'),url('MAPAS%20BRAWL/PREDETERMINED%20MAP.png')"`:''}><em>${r.src==='yt'?'YOUTUBE':'FILE'}</em><span>${esc(r.map||'')}</span></div><div class="rv-in"><b>${esc(r.title||'Untitled review')}</b>${r.team||r.opp?`<div class="rv-vs">${LOGO(r.team)}${esc(r.team||'')}${r.opp?` <i>vs</i> ${LOGO(r.opp)}${esc(r.opp)}`:''}</div>`:''}<div class="rv-bar" title="${TYPES.filter(t=>c[t[0]]).map(t=>c[t[0]]+' '+t[1]).join(' · ')}">${TYPES.filter(t=>c[t[0]]).map(t=>`<i style="flex:${c[t[0]]};background:${t[3]}"></i>`).join('')}</div><div class="rv-ft"><span>${n} mark${n===1?'':'s'}</span><span>${esc(r.date||'')} · by ${esc(r.by||'?')}</span></div></div></div>`}).join('')}</div>`:`<div class="empty">No reviews yet.</div>`}`;
+  ${!DB.loaded&&!L.length?'<p class="msg">Loading the reviews…</p>':L.length?`<div class="lib">${L.map(r=>{const [n,c]=cnt(r.id);return `<div class="card rv" data-open="${esc(r.id)}"><div class="rv-map"${r.map?` style="background-image:url('${MAPIMG(r.map)}'),url('MAPAS%20BRAWL/PREDETERMINED%20MAP.png')"`:''}><em>${r.src==='yt'?'YOUTUBE':'FILE'}</em><span>${esc(r.map||'')}</span></div><div class="rv-in"><b>${esc(r.title||'Untitled review')}</b>${r.team||r.opp?`<div class="rv-vs">${LOGO(r.team)}${esc(r.team||'')}${r.opp?` <i>vs</i> ${LOGO(r.opp)}${esc(r.opp)}`:''}</div>`:''}<div class="rv-bar" title="${TYPES.filter(t=>c[t[0]]).map(t=>c[t[0]]+' '+t[1]).join(' | ')}">${TYPES.filter(t=>c[t[0]]).map(t=>`<i style="flex:${c[t[0]]};background:${t[3]}"></i>`).join('')}</div><div class="rv-ft"><span>${n} mark${n===1?'':'s'}</span><span>${esc(r.date||'')} | by ${esc(r.by||'?')}</span></div></div></div>`}).join('')}</div>`:`<div class="empty">No reviews yet.</div>`}`;
   $('#newRv').onclick=()=>formReview();
   const q=$('#libq');q.oninput=()=>{libQ=q.value;const p=q.selectionStart;renderLib();const n=$('#libq');n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>{location.hash='r='+e.dataset.open});
@@ -362,7 +362,7 @@ function formReview(r){
   const d=document.createElement('div');d.className='ov';
   d.innerHTML=`<div class="card"><div class="lbl">${ed?'EDIT REVIEW':'NEW REVIEW'}</div><h2 style="margin:4px 0 0;letter-spacing:.1em">${ed?'EDIT':'NEW'} REVIEW</h2>
   <div class="fg">
-   <label class="full"><span class="lbl">TITLE</span><input type="text" id="fT" value="${esc(r.title||'')}" placeholder="e.g. TRB vs ZETA · Hard Rock Mine · scrim"></label>
+   <label class="full"><span class="lbl">TITLE</span><input type="text" id="fT" value="${esc(r.title||'')}" placeholder="e.g. TRB vs ZETA | Hard Rock Mine | scrim"></label>
    <div class="full"><span class="lbl">VIDEO</span><div class="seg" style="margin-top:5px"><button type="button" data-src="file" class="${r.src!=='yt'?'on':''}">Video file (screen recording)</button><button type="button" data-src="yt" class="${r.src==='yt'?'on':''}">YouTube link</button></div></div>
    <div class="full" id="fFileW"><input type="file" id="fFile" accept="video/*"><p class="msg" style="margin:6px 0 0">The video is <b>not uploaded</b>: it stays on your computer. Teammates open the same file on theirs (same file name) and see all the marks.${r.file?`<br>Current file: <b>${esc(r.file.name)}</b>`:''}</p></div>
    <label class="full hidden" id="fYtW"><input type="url" id="fYt" value="${esc(r.yt?'https://youtu.be/'+r.yt:'')}" placeholder="https://www.youtube.com/watch?v=… (unlisted videos work)"></label>
@@ -370,7 +370,7 @@ function formReview(r){
    <label><span class="lbl">RIVAL</span><input type="text" id="fOp" value="${esc(r.opp||'')}" placeholder="ZETA DIVISION"></label>
    <label><span class="lbl">MAP</span><input type="text" id="fMa" value="${esc(r.map||'')}" placeholder="Hard Rock Mine"></label>
    <label><span class="lbl">DATE</span><input type="date" id="fDa" value="${esc(r.date||'')}"></label>
-   <label class="full"><span class="lbl">PLAYERS (to tag the marks · comma separated)</span><input type="text" id="fPl" value="${esc((r.players||[]).join(', '))}" placeholder="Lxffy, Diegogamer, R B M"></label>
+   <label class="full"><span class="lbl">PLAYERS (to tag the marks | comma separated)</span><input type="text" id="fPl" value="${esc((r.players||[]).join(', '))}" placeholder="Lxffy, Diegogamer, R B M"></label>
   </div><p class="err" id="fErr"></p>
   <div style="display:flex;gap:8px;justify-content:flex-end">${ed?'<button class="btn dan" id="fDel" style="margin-right:auto">Delete review</button>':''}<button class="btn" id="fCan">Cancel</button><button class="btn pri" id="fOk">${ed?'Save':'Create and open'}</button></div></div>`;
   document.body.appendChild(d);
@@ -413,14 +413,14 @@ function visible(){return marks().filter(m=>(!Object.keys(S.ft).length||S.ft[m.t
 function openReview(rid){
   if(P.kind)P.destroy();
   const r=DB.rv[rid];view={rid};S.rid=rid;S.sel='';S.tool='';S.ft={};S.fp='';S.hist=[];S.fut=[];S.snap={};snapAll();
-  $('#app').innerHTML=`<div class="rh"><a class="btn sm" href="#">← All reviews</a><div><h2>${esc(r.title||'Review')}</h2>${(r.team||r.opp)?`<div class="rh-vs">${LOGO(r.team)}${esc(r.team||'')}${r.opp?` <span class="m">vs</span> ${LOGO(r.opp)}${esc(r.opp)}`:''}</div>`:''}<div class="m">${esc([r.map,r.date,'by '+(r.owner||r.by||'?')].filter(Boolean).join(' · '))}</div></div><span class="sp"></span><span class="sv" id="svst"></span><button class="btn sm" id="cpLink">Copy link</button><button class="btn sm" id="edRv">Edit</button></div>
+  $('#app').innerHTML=`<div class="rh"><a class="btn sm" href="#">← All reviews</a><div><h2>${esc(r.title||'Review')}</h2>${(r.team||r.opp)?`<div class="rh-vs">${LOGO(r.team)}${esc(r.team||'')}${r.opp?` <span class="m">vs</span> ${LOGO(r.opp)}${esc(r.opp)}`:''}</div>`:''}<div class="m">${esc([r.map,r.date,'by '+(r.owner||r.by||'?')].filter(Boolean).join(' | '))}</div></div><span class="sp"></span><span class="sv" id="svst"></span><button class="btn sm" id="cpLink">Copy link</button><button class="btn sm" id="edRv">Edit</button></div>
   <div class="rw"><div>
    <div class="stage" id="stage"><div class="hud" id="hud"></div><div class="hit" id="hit"></div><canvas id="cv"></canvas>
     <div class="tools" id="tools"><button data-tool="arrow" title="Arrow (A)">➜</button><button data-tool="circle" title="Circle (C)">◯</button><button data-tool="rect" title="Zone (Z)">▭</button><button data-tool="pen" title="Free hand (F)">✎</button><button data-tool="text" title="Text (T)">T</button><button data-act="undo" title="Undo the last drawing (Ctrl+Z)">⟲</button><button data-act="clear" title="Clear the drawing of this mark">✕</button><div class="cols">${COLS.map(c=>`<i data-col="${c}" style="background:${c}"></i>`).join('')}</div></div></div>
    <div class="ctl"><button class="btn" data-sk="-5" title="Back 5 s (←)">⏪ 5s</button><button class="btn" data-sk="-f" title="One frame back (,)">‹ frame</button><button class="btn pri" id="pp" title="Play / pause (Space)">▶</button><button class="btn" data-sk="f" title="One frame forward (.)">frame ›</button><button class="btn" data-sk="5" title="Forward 5 s (→)">5s ⏩</button>
      ${[.25,.5,1,1.5,2].map(x=>`<button class="btn rate" data-rate="${x}">${x}×</button>`).join('')}<button class="btn" id="muteB" title="Sound on / off (M)"></button><button class="btn" id="undoB" title="Undo (Ctrl+Z)">⟲</button><button class="btn" id="redoB" title="Redo (Ctrl+Y)">⟳</button><span class="t" id="tm">0:00 / 0:00</span><span class="sp"></span><button class="btn" id="prevM" title="Previous mark ([)">◀ mark</button><button class="btn" id="nextM" title="Next mark (])">mark ▶</button></div>
    <div class="tlw"><div class="tll">${TYPES.map(t=>`<span><i style="background:${t[3]}"></i>${t[1]}</span>`).join('')}</div><div class="tl lanes" id="tl"><div class="pl" id="plh"></div></div></div>
-   <div class="keys" id="keys">${TYPES.map(t=>`<button data-add="${t[0]}" title="Add a ${t[1]} mark at this moment"><kbd>${t[2]}</kbd><i style="background:${t[3]}"></i>${t[1]}</button>`).join('')}<span>Space play · ← → 5 s · , . frame · [ ] marks · A C Z F T draw</span></div>
+   <div class="keys" id="keys">${TYPES.map(t=>`<button data-add="${t[0]}" title="Add a ${t[1]} mark at this moment"><kbd>${t[2]}</kbd><i style="background:${t[3]}"></i>${t[1]}</button>`).join('')}<span>Space play | ← → 5 s | , . frame | [ ] marks | A C Z F T draw</span></div>
   </div>
   <div class="side"><div class="card"><h3>MARKS <small id="mcnt"></small></h3><div class="flt" id="fty"></div><div class="flt" id="fpl"></div><div class="ml" id="ml"></div></div></div></div>`;
   $('#edRv').onclick=()=>formReview(DB.rv[rid]);
@@ -437,7 +437,7 @@ function setupSource(){
   const f=fileCache[S.rid]||(pendingFile&&r.file&&pendingFile.name===r.file.name?pendingFile:null);
   if(f){fileCache[S.rid]=f;pendingFile=null;P.kind='file';const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);st.insertBefore(v,st.firstChild);P.v=v;v.muted=S.mute;v.addEventListener('loadedmetadata',()=>{P.rate(S.rate);drawTL()});v.addEventListener('error',()=>toast('This browser cannot play that video file. Try an .mp4 (H.264) recording.',6000));return}
   const k=document.createElement('div');k.className='pick';
-  k.innerHTML=`<b>Open the video file of this review</b><span class="msg">${esc(r.file?r.file.name:'')}${r.file&&r.file.size?' · '+(r.file.size/1048576).toFixed(0)+' MB':''}</span><span class="msg">The video is not stored online: choose your copy of the same recording, or drag it here.</span><label class="btn pri">Choose file<input type="file" accept="video/*" class="hidden"></label>`;
+  k.innerHTML=`<b>Open the video file of this review</b><span class="msg">${esc(r.file?r.file.name:'')}${r.file&&r.file.size?' | '+(r.file.size/1048576).toFixed(0)+' MB':''}</span><span class="msg">The video is not stored online: choose your copy of the same recording, or drag it here.</span><label class="btn pri">Choose file<input type="file" accept="video/*" class="hidden"></label>`;
   st.appendChild(k);
   const use=f=>{if(!f)return;if(r.file&&f.name!==r.file.name&&!confirm('This file is called "'+f.name+'" but the review was made with "'+r.file.name+'". Use it anyway?'))return;fileCache[S.rid]=f;setupSource()};
   k.querySelector('input').onchange=e=>use(e.target.files[0]);
@@ -465,7 +465,7 @@ function renderSide(focus){
   const pls=[...new Set([...(r.players||[]),...all.map(m=>m.pl).filter(Boolean)])];
   $('#fpl').innerHTML=pls.length?`<button class="${S.fp?'':'on'}" data-fpl="">All players</button>`+pls.map(p=>`<button class="${S.fp===p?'on':''}" data-fpl="${esc(p)}">${esc(p)}</button>`).join(''):'';
   $('#ml').innerHTML=L.length?L.map(m=>{const t=TY[m.ty]||TY.note,on=m.id===S.sel;
-    return `<div class="mk${on?' on':''}" data-mk="${m.id}"><span class="t">${fmt(m.t)}</span><i style="background:${t.c}"></i><div><b>${t.n}</b> <small>${m.pl?'· '+esc(m.pl)+' ':''}${m.dr&&m.dr.length?'· drawing ':''}· ${esc(m.author||m.by||'')}</small>${on?'':`<p>${m.note?esc(m.note):'<span style="color:#8f8ba8">+ add a note</span>'}</p>`}</div>
+    return `<div class="mk${on?' on':''}" data-mk="${m.id}"><span class="t">${fmt(m.t)}</span><i style="background:${t.c}"></i><div><b>${t.n}</b> <small>${[m.pl?esc(m.pl):'',m.dr&&m.dr.length?'drawing':'',esc(m.author||m.by||'')].filter(Boolean).map(x=>'| '+x).join(' ')}</small>${on?'':`<p>${m.note?esc(m.note):'<span style="color:#8f8ba8">+ add a note</span>'}</p>`}</div>
     ${on?`<div class="ed"><div class="chips">${TYPES.map(x=>`<button class="${m.ty===x[0]?'on':''}" data-sty="${x[0]}"><i style="background:${x[3]}"></i>${x[1]}</button>`).join('')}</div>
       ${pls.length||true?`<div class="chips"><button class="${m.pl?'':'on'}" data-spl="">Team</button>${(r.players||[]).map(p=>`<button class="${m.pl===p?'on':''}" data-spl="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
       <div class="chips"><span class="lbl" style="align-self:center;margin-right:4px">ON SCREEN</span>${DURS.map(x=>`<button class="${mdur(m)===x?'on':''}" data-sdur="${x}">${x}s</button>`).join('')}</div>
@@ -489,7 +489,7 @@ let _nt=0;document.addEventListener('input',e=>{if(e.target.id!=='mnote')return;
 function drawTL(){const tl=$('#tl');if(!tl)return;const d=P.dur()||Math.max(60,...marks().map(m=>m.t+10));const V=new Set(visible().map(m=>m.id));
   tl.querySelectorAll('i,em').forEach(e=>e.remove());
   const step=d>1800?300:d>600?120:d>240?60:30;let h='';for(let s=step;s<d;s+=step)h+=`<em style="left:${100*s/d}%">${fmt(s)}</em>`;
-  h+=marks().map(m=>`<i data-tlm="${m.id}" class="${m.id===S.sel?'on':''}${V.has(m.id)?'':' dim'}" style="left:${100*m.t/d}%;background:${(TY[m.ty]||TY.note).c};top:${6+19*Math.max(0,TYPES.findIndex(x=>x[0]===m.ty))}px;height:12px" title="${fmt(m.t)} · ${esc((TY[m.ty]||TY.note).n)}${m.note?' · '+esc(m.note.slice(0,60)):''}"></i>`).join('');
+  h+=marks().map(m=>`<i data-tlm="${m.id}" class="${m.id===S.sel?'on':''}${V.has(m.id)?'':' dim'}" style="left:${100*m.t/d}%;background:${(TY[m.ty]||TY.note).c};top:${6+19*Math.max(0,TYPES.findIndex(x=>x[0]===m.ty))}px;height:12px" title="${fmt(m.t)} | ${esc((TY[m.ty]||TY.note).n)}${m.note?' | '+esc(m.note.slice(0,60)):''}"></i>`).join('');
   tl.insertAdjacentHTML('beforeend',h)}
 document.addEventListener('click',e=>{const tl=e.target.closest&&e.target.closest('#tl');if(!tl)return;const i=e.target.closest('[data-tlm]');if(i){selMark(i.dataset.tlm,true);return}});
 // timeline: press and drag to move through the video (the image follows the mouse)
@@ -536,7 +536,7 @@ function paint(){const cv=$('#cv');if(!cv)return;const r=cv.getBoundingClientRec
   // the label of each mark on screen: type (+ player) and its note, top left, one under another
   const fs=Math.max(13,W/58),pad=fs*.6,maxW=W*.46;let y=Math.max(46,fs*3);
   const wrap=(s,font)=>{g.font=font;const out=[];for(const para of String(s||'').split('\n')){let ln='';for(const w of para.split(' ')){const t=ln?ln+' '+w:w;if(g.measureText(t).width>maxW-2*pad&&ln){out.push(ln);ln=w}else ln=t}if(ln)out.push(ln)}return out.slice(0,4)};
-  for(const x of on.slice(0,4)){const ty=TY[x.ty]||TY.note,head=ty.n.toUpperCase()+(x.pl?' · '+x.pl:''),hf='800 '+fs+'px SgInter,sans-serif',nf='600 '+(fs*.92)+'px SgInter,sans-serif',lines=x.note?wrap(x.note,nf):[];
+  for(const x of on.slice(0,4)){const ty=TY[x.ty]||TY.note,head=ty.n.toUpperCase()+(x.pl?' | '+x.pl:''),hf='800 '+fs+'px SgInter,sans-serif',nf='600 '+(fs*.92)+'px SgInter,sans-serif',lines=x.note?wrap(x.note,nf):[];
     g.font=hf;let bw=g.measureText(head).width;g.font=nf;for(const l of lines)bw=Math.max(bw,g.measureText(l).width);bw=Math.min(maxW,bw+2*pad+fs*.4);
     const bh=pad*2+fs+lines.length*fs*1.25;g.globalAlpha=.82;g.fillStyle='#0b0a12';g.fillRect(14,y,bw,bh);g.globalAlpha=1;g.fillStyle=ty.c;g.fillRect(14,y,fs*.3,bh);
     g.font=hf;g.fillStyle=ty.c;g.fillText(head,14+pad+fs*.2,y+pad+fs*.85);g.font=nf;g.fillStyle='#f2f0fa';lines.forEach((l,i)=>g.fillText(l,14+pad+fs*.2,y+pad+fs*.85+(i+1)*fs*1.25));y+=bh+8}}
@@ -567,7 +567,7 @@ let _lastD=0;
   const pp=$('#pp');if(pp)pp.textContent=P.paused()?'▶':'❚❚';
   document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',+b.dataset.rate===S.rate));
   if(d&&d!==_lastD){_lastD=d;drawTL()}
-  const m=curMark();const hud=$('#hud');if(hud){const ty=m&&TY[m.ty];hud.innerHTML=`<span>${fmt(t)}</span>${m?`<span style="color:${ty.c}">● ${ty.n.toUpperCase()}${m.pl?' · '+esc(m.pl):''}</span>`:''}${S.tool?'<span style="color:#c4b5fd">DRAWING · Esc to stop</span>':''}`}
+  const m=curMark();const hud=$('#hud');if(hud){const ty=m&&TY[m.ty];hud.innerHTML=`<span>${fmt(t)}</span>${m?`<span style="color:${ty.c}">● ${ty.n.toUpperCase()}${m.pl?' | '+esc(m.pl):''}</span>`:''}${S.tool?'<span style="color:#c4b5fd">DRAWING | Esc to stop</span>':''}`}
   if(!P.paused()&&m&&(t<m.t-.25||t>m.t+mdur(m))&&!S.tool){S.sel='';renderSide();drawTL()}
   if(!P.paused()||S.draft||t!==loop._t)paint();loop._t=t}
   requestAnimationFrame(loop)})();

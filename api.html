@@ -264,7 +264,7 @@ window.DATA_SHEET_ID=window.SEASONS[window.SEASON];window.SEASON_RO=window.SEASO
   fit();
   // turning the phone: fit the page to the new width (it kept the scale of the first position)
   if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',fit);else addEventListener('orientationchange',function(){setTimeout(fit,50)});
-})();</script><title>ANALYSIS SUGUS · Brawl Stars team analysis</title>
+})();</script><title>ANALYSIS SUGUS | Brawl Stars team analysis</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23c084fc'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2315121f'/%3E%3Crect x='1.5' y='1.5' width='61' height='61' rx='12.5' fill='none' stroke='%23a855f7' stroke-opacity='.45' stroke-width='3'/%3E%3Ctext x='32' y='43' font-family='Arial Black%2CArial%2Csans-serif' font-weight='900' font-size='30' text-anchor='middle' fill='url%28%23g%29'%3EAS%3C/text%3E%3Crect x='12' y='49' width='40' height='4' rx='2' fill='%23a855f7'/%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3710,7 +3710,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('[data-scmapopen]')){scMapOpen(SC.rival);return}
   const pk=t.closest('[data-scmappick]');if(pk){const v=pk.dataset.scmappick;if(v===SC.map&&!t.closest('#mapov'))return;SC.map=v;const o=$('mapov');if(o)o.remove();
     // show the choice at once, then build the report (it takes a moment with a lot of data)
-    document.querySelectorAll('.mt-sc .mt-t,.mt-sc .mt-all').forEach(b=>b.classList.toggle('on',b.title.split(' · ')[0]===v||(!v&&b.classList.contains('mt-all'))));document.body.classList.add('sc-busy');
+    document.querySelectorAll('.mt-sc .mt-t,.mt-sc .mt-all').forEach(b=>b.classList.toggle('on',b.title.split(/ [·|] /)[0]===v||(!v&&b.classList.contains('mt-all'))));document.body.classList.add('sc-busy');
     requestAnimationFrame(()=>setTimeout(()=>{renderDetail();document.body.classList.remove('sc-busy')},0))}});
 document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-scsel]');if(!s)return;SC[s.dataset.scsel]=s.value;renderDetail()});
 
@@ -6892,6 +6892,8 @@ function gtModal(i){const it=GTM[i];if(!it)return;const {t,e,o}=it,nmOf=g=>esc(s
   ov.classList.add('on')}
 function gtWithLineups(team){let h='';try{const its=Engine.setList(ds,DB,team,mapsFilter()),LU=luApply(team,its,'',false);GT_KEEP=LU.act?{team,ids:new Set(LU.items.map(x=>x.i))}:null}catch(e){GT_KEEP=null}
   try{h=groupTab()}finally{GT_KEEP=null}return h}
+let GTMO=store.get('tvt:gtmo')==='mode'?'mode':'most';
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gtmo]');if(!b)return;GTMO=b.dataset.gtmo;store.set('tvt:gtmo',GTMO);renderDetail()});
 function groupTab(){
   const T=groupTeams();
   if(!T.length)return '<p class="msg" style="margin:14px 0">Choose teams above ("Several teams together" lets you pick as many as you want).</p>';
@@ -6965,21 +6967,23 @@ function groupTab(){
   const weekH=sec('Win rate per week',`<div class="gt-scroll gt-wk"><div class="gt-wbs">${blocks}</div></div>`,
     `Weeks of 7 days counted from the start date (${fmtDate(rg.from)}) to the end date (${fmtDate(rg.to)}). In each week the teams are sorted by win rate; the stronger the colour, the higher the win rate within that week.`);
   // 5) top 20 picks and duos of the teams together + the 18 maps by sets played
-  const pk={},du={},mp={};let NS=0;
+  const pk={},du={},mp={},mw={};let NS=0;
   for(const t of T)for(const x of per[t]){NS++;const br=[...new Set(((x.sd==='a'?x.m.ba:x.m.bb)||[]).filter(Boolean))];
     for(const b of br){const e=pk[b]||(pk[b]={n:0,w:0});e.n++;e.w+=x.win}
     for(let i=0;i<br.length;i++)for(let j=i+1;j<br.length;j++){const k=[br[i],br[j]].sort().join(' + '),e=du[k]||(du[k]={n:0,w:0});e.n++;e.w+=x.win}
-    mp[x.m.m]=(mp[x.m.m]||0)+1}
+    mp[x.m.m]=(mp[x.m.m]||0)+1;mw[x.m.m]=(mw[x.m.m]||0)+(x.win===1?1:0)}
   const ptab=(obj,lab)=>{const top=Object.entries(obj).sort((a,b)=>b[1].n-a[1].n||b[1].w-a[1].w).slice(0,20);
     return `<table class="rank"><thead><tr><th class="rk"></th><th>${lab}</th><th class="num">Picks</th><th class="num">Pick rate</th><th class="num">Wins</th><th class="num">Win rate</th></tr></thead><tbody>${top.map(([k,e],i)=>`<tr><td class="rk">${i+1}</td><td>${k.split(' + ').length===2?duoH(k.split(' + ')):`<span class="bnc">${bimg(k,'bi')}<span class="bnm">${esc(k)}</span></span>`}</td><td class="num">${e.n}</td><td class="num">${pc(e.n,NS)}</td><td class="num">${e.w}</td><td class="num heat" style="${wrHeat(e.w/e.n)}">${Math.round(100*e.w/e.n)}%${wrBar(e.w/e.n)}</td></tr>`).join('')}</tbody></table>`};
   const maps=[...rotKeys()].map(k=>{const nm=Object.keys(mp).find(m=>mkey(m)===k)||[...PICKMAPS].find(m=>mkey(m)===k)||k;return [nm,mp[nm]||0]}).sort((a,b)=>b[1]-a[1]);
-  const mapsH=`<div class="gt-maps3">${[0,1,2].map(g=>maps.slice(g*6,g*6+6)).filter(x=>x.length).map((G,g)=>`<table class="rank gt-maps"><thead><tr><th class="rk"></th><th>Map</th><th class="num">Sets</th></tr></thead><tbody>${G.map(([m,n],i0)=>{const i=g*6+i0;return `<tr><td class="rk">${i+1}</td><td><span class="gt-tn">${mimg(m,'gt-mi')}${IMGS['mode'+mkey(modeOfMap(m))]?`<img class="gt-mo" src="${IMGS['mode'+mkey(modeOfMap(m))]}" alt="" title="${esc(modeOfMap(m))}">`:''}<b>${esc(m)}</b></span></td><td class="num">${n}</td></tr>`}).join('')}</tbody></table>`).join('')}</div>`;
+  const mcard=(m,n,i)=>{const md=modeOfMap(m)||'',mi=IMGS['mode'+mkey(md)];return `<div class="gt-m5c">${i<0?"":`<i>${i+1}</i>`}${mimg(m,'gt-m5i')}<div><b>${esc(m)}</b><small>${mi?`<img src="${mi}" alt="">`:''}${esc(md)}</small></div><strong>${n}<small>${n===1?'set':'sets'}</small></strong></div>`};
+  const mapsH=`<div class="gt-m5s"><span class="seg2">${[['most','Most played'],['mode','By mode']].map(([k,l])=>`<button type="button" data-gtmo="${k}" aria-pressed="${k===GTMO}">${l}</button>`).join('')}</span></div>`
+    +(GTMO==='mode'?byModeHTML(maps.map(([m,n])=>({k:m,n,w:mw[m]||0})),e=>mcard(e.k,e.n,-1)):`<div class="gt-m5" style="--r:${Math.ceil(maps.length/5)}">${maps.map(([m,n],i)=>mcard(m,n,i)).join('')}</div>`);
   const pmH=sec('Picks and maps of the selected teams together',`<div class="gt-pm">${[['Top 20 picks · '+NS+' team-sets',ptab(pk,'Brawler')],['Top 20 duos (same team)',ptab(du,'Duo')],['Maps · most played first',mapsH]].map(([h,t])=>`<div class="pdcol"><div class="toolrow pdhead"><div class="ttl" style="margin:0">${h}</div></div><div class="scroll pds">${t}</div></div>`).join('')}</div>`,
     'Picks: sets of the selected teams where the brawler (or the duo) was used, each team counted on its own. Pick rate = % of those sets. Maps: sets played on each of the 18 rotation maps, with the icon of their mode.');
   const tlH=sec('Timeline',nxTimeline(T,per),'One row per team, one column per day: every square is a set (green won, red lost, yellow border = tournament), in the order they were played. Click a day to open it in Match Selector.');
   const prH=sec('Under pressure',nxPressure(T,per),'Comebacks = sets won after losing the first game · Closing out = sets won after winning the first game · Deciders = sets that went to a 3rd game. Only sets where the order of the games is known.');
   const prF=`<div class="nx-mores gt-prf"><button type="button" class="nx-more${PRMORE?' on':''}" data-prmore>${PRMORE?'▾ Hide':'▸ Show'} Under pressure <small>comebacks, closing out, deciders</small></button></div>`+(PRMORE?prH:'');
-  const mapsOnly=sec('Maps · most played first',mapsH);
+  const mapsOnly=sec('Maps',mapsH);
   return `<div class="gt">${matches}${tlH}${h2h}${prF}${weekH}${mapsOnly}</div>`}
 function tierTab(){if(TL.view==='tw')return twTab(); // rev368: Twitter has its own bar (no Tier List controls)
   tlDef();const C=tlCalc();TLC=C;const off=M.D.off,sel=new Set(TL.teams&&TL.teams.length?TL.teams:off),all=!(TL.teams&&TL.teams.length);
@@ -7259,6 +7263,8 @@ async function brLoad(){
 }
 function brKill(a,d){ // basics a needs to defeat d (worst case = min damage, best case = max damage)
   const lo=Math.ceil(d.hp/(a.dmax*a.hits)),hi=Math.ceil(d.hp/(a.dmin*a.hits));return {lo,hi,pct:a.dmin*a.hits/d.hp,pctMax:a.dmax*a.hits/d.hp}}
+// the separator between data is drawn as a thin line by the fonts (282-css-separador.css); the grey help boxes of the browser use the font of the system
+document.addEventListener('mouseover',e=>{for(let x=e.target;x&&x.getAttribute;x=x.parentElement){const t=x.getAttribute('title');if(t){if(t.includes('·'))x.setAttribute('title',t.replace(/·/g,'|'));break}}},true);
 
 
 function npHTML(items,side){
@@ -7490,7 +7496,7 @@ function playersTab(embed){
     const P=Engine.playersFor(Object.assign({},ds,{matches:ds.matches.filter(m=>keep.has(m.i))}),team,mapsFilter());
     if(LU.act)PL_ACT=true;
     return (LU.act?topPlayers(team,P):teamPlayers(team,P)).map(p0=>{const p=p0.n?p0:null,nm=p0.name,GS=plGameStats(team,p0.tags,mapsFilter(),keep),hs=GS.tot.g>0;
-      const rows=p?p.list.map((x,i)=>{const wr=x.w/x.n,e=GS.B[x.b];return `<tr><td class="rk">${i+1}</td><td class="ic" title="${esc(x.b)} · ${tLbl(typeOf(x.b))}">${bimg(x.b,'bi card')||esc(x.b)}</td><td class="num">${x.n}</td>${hs?'':`<td class="num">${x.w}</td>`}<td class="num heat" style="${wrHeat(wr)}">${Math.round(wr*100)}%</td>${hs?`<td class="num pkd">${e&&e.g?kdS(e):'·'}</td><td class="num pkd">${e&&e.g?fmtK(e.dm/e.g):'·'}</td>`:''}</tr>`}).join(''):'';
+      const rows=p?p.list.map((x,i)=>{const wr=x.w/x.n,e=GS.B[x.b];return `<tr><td class="rk">${i+1}</td><td class="ic" title="${esc(x.b)} · ${tLbl(typeOf(x.b))}">${bimg(x.b,'bi card')||esc(x.b)}</td><td class="num">${x.n}</td>${hs?'':`<td class="num">${x.w}</td>`}<td class="num heat" style="${wrHeat(wr)}">${Math.round(wr*100)}%</td>${hs?`<td class="num pkd">${e&&e.g?kdS(e):'–'}</td><td class="num pkd">${e&&e.g?fmtK(e.dm/e.g):'–'}</td>`:''}</tr>`}).join(''):'';
       const tc={};if(p)for(const x of p.list){const ty=typeOf(x.b);tc[ty]=(tc[ty]||0)+1}
       const tcn=p?`<div class="tcnt"><small>Brawlers by type</small>${TYL.filter(t=>tc[t]).map(t=>`<span class="tchip" title="${tLbl(t)}"><i style="background:${TYPE_COL[t]||TYPE_COL.OTHER}"></i>${tLbl(t)} <b>${tc[t]}</b></span>`).join('')}</div>`:'';
       return `<div class="pcol"><div class="phead" data-tc="${esc(team)}"><b>${esc(nm)}</b><small>${p?Math.round(100*p.w/p.n)+'% win rate ['+p.n+' sets] · '+plural(p.list.length,'brawler'):'no sets'}</small></div>${plStatsLine(GS)}
@@ -8626,8 +8632,8 @@ function luApply(team,items,key,stack){
   for(const p of PL)for(const g of p.tags||[])tg2n[g]=p.name;
   const keyOf=x=>[...new Set(x.myTags.map((g,k)=>g==null?null:(tg2n[g]||x.myNames[k]||PLAYER_NAMES[g]||g)).filter(Boolean))].sort((a,b)=>a<b?-1:1).join(' · ');
   const L={};
-  for(const x of items){const k=keyOf(x);if(!k)continue;const e=L[k]||(L[k]={k,g:0,s:0,w:0,l:0,d:''});
-    if(x.s)continue;const m=String(x.sc||'').match(/(\d+)\D+(\d+)/);if(m){e.g+=(+m[1])+(+m[2])}
+  for(const x of items){const k=keyOf(x);if(!k)continue;const e=L[k]||(L[k]={k,g:0,gw:0,gl:0,s:0,w:0,l:0,d:''});
+    if(x.s)continue;const m=String(x.sc||'').match(/(\d+)\D+(\d+)/);if(m){e.g+=(+m[1])+(+m[2]);if(x.win!==.5){e.gw+=+m[1];e.gl+=+m[2]}}
     if(x.win===1){e.s++;e.w++}else if(x.win===0){e.s++;e.l++}else e.s++;if(x.d>e.d)e.d=x.d;
     if(e.reg===undefined)e.reg=true;if(!luReg(team,x.myTags)&&!luRegN(team,k))e.reg=false}
   const list=Object.values(L).filter(e=>e.s).sort((a,b)=>b.g-a.g||b.s-a.s||(a.k<b.k?-1:1));
@@ -9573,7 +9579,7 @@ function twTweet(){const A=document.getElementById('tc-tw');if(!A)return '';cons
   else if(TWF.info==='wp'){A.querySelectorAll('.tk').forEach(c=>{const t=[...c.querySelectorAll('.tk-t b')].map(tx),s=[...c.querySelectorAll('.tk-sc b')].map(tx),v=tx(c.querySelector('.tk-st'));if(t.length===2)L.push('▸ '+t[0]+' '+(s.length===2?s[0]+'-'+s[1]:'vs')+' '+t[1]+(v?' · '+v:''))})}
   else{const P=A.querySelector('.td-p1');if(P){L.push(cap(tx(P.querySelector('h4')).replace(/ %.*$/,''))+':');P.querySelectorAll('.td-r').forEach(r=>{const n=tx(r.querySelector('.td-n')),p=tx(r.querySelector('.td-p'));if(n)L.push('▸ '+cap(n)+' '+p)})}
     const hl=A.querySelector('.td-h');if(hl&&TWF.info==='day'){const k=tx(hl.querySelector('small')),n=tx(hl.querySelector('b'));if(k&&n)L.push('',cap(k)+': '+cap(n))}}
-  L.push('','#BrawlStars');return L.join('\n').replace(/\n{3,}/g,'\n\n').slice(0,1200)}
+  L.push('','#BrawlStars');return L.join('\n').replace(/\n{3,}/g,'\n\n').replace(/·/g,'|').slice(0,1200)}
 // rev368: Predictions for any tournament or period: for each series of the last day, the chance the model gave each team
 // (ratings worked out only with the sets played BEFORE that day) next to the real result.
 const TWPR={};
@@ -10612,7 +10618,7 @@ function kxForm(team){let fh='';try{fh=nmForm(team)}catch(e){}const t=document.c
 // team summary: big on Overview (or everywhere if asked), one thin bar elsewhere / when hidden
 // current trio against every other lineup (stand-ins, former players). Independent of the lineup filter; null when there is nothing to compare
 function trioSplit(team,L){const P=(FULL&&FULL.pickPlayers&&FULL.pickPlayers[String(team).toUpperCase()])||[];if(P.length<3)return null;
-  const a={w:0,n:0},b={w:0,n:0};for(const e of L){const o=e.reg?a:b;o.w+=e.w;o.n+=e.w+e.l}return a.n&&b.n?{trio:a,rest:b}:null}
+  const a={w:0,n:0,gw:0,gn:0},b={w:0,n:0,gw:0,gn:0};for(const e of L){const o=e.reg?a:b;o.w+=e.w;o.n+=e.w+e.l;o.gw+=e.gw||0;o.gn+=(e.gw||0)+(e.gl||0)}return a.n&&b.n?{trio:a,rest:b}:null}
 function trioSets(team){return trioSplit(team,(ds&&ds.matches||[]).filter(m=>!m.s&&!m.dr&&(m.a===team||m.b===team)).map(m=>{const A=m.a===team,w=A===(m.y===1)?1:0;return {reg:luReg(team,A?m.ta:m.tb),w,l:1-w}}))}
 function trioHTML(T,fk){if(!T)return '';const row=(l,x,k)=>{const p=kxPc(x.w,x.n),c=`<span>${l}</span><b style="color:${kxCol(p)}">${p}%</b><small>${plural(x.n,'set')}</small>`;
     return !k||fk==null?`<div>${c}</div>`:`<button type="button" data-fk="${esc(fk)}" data-luset="${k}">${c}</button>`};
@@ -10620,7 +10626,8 @@ function trioHTML(T,fk){if(!T)return '';const row=(l,x,k)=>{const p=kxPc(x.w,x.n
 function kxHero(team,D,isOv){const C=tsAgg(D.items0),RK=tsRank(team),reg=REGION[team]||'',F=kxForm(team);
   const sp=kxPc(C.W,C.N),gp=kxPc(C.gw,C.gw+C.gl),fav=C.fav,bm=C.mp[0];
   const full=KXSUM==='all'||(KXSUM==='ov'&&isOv),TR=D.LU&&D.LU.list?trioSplit(team,D.LU.list):null,tools=`${luHero(team,D)}<button type="button" class="u-share" data-tshare="${esc(team)}">⤓ Share as image</button>`;
-  if(!full)return `<section class="kx-box kx-bar">${logo(team,'kx-bl')}<b class="kx-bnm">${esc(team)}</b><span class="kx-bm">${reg?esc(reg)+' · ':''}${plural(C.N,'set')}${D.luAct?' · lineup filter on':''}</span>${F.sq?`<span class="kx-form">${F.sq}</span>`:''}<span class="kx-bm">${C.N?sp+'% sets · ':''}${TR?`main trio ${kxPc(TR.trio.w,TR.trio.n)}% · `:''}${C.gw+C.gl?gp+'% games':''}</span><span class="kx-tools">${tools}<button type="button" class="kx-tg" data-kxsum="${isOv?'ov':'all'}">▾ Show summary</button></span></section>`;
+  const pcb=(l,p)=>`<span class="kx-bm">${l} <b style="color:${kxCol(p)}">${p}%</b></span>`;
+  if(!full)return `<section class="kx-box kx-bar">${logo(team,'kx-bl')}<b class="kx-bnm">${esc(team)}</b>${reg?`<span class="kx-bm">${esc(reg)}</span>`:''}<span class="kx-bm"><b>${C.N}</b> ${C.N===1?'set':'sets'}</span>${D.luAct?'<span class="kx-bm">Lineup filter on</span>':''}${C.N?pcb('Sets',sp):''}${C.gw+C.gl?pcb('Games',gp):''}${TR?`<span class="kx-bmt"><span class="kx-bm">Main trio</span>${pcb('Sets',kxPc(TR.trio.w,TR.trio.n))}${TR.trio.gn?pcb('Games',kxPc(TR.trio.gw,TR.trio.gn)):''}</span>`:''}<span class="kx-tools">${tools}<button type="button" class="kx-tg" data-kxsum="${isOv?'ov':'all'}">▾ Show summary</button></span></section>`;
   const rk=(n)=>RK?`<span class="kx-rk" style="color:${n<=RK.n/3?'#4ade80':n>2*RK.n/3?'#f87171':'#a8a4c8'}">${kxOrd(n)} of ${RK.n}</span>`:'';
   return `<div class="kx-togw"><button type="button" class="kx-tg" data-kxsum="${isOv?'off':'ov'}">▴ Hide summary</button></div><section class="kx-top">
    <div class="kx-box kx-team">${logo(team,'kx-tl')}<div class="kx-tt"><h1>${esc(team)}</h1><p>${reg?esc(reg)+' · ':''}${plural(C.N,'set')} in the period${D.luAct?' · lineup filter on':''}</p>
@@ -11182,7 +11189,7 @@ document.addEventListener('click',e=>{if(typeof tab==='undefined'||tab!=='scout'
   const fp=t.closest('[data-nmfp]');if(fp){const [i,v]=fp.dataset.nmfp.split('|'),o=nmObj();nmSetsOf(o);const s=o.sets[+i];if(s){s.fp=s.fp===v?'':v;ppTouch(NMK());renderDetail()}return}
   if(t.closest('[data-nmseed]')){const o=nmObj();o.seed=o.seed==='H'?'L':'H';ppTouch(NMK());renderDetail();return}
   if(t.closest('[data-nmcopy]')){const o=nmObj(),S=nmSetsOf(o);
-    const txt=S.map((s,i)=>`Set ${i+1}${s.m?' · '+(modeOfMap(s.m)||'')+' · '+s.m:''}: ${s.fp==='1st'?'1st pick':s.fp==='last'?'Last pick':'–'}`).join('\n');
+    const txt=S.map((s,i)=>`Set ${i+1}${s.m?' | '+(modeOfMap(s.m)||'')+' | '+s.m:''}: ${s.fp==='1st'?'1st pick':s.fp==='last'?'Last pick':'–'}`).join('\n');
     const done=()=>{NMPL.copied=1;renderDetail();setTimeout(()=>{NMPL.copied=0;if(tab==='scout')renderDetail()},1500)};
     try{navigator.clipboard.writeText(txt).then(done,done)}catch(err){done()}return}},true);
 document.addEventListener('change',e=>{if(typeof tab==='undefined'||tab!=='scout')return;const t=e.target;
@@ -12054,25 +12061,35 @@ const kxPrepLv=m=>{try{return p3Level(p3Get(P3K(m,'')))}catch(e){return 0}};
 // bans of the rivals in one set: the ones that came with the set, else the ones of its saved draft
 function kxOpBans(x){if((x.opBans||[]).some(Boolean))return x.opBans.filter(Boolean);const m=mOfI(x.i);if(!m)return [];const B=setBans(m);if(!B.src)return [];
   const tm=x.myTeam||x.team,A=m.a===tm||(m.b!==tm&&brKey(m.ba)===brKey(x.mine));return ((A?B.b:B.a)||[]).filter(Boolean)}
-function kxMaps(its,C){const L=Object.values(C.MP).filter(e=>e.n>=3);if(!L.length)return '';
+// the maps of the rotation are always there, also with few or no sets (5 columns of 3); any other map needs 3+ sets
+function kxMapList(C){const by={},sel=statMaps.length?new Set(statMaps.map(mkey)):null,L=[],seen=new Set();for(const e of Object.values(C.MP))by[mkey(e.k)]=e;
+  for(const m of (MODELIST||[]).flatMap(x=>x[1]||[])){const k=mkey(m);if(seen.has(k)||sel&&!sel.has(k))continue;seen.add(k);L.push(by[k]||{k:m,n:0,w:0})}
+  for(const k in by)if(!seen.has(k)&&by[k].n>=3)L.push(by[k]);return L}
+// maps grouped by mode, the best mode first (win rate of its sets together); modes with fewer than 3 sets go last
+function byMode(L){const G={};for(const e of L){const md=modeOfMap(e.k)||'Other',g=G[md]||(G[md]={md,n:0,w:0,L:[]});g.n+=e.n;g.w+=e.w;g.L.push(e)}
+  return Object.values(G).sort((a,b)=>(a.n<3)-(b.n<3)||(a.n&&b.n?b.w/b.n-a.w/a.n:0)||b.n-a.n)}
+// one column per mode, 5 columns; a sixth mode starts another row
+function byModeHTML(L,card){return `<div class="bym">${byMode(L).map(g=>{const mi=IMGS['mode'+mkey(g.md)],p=kxPc(g.w,g.n);return `<section><header>${mi?`<img src="${mi}" alt="">`:''}<b>${esc(g.md)}</b><strong style="color:${g.n<3?'#a8a4c8':kxCol(p)}">${g.n?p+'%':'–'}</strong></header>${g.L.map(card).join('')}</section>`}).join('')}</div>`}
+function kxMaps(its,C){const L=its.length?kxMapList(C):[];if(!L.length)return '';
   const V=KXMV_L.filter(([k])=>!(k==='pr'&&isVw())),v=V.some(([k])=>k===KXMV)?KXMV:'wr',lv=v==='pr'||v==='wr'&&!isVw();
-  L.sort(KXMO==='weak'?(a,b)=>a.w/a.n-b.w/b.n||b.n-a.n:(a,b)=>b.n-a.n||b.w-a.w);
+  const mo=['weak','most','mode'].includes(KXMO)?KXMO:'weak';
+  L.sort(mo==='mode'?(a,b)=>(a.n<3)-(b.n<3)||(a.n&&b.n?b.w/b.n-a.w/a.n:0)||b.n-a.n:mo==='weak'?(a,b)=>(a.n<3)-(b.n<3)||(a.n&&b.n?a.w/a.n-b.w/b.n:0)||b.n-a.n:(a,b)=>b.n-a.n||b.w-a.w);
   const T={};for(const x of its){if(!x.map)continue;const t=T[x.map]||(T[x.map]={P:{},B:{},nb:0});
     for(const b of (x.mine||[]).filter(Boolean)){const e=t.P[b]||(t.P[b]={n:0,w:0});e.n++;if(x.win===1)e.w++}
     if(v==='bn'){const bs=kxOpBans(x);if(bs.length){t.nb++;for(const b of new Set(bs))t.B[b]=(t.B[b]||0)+1}}}
   const three=(A,f)=>A.length?`<div class="kxm-3">${A.map(([b,e])=>`<span title="${esc(b)}">${bimg(b,'')}${f(e)}</span>`).join('')}</div>`:'<div class="kxm-3"><small>No data</small></div>';
-  const card=e=>{const p=kxPc(e.w,e.n),c=kxCol(p),t=T[e.k]||{P:{},B:{},nb:0},md=modeOfMap(e.k)||'',mi=IMGS['mode'+mkey(md)],P=Object.entries(t.P).sort((a,b)=>b[1].n-a[1].n||b[1].w-a[1].w),l=lv?kxPrepLv(e.k):0;
+  const card=e=>{const p=kxPc(e.w,e.n),c=e.n<3?'#a8a4c8':kxCol(p),t=T[e.k]||{P:{},B:{},nb:0},md=modeOfMap(e.k)||'',mi=IMGS['mode'+mkey(md)],P=Object.entries(t.P).sort((a,b)=>b[1].n-a[1].n||b[1].w-a[1].w),l=lv?kxPrepLv(e.k):0;
     const tag=`<button type="button" class="kx-tag ${KXPREP[l][1]}" data-wsprep="${esc(e.k)}" title="Open in Draft prep">${KXPREP[l][0]}</button>`;
     let mid='',r='';
-    if(v==='wr'){mid=P[0]?`<div class="kxm-tp" title="Top pick">${bimg(P[0][0],'')}<span>${esc(P[0][0])}<small>${plural(P[0][1].n,'set')}</small></span></div>`:'';r=`<b class="kxm-v" style="color:${c}">${p}%</b>${isVw()?'':tag}`}
+    if(v==='wr'){mid=P[0]?`<div class="kxm-tp" title="Top pick">${bimg(P[0][0],'')}<span>${esc(P[0][0])}<small>${plural(P[0][1].n,'set')}</small></span></div>`:'';r=`<b class="kxm-v" style="color:${c}">${e.n?p+'%':'–'}</b>${isVw()?'':tag}`}
     else if(v==='pk')r=three(P.slice(0,3),e=>`<b style="color:${kxCol(kxPc(e.w,e.n))}">${kxPc(e.w,e.n)}%</b><small>${plural(e.n,'set')}</small>`);
     else if(v==='bn')r=three(Object.entries(t.B).sort((a,b)=>b[1]-a[1]).slice(0,3),n=>`<b>${kxPc(n,t.nb)}%</b><small>${n} of ${t.nb}</small>`);
     else r=tag.replace('kx-tag','kx-tag big');
-    return `<div class="kxm${v==='pk'||v==='bn'?' w3':''}" style="--c:${c}">${mimg(e.k,'kxm-i')}<div class="kxm-n"><b>${esc(e.k)}</b><small>${mi?`<img src="${mi}" alt="">`:''}${esc(md)} · ${e.w}W ${e.n-e.w}L</small>${mid}</div><div class="kxm-r">${r}</div></div>`};
+    return `<div class="kxm${v==='pk'||v==='bn'?' w3':''}" style="--c:${c}">${mimg(e.k,'kxm-i')}<div class="kxm-n"><b>${esc(e.k)}</b><small>${mi?`<img src="${mi}" alt="">`:''}${esc(md)} · ${e.n?`${e.w}W ${e.n-e.w}L`:'no sets'}</small>${mid}</div><div class="kxm-r">${r}</div></div>`};
   const wk=v==='wk'?tsWeekMaps(its):'',seg=(at,A,on)=>`<span class="seg2">${A.map(([k,l])=>`<button type="button" ${at}="${k}" aria-pressed="${k===on}">${l}</button>`).join('')}</span>`;
   const sub={wr:'set win rate and top pick',pk:'their 3 most picked on each map',bn:'what rivals ban against them',pr:'General sheet in Draft prep',wk:'set win rate per week'}[v];
-  return `<section class="kx-box kxm-box"><header class="kx-h">Maps of the period<small>${plural(L.length,'map')} with 3+ sets · ${sub}</small><span class="kxm-ct">${v==='wk'?'':seg('data-kxmo',[['weak','Weakest first'],['most','Most played']],KXMO==='weak'?'weak':'most')}${seg('data-kxmv',V,v)}</span></header>
-    ${v==='wk'?wk||'<p class="msg">Not enough sets.</p>':`<div class="kxm-g">${L.map(card).join('')}</div>`}</section>`}
+  return `<section class="kx-box kxm-box"><header class="kx-h">Maps of the period<small>${plural(L.length,'map')} · ${sub}</small><span class="kxm-ct">${v==='wk'?'':seg('data-kxmo',[['weak','Weakest first'],['most','Most played'],['mode','By mode']],mo)}${seg('data-kxmv',V,v)}</span></header>
+    ${v==='wk'?wk||'<p class="msg">Not enough sets.</p>':mo==='mode'?byModeHTML(L,card):`<div class="kxm-g${ALLMAPS?' col':''}" style="--r:${Math.ceil(L.length/5)}">${L.map(card).join('')}</div>`}</section>`}
 // last matches of the team with the filters of the page: a gap of more than MX_GAP minutes against the same rival is another match
 function kxLast(items,team){const its=(items||[]).filter(x=>!x.s&&x.win!=null).map(x=>{const m=mOfI(x.i);return {x,t:m?m.t:0,e:m?m.last||m.t:0,k:x.d+'|'+(x.opTeam||(x.opTags||[]).filter(Boolean).slice().sort().join()||x.opp||'?')}}).sort((a,b)=>a.x.d<b.x.d?-1:a.x.d>b.x.d?1:a.t-b.t);
   const L=[],cur={};for(const q of its){let g=cur[q.k];if(!g||q.t-g.e>MX_GAP*60){g=cur[q.k]={x:q.x,e:0,t:q.t,s:[]};L.push(g)}g.s.push(q.x);g.e=Math.max(g.e,q.e)}
@@ -15789,7 +15806,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#detail .kx-chart')||byHead(/^Win rate by/i),t:'Win rate by day',d:'Sets and games win rate, by day or by week. Click a point to open the matches of that day in Match Selector.'},
       {el:()=>$v('#detail .kx-radar'),t:'Draft win-conditions & counters',d:'Win rate by mode, what rivals ban against them, the hardest brawlers to face, and what to ban against them.'},
       {el:()=>$v('#detail .kxl-box'),t:'Last matches',d:'The last five matches, set by set. Click one to open it in Match Selector.'},
-      {el:()=>byHead(/^Maps of the period/i),t:'Maps of the period',d:'Every map with 3 or more sets, the weakest first. The buttons change what the cards show: <b>Win rate</b>, <b>Picks</b>, <b>Bans</b>, <b>Prep</b> or <b>By week</b>.'},
+      {el:()=>byHead(/^Maps of the period/i),t:'Maps of the period',d:'Every map of the rotation, the weakest first (maps with fewer than 3 sets go last). The buttons change what the cards show: <b>Win rate</b>, <b>Picks</b>, <b>Bans</b>, <b>Prep</b> or <b>By week</b>. <b>By mode</b> puts one mode in each column, the best one first.'},
       {el:()=>$v('#detail .brx'),t:'The team against each brawler',d:'Set win rate when the rival plays each brawler, around the 50% line: red = they lose against it, green = they win.'},
       {el:()=>byHead(/^Most picked brawlers/i),t:'Most picked brawlers',d:'Their brawlers with sets, wins and win rate. <b>See all</b> opens the Picks section.'},
       {el:()=>$v('#detail .ux-more'),t:'More, folded',d:'Best duos, team fingerprint, key findings and more. Click a title to open it.'}],
@@ -17997,7 +18014,8 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) .msx-team 
 .kx-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:10px;flex-wrap:wrap}
 .kx-bar .kx-bl{width:40px;height:40px;object-fit:contain}
 .kx-bnm{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;font-weight:800}
-.kx-bm{color:#8f8ba0;font-size:13px}.kx-form{display:inline-flex}
+.kx-bm{color:#cfcbe0;font-size:17px;font-weight:600;line-height:28px;white-space:nowrap;margin-left:5px}.kx-bm b{color:#f2f2f7;line-height:1;font-size:23px;font-weight:800;margin-left:3px}
+.kx-bmt{display:inline-flex;align-items:center;gap:12px;margin-left:5px;padding-left:16px;border-left:1px solid #3a3848}.kx-bmt .kx-bm:first-child{margin-left:0;color:#f2f2f7}.kx-bmt .kx-bm+.kx-bm{margin-left:0}
 .kx-bar .kx-tools{margin:0 0 0 auto}
 /* overview */
 .kx-mid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:10px;margin:0 0 10px}
@@ -19137,12 +19155,17 @@ html body #detail .kxl:not(#_a):not(#_b):hover{background:#ffffff0a}
 .kxl em{font-style:normal;font-size:11px;color:#facc15}.kxl-s{display:flex;justify-content:flex-end}.kxl .kx-sq{font-style:normal}.kx-sq.d{background:#a8a4c8}.kxl-r{font-size:17px;white-space:nowrap}
 .kxm-box,.kx-box:has(>.kxb-g){margin-bottom:10px}.kxm-box .kx-h{flex-wrap:wrap}.kxm-ct{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px}
 .kxm-g,.kxb-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+/* the rotation has 15 maps: 5 columns of 3 (Hugo, 23 Dec 2026); with Picks and Bans the three brawlers go under the name */
+.kxm-g{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* All maps: each column is filled before the next one, only the last column can be short */
+@media (min-width:1101px){.kxm-g.col{grid-auto-flow:column;grid-template-rows:repeat(var(--r),auto)}}
 .kxm{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid #24222f;border-left:3px solid var(--c);padding:10px}
 .kxm-i{width:58px;height:84px;object-fit:cover;flex:0 0 auto}.kxm-n{flex:1 1 auto;min-width:0}.kxm-n>b{display:block;font-size:16px;line-height:1.2}
 .kxm-n>small{display:block;color:#8f8ba0;font-size:12px;margin-top:2px}.kxm-n>small img{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .kxm-tp{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:12px}.kxm-tp img{width:28px;height:28px;object-fit:cover}.kxm-tp small{display:block;color:#8f8ba0;font-size:11px}
 .kxm-r{flex:0 0 auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}.kxm-v{font-size:27px;font-weight:800;line-height:1}
-.kx-tag{text-transform:uppercase}.kx-tag.big{font-size:13px;padding:8px 14px}
+.kxm.w3{align-items:end;display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px 12px}.kxm.w3 .kxm-i{grid-row:1/3;align-self:center}.kxm.w3 .kxm-r{align-items:flex-start}.kxm.w3 .kxm-n{align-self:end}
+.kx-tag{text-transform:uppercase}.kx-tag.big{font-size:12px;padding:7px 9px}
 .kxm-3{display:flex;gap:8px}.kxm-3>span{width:46px;font-size:12px}.kxm-3 img{width:44px;height:44px;object-fit:cover;display:block;margin:0 auto 3px}.kxm-3 b,.kxm-3 small{display:block;line-height:1.25}.kxm-3 small{color:#8f8ba0;font-size:10.5px;white-space:nowrap}
 .kxb{display:flex;align-items:center;gap:12px;border:1px solid #24222f;padding:8px 12px;min-width:0}.kxb img{width:42px;height:42px;object-fit:cover}.kxb>div{flex:1 1 auto;min-width:0}.kxb b{font-size:15px}.kxb small{display:block;color:#8f8ba0;font-size:12px}.kxb>span{font-size:21px;font-weight:800}
 /* draft prep: start */
@@ -19164,12 +19187,25 @@ html body .p4:not(#_a):not(#_b):not(#_c) .p4gc:hover{border-color:#f4aa0b}
 .rsh-p .in{border-color:#4ade80}.rsh-p .in small{color:#4ade80}.rsh-p .out{border-style:dashed;opacity:.65}.rsh-p .out small{color:#f87171}
 .rsh-b{display:block;height:9px;background:#ffffff1f}.rsh-b u{display:block;height:100%}.rsh-v{font-size:23px;font-weight:800}
 .rsh-f{display:flex;flex-wrap:wrap;gap:12px 34px;align-items:center;border-top:1px solid #24222f;padding-top:10px}.rsh-f>span{display:inline-flex;align-items:center;gap:8px}.rsh-f small{text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}.rsh-f img{width:20px;height:20px}
-@media (max-width:1300px){.kxm-g,.kxb-g{grid-template-columns:repeat(2,minmax(0,1fr))}.p4gg{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))}}
+@media (max-width:1500px){.kxm.w3 .kxm-i{grid-row:auto}.kxm.w3 .kxm-r{grid-column:1/3;align-items:center}.kxm:not(.w3){flex-wrap:wrap}.kxm:not(.w3) .kxm-n{flex-basis:calc(100% - 70px)}.kxm:not(.w3) .kxm-r{flex:1 1 100%;flex-direction:row;justify-content:space-between}}
+@media (max-width:1300px){.kxb-g{grid-template-columns:repeat(2,minmax(0,1fr))}.p4gg{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))}}
+@media (max-width:1100px){.kxm-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){.kxm-g,.kxb-g{grid-template-columns:1fr}.p4gg{grid-template-columns:repeat(2,minmax(0,1fr))}.rsh-r{grid-template-columns:1fr}}
 .kxm-box .kx-h>small{margin:0 0 0 12px}
 .kxm-box .hmw{max-height:none!important;overflow:visible!important}
 /* sign-in: only the chosen season is lit (the button style of the box painted both) */
 html body #gate .ssg button{margin:0!important;width:auto;padding:8px 14px}html body #gate .ssg button:not(.on){background:transparent!important;color:#8e8ab0!important}
+/* Results: maps by sets played, 5 columns, each column filled before the next one */
+.gt-m5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(var(--r),auto);grid-auto-flow:column;gap:10px;padding:4px 0}
+.gt-m5c{display:flex;align-items:center;gap:10px;min-width:0;border:1px solid #24222f;padding:8px 10px}.gt-m5c>i{font-style:normal;color:#8f8ba0;font-size:13px;width:18px;text-align:center;flex:none}
+.gt-m5i{width:40px;height:58px;object-fit:cover;flex:none}.gt-m5c>div{flex:1 1 auto;min-width:0;text-align:left}.gt-m5c b{display:block;font-size:15px;line-height:1.2}
+.gt-m5c small{color:#8f8ba0;font-size:12px;font-weight:400}.gt-m5c div small img{width:16px;height:16px;vertical-align:-3px;margin-right:4px}.gt-m5c strong{flex:none;font-size:22px;line-height:1;text-align:center}.gt-m5c strong small{display:block;margin-top:3px;font-size:11px}
+@media (max-width:1100px){.gt-m5{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row}}
+.gt-m5s{display:flex;justify-content:flex-end;margin-bottom:10px}
+/* maps by mode: one mode per column, the best first (Overview and Results) */
+.bym{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 10px;align-items:start}.bym>section{display:grid;gap:10px;min-width:0}
+.bym header{display:flex;align-items:center;justify-content:center;gap:8px;border-bottom:1px solid #24222f;padding:4px 0 8px}.bym header img{width:24px;height:24px}.bym header b{font-size:16px}.bym header strong{font-size:20px;font-weight:800}
+@media (max-width:1100px){.bym{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><style id="barrashoja">/* bars around 50% (Tier List card, Next match, Team Stats, Players) and the match sheet (Dec 2026) */
 .brx{margin-bottom:14px}.brx .brx-m{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a8a4c8}
 html body .brx:not(#_a):not(#_b):not(#_c):not(#_d) :is(.brx-m,.brx-t) button{min-width:36px;height:30px;padding:0 10px;margin:0;border:1px solid #35323f;border-radius:0;background:transparent;color:#ece8f4;font:inherit;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;cursor:pointer}
@@ -19247,4 +19283,33 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) 
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px;max-height:164px;overflow-y:auto}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt-l .uxchip{width:100%!important;max-width:none;min-width:0;height:36px!important;margin:0}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt-l .grp-rd{flex:none;margin:0}
+</style><style id="separador">/* made by ops/separador.py: the middle dot between data is drawn as a thin vertical line (Hugo, 23 Dec 2026) */
+@font-face{font-display:swap;font-family:'Barlow Condensed';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'IBM Plex Sans';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'IBM Plex Sans';font-style:normal;font-weight:500;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'IBM Plex Sans';font-style:normal;font-weight:600;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'IBM Plex Sans';font-style:normal;font-weight:700;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgInter';font-style:normal;font-weight:200;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgInter';font-style:normal;font-weight:300;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgInter';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgInter';font-style:normal;font-weight:500;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgInter';font-style:normal;font-weight:600;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgInter';font-style:normal;font-weight:700;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgMono';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgNum';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgNum';font-style:normal;font-weight:500;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgNum';font-style:normal;font-weight:600;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'SgNum';font-style:normal;font-weight:700;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwAnton';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwBang';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwBebas';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwChalk';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwLil';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwMark';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwMono';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwMono';font-style:normal;font-weight:700;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwOrb';font-style:normal;font-weight:900;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwOsw';font-style:normal;font-weight:700;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwPix';font-style:normal;font-weight:400;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
+@font-face{font-display:swap;font-family:'TwPlay';font-style:normal;font-weight:900;src:url(assets/c9221e12c69f.woff2) format('woff2');font-display:block;unicode-range:U+00B7}
 </style>
