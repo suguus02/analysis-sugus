@@ -5134,7 +5134,7 @@ function drPage(list,k,f){const L=list.slice().sort((a,b)=>String(b.date||'').lo
   const more=L.length-P.n;return L.slice(0,P.n).map(f).join('')+(more>0?`<div class="dr-more"><button type="button" class="btn" data-drmore="${k}">Show ${Math.min(20,more)} more</button><span class="msg">${P.n} of ${L.length} drafts shown</span><button type="button" class="btn quiet" data-drmore="${k}" data-all="1">Show all</button></div>`:'')}
 function drRender(){const el=$('drmain');if(!el||view!=='draft')return;
   if(!M){DR.wait=true;el.className='sugm';el.innerHTML='';return}
-  DR.sim=true;el.className='sugm';el.innerHTML=dbHTML();dbPlacePop()}
+  DR.sim=true;el.className='sugm';el.innerHTML=dbHTML();dbPlacePop();if(DS.ctl==='bot'&&DS.d&&DS.phase!=='done')dsImitWarm()}
 // after choosing a brawler in the pop-up list, the pop-up opens straight away for the next free slot
 // run sgScores on the simulated draft (it reads DR.cur to know what is already used)
 function dsScores(kind,team,opp,allies,enemies,d){const keep=DR.cur;DR.cur=d||DS.d;try{return sgScores(kind,team,opp,DS.map,allies,enemies)}finally{DR.cur=keep}}
@@ -5167,15 +5167,22 @@ function dsBotBans(){const opp=DS.opp,botFirst=DS.d.coin==='red',out=[],pool=dsB
 // rev393: how a team really drafts. Model checked against real sets (pick by pick, the next 3 weeks):
 // what the team picks on this map + what its current players play + what everyone picks on the map lately + what goes with the picks it already has.
 // Recent sets weigh more (half every 5 days, 60 days back from the end of the period); every side of every set counts, scrims too.
-const DSI={k:null,v:null},DSIP={H:5,days:60,a1:.5,a2:.3,a3:.5,a4:.5,k1:4,k2:8,k3:20,kc:5};
-function dsImitData(){const F=FULL;if(!F||!F.matches)return null;const end=rangeOf(F).to,key=hsh(String(F.matches.length)+'|'+end+'|'+(flt2.type||''));if(DSI.k===key)return DSI.v;
+const DSI={k:null,v:null,w:null},DSIP={H:5,days:60,a1:.5,a2:.3,a3:.5,a4:.5,k1:4,k2:8,k3:20,kc:5};
+// Dec 2026: the key alone is cheap, so the board can fill the model while the user is still banning (dsImitWarm)
+const dsImitKey=()=>{const F=FULL;return F&&F.matches?hsh(String(F.matches.length)+'|'+rangeOf(F).to+'|'+(flt2.type||'')):null};
+function dsImitWarm(){const k=dsImitKey();if(!k||DSI.k===k||DSI.w===k)return;DSI.w=k;
+  const go=()=>{DSI.w=null;if(dsImitKey()===k&&DSI.k!==k)dsImitData()};window.requestIdleCallback?requestIdleCallback(go,{timeout:1500}):setTimeout(go,200)}
+function dsImitData(){const F=FULL;if(!F||!F.matches)return null;const end=rangeOf(F).to,key=dsImitKey();if(DSI.k===key)return DSI.v;
   const P=DSIP,ty=hasTypes(F)&&flt2.type!=='all'?flt2.type:null,TE=Date.parse(end)+864e5,TM={},TA={},MM={},MA={},CO={},PP={},BT={},BM={},BA={};let MAt=0,BAt=0;
   const inc=(o,a,b,w)=>{const e=o[a]||(o[a]={_t:0});e[b]=(e[b]||0)+w;e._t+=w};
-  for(const m of F.matches){if(m.s||m.sh||m.d>end||(ty&&m.ty!==ty))continue;const age=(TE-Date.parse(m.d))/864e5;if(age>P.days)continue;const w=Math.pow(.5,age/P.H);
-    for(const [tm,bs,tg] of [[m.a,m.ba,m.ta],[m.b,m.bb,m.tb]]){const B=(bs||[]).filter(Boolean).map(mkey);
+  // one weight per day and one key per name: the same few hundred values were recomputed for every set
+  const from=new Date(TE-(P.days+1)*864e5).toISOString().slice(0,10),WD=new Map(),KY=new Map(),mk=b=>{let k=KY.get(b);if(k===undefined){k=mkey(b);KY.set(b,k)}return k};
+  for(const m of F.matches){if(m.s||m.sh||m.d>end||m.d<from||(ty&&m.ty!==ty))continue;let w=WD.get(m.d);
+    if(w===undefined){const age=(TE-Date.parse(m.d))/864e5;w=age>P.days?0:Math.pow(.5,age/P.H);WD.set(m.d,w)}if(!w)continue;
+    for(const [tm,bs,tg] of [[m.a,m.ba,m.ta],[m.b,m.bb,m.tb]]){const B=(bs||[]).filter(Boolean).map(mk);
       for(const b of B){if(tm){inc(TM,tm+'|'+m.m,b,w);inc(TA,tm,b,w)}inc(MM,m.m,b,w);MA[b]=(MA[b]||0)+w;MAt+=w;for(const a of B)if(a!==b)inc(CO,a,b,w)}
-      for(let i=0;i<3;i++){const g=tg&&tg[i],b=bs&&bs[i];if(!g||!b)continue;inc(PP,g+'|'+m.m,mkey(b),w);inc(PP,g,mkey(b),w)}}
-    for(const [tm,bn] of [[m.a,m.na],[m.b,m.nb]])for(const b0 of (bn||[])){if(!b0)continue;const b=mkey(b0);if(tm){inc(BT,tm+'|'+m.m,b,w);inc(BT,tm,b,w)}inc(BM,m.m,b,w);BA[b]=(BA[b]||0)+w;BAt+=w}}
+      for(let i=0;i<3;i++){const g=tg&&tg[i],b=bs&&bs[i];if(!g||!b)continue;const k=mk(b);inc(PP,g+'|'+m.m,k,w);inc(PP,g,k,w)}}
+    for(const [tm,bn] of [[m.a,m.na],[m.b,m.nb]])for(const b0 of (bn||[])){if(!b0)continue;const b=mk(b0);if(tm){inc(BT,tm+'|'+m.m,b,w);inc(BT,tm,b,w)}inc(BM,m.m,b,w);BA[b]=(BA[b]||0)+w;BAt+=w}}
   DSI.k=key;return DSI.v={TM,TA,MM,MA,MAt,CO,PP,BT,BM,BA,BAt,last:{}}}
 // the players of the team's latest set in the period (its current lineup)
 function dsLineup(team){const I=dsImitData();if(!team||!I)return [];if(I.last[team])return I.last[team];let best=null;
@@ -12069,7 +12076,8 @@ function dbOk(slots){slots=slots.filter(s=>DS.pend.has(s)&&dbVal(s));if(!slots.l
   DS.cell='';dbAdvance()}
 function dbAdvance(){const d=DS.d,done=s=>[0,1,2].every(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i));
   if(DS.phase==='bans'){if(!done('b')||(DS.ctl==='me'&&!done('r'))){drRender();return}
-    if(DS.ctl==='bot'){DS.myBans=d.bans.b.slice();dsLockBans();return}
+    // the bot's bans come after the page has shown the confirmed ban (the model may still be filling)
+    if(DS.ctl==='bot'){DS.myBans=d.bans.b.slice();DS.busy=true;drRender();setTimeout(()=>{DS.busy=false;if(DS.phase==='bans')dsLockBans()},30);return}
     DS.log.push(`Bans · ${esc(dbName('b'))} bans <b>${d.bans.b.map(esc).join(', ')}</b>; ${esc(dbName('r'))} bans <b>${d.bans.r.map(esc).join(', ')}</b>.`);DS.phase='picks'}
   if(DS.phase==='picks'){const nx=dsNext();if(!nx){DS.phase='done';drRender();return}if(nx.who==='bot'&&DS.ctl==='bot'){dsBotMove();return}}
   drRender()}
@@ -12127,7 +12135,7 @@ function dbHTML(){
   const pos=drPos(d.coin),L=pos[0].slice().sort((a,b)=>a-b),R=pos[1].slice().sort((a,b)=>b-a),P=dsProb(),pa=Math.round(100*P.p);
   const pendT=T&&dbManual(T.s)?T.L.filter(n=>DS.pend.has('pick:'+n)):[];
   const msg=DS.phase==='bans'?(()=>{const need=s=>3-[0,1,2].filter(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i)).length,a=need('b'),b=DS.ctl==='me'?need('r'):0;
-      return a||b?`Bans: confirm ${a?a+' for '+esc(dbName('b')):''}${a&&b?' and ':''}${b?b+' for '+esc(dbName('r')):''}`:''})()
+      return a||b?`Bans: confirm ${a?a+' for '+esc(dbName('b')):''}${a&&b?' and ':''}${b?b+' for '+esc(dbName('r')):''}`:DS.busy?`${esc(dbName('r'))} is banning…`:''})()
     :DS.phase==='done'||!nx?'Draft finished':DS.busy||(nx.who==='bot'&&DS.ctl==='bot')?`${esc(dbName('r'))} is picking…`:`${esc(dbName(T?T.s:'b'))} · pick ${T?T.L.join('-'):''}`;
   const mid=`<div class="db-mid">${mimg(DS.map,'db-mi')}<div class="db-mn">${mi?`<img src="${mi}" alt="">`:''}<b>${esc(DS.map)}</b></div>
     <div class="db-wp"><div class="db-pp"><span class="b">${pa}%</span><span class="r">${100-pa}%</span></div><div class="db-pb"><i style="width:${pa}%"></i><i></i></div>
