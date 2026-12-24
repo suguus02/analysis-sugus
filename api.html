@@ -11896,7 +11896,7 @@ document.addEventListener('keydown',e=>{const t=e.target;
 // Every pick is judged with what was on the board when it was made (bans and earlier picks), by its place in the suggestions:
 //   top 3 = GOOD PICK · any other place = BETTER WAS FREE (the best free ones are shown) · too few sets to be in the list = FEW DATA.
 // Why places and not points: checked on 1,830 real sets (20 Oct - 22 Nov 2026, each day only with the 30 days before): brawlers in the
-// top 3 won 53% of 1,218 picks, places 4-10 49%, places 26+ 50%. Having more top-3 picks than the rival: 54% of 784 sets.
+// top 3 won 53% of 1,415 picks, places 4-10 50%, places 26+ 49%. Having more top-3 picks than the rival: 54% of 865 sets.
 const RVW={k:'',v:null,top:3,min:6};
 // the suggestions in the order they are shown: the NP best scores, by the win chance if picked
 function dsRanked(all,n,chance){return all.slice(0,n).map(x=>({x,p:chance(x.name)})).sort((a,b)=>b.p-a.p)}
@@ -11918,7 +11918,7 @@ function dsReviewHTML(me){const R=dsReview();if(!R)return '';const team=me?DS.me
   return `<div class="kx-sgp2 rv"><div class="kx-sgph"><header class="kx-h kx-h2">${me?'Your picks':'Bot picks'}</header><strong class="rv-c">${me?R.me:R.bot} of 3 good</strong></div>${R.L.filter(x=>x.me===me).map(row).join('')}</div>`}
 function dsReviewSum(){const R=dsReview();if(!R)return '';
   return `<div class="rv-s"><span class="kx-lab">Draft review · good picks</span><div class="rv-sc"><span><b>${R.me}</b>You</span><i>–</i><span><b>${R.bot}</b>Bot</span></div>
-    <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 54% (784 sets), so it helps but does not decide the set.</p></div>`}
+    <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 54% (865 sets), so it helps but does not decide the set.</p></div>`}
 // ===== Draft (Dec 2026, Hugo's pick B): ONE board for practising against the bot and for following a real draft =====
 // Left = blue = DS.me (always played by hand). Right = red = DS.opp, played by the bot or by hand (DS.ctl).
 // Every ban / pick box is chosen in the box itself: a popover with the best options for that box, a search and every brawler.
@@ -12554,7 +12554,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches
 // All of it adds up in the log-odds of the set. Synergy and counters weigh less than the brawler itself: they predict little on their own,
 // and giving them more made the prediction worse (checked on real sets, each day only with the days before).
 // Only the sets of the chosen period count (Hugo, 24 Dec 2026), and only the sides of the teams chosen in "Suggestions from" (none = every side).
-const DG={k:[40,30,20],kp:60,kt:25,wS:.43,wP:.2,wT:.13,ix:null,ds:null,full:null,map:null,ty:null,src:'',n:{},cache:new WeakMap(),see:8};
+const DG={k:[40,30,30],kp:60,kt:25,wS:.43,wP:.2,wT:.13,ix:null,ds:null,full:null,map:null,ty:null,src:'',n:{},cache:new WeakMap(),see:8,few:30};
 const dgMode=m=>modeOfMap(m)||'';
 // counters [sets, wins] of n boxes, for the 3 levels (all, mode, map)
 function dgIndex(map){const src=DS.src.join('|');
@@ -12579,8 +12579,10 @@ const dgEst=(A,i,p,K)=>{for(let l=0;l<3;l++)p=(A[l][i*2+1]+K[l]*p)/(A[l][i*2]+K[
 const dgLv=(I,k)=>[I.L[0][k],I.L[1][k],I.L[2][k]];
 // what a brawler is worth on its own. Its results elsewhere count on this map only as far as teams play it here as much as elsewhere:
 // a brawler left out of the map does not bring its good results from the others
-function dgSolo(I,b){if(I.so[b]!==undefined)return I.so[b];let p=.5,q=0;for(let l=0;l<3;l++){const X=I.L[l],n=X.solo[b*2];
-    const u=l?(n+20*q)/(X.t+20):(n+.5)/(X.t+50);if(l)p=.5+(p-.5)*Math.min(1,u/q);q=u;p=(X.solo[b*2+1]+DG.k[l]*p)/(n+DG.k[l])}
+// Under 30 sets a result counts less than its share: 12 won of 12 is often one team on a good day, and it was coming out first
+function dgSolo(I,b){if(I.so[b]!==undefined)return I.so[b];let p=.5,q=0;for(let l=0;l<3;l++){const X=I.L[l],n=X.solo[b*2],Y=l<2?I.L[l+1].solo:null;
+    const u=l?(n+20*q)/(X.t+20):(n+.5)/(X.t+50);if(l)p=.5+(p-.5)*Math.min(1,u/q);q=u;
+    const k=n-(Y?Y[b*2]:0),w=X.solo[b*2+1]-(Y?Y[b*2+1]:0);if(k>0)p+=(w/k-p)*k/(k+DG.k[l])*Math.min(1,k/DG.few)}   // each set once: the map's are not counted again in its mode
   return I.so[b]=dsLogit(p)}
 // what a pair adds to what the two brawlers are worth apart
 function dgDuo(I,a,b){const p=dsSig(dgSolo(I,a)+dgSolo(I,b));return dsLogit(dgEst(dgLv(I,'duo'),a*I.B+b,p,[DG.kp,DG.kp,DG.kp]))-dsLogit(p)}
@@ -18340,7 +18342,7 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand s
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand span{display:flex;flex-direction:column;line-height:1;color:var(--sbT,inherit)}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand small{font-size:9px;letter-spacing:.16em;font-weight:700;opacity:.75}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand b{font-size:17px;letter-spacing:.06em;font-weight:900;margin-top:2px;color:#fff}
-html[data-theme="papel"] body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand b{color:#1a1712}
+html[data-theme="papel"] body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #sbBrand b{color:inherit}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #acctBtn{position:relative;width:36px;padding:0!important;justify-content:center;gap:0}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #acctBtn .ab-i{font-size:15px}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6) #acctBtn .ab-d{position:absolute;top:4px;right:4px;width:7px;height:7px}
