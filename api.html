@@ -3104,7 +3104,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const ov=document.g
 // rev310: the lineup filter of Team Stats also applies to Results (only the sets of the chosen lineups of that team)
 let GT_KEEP=null;
 // ===== Tier List: meta score of every brawler from the drafts of the chosen teams
-const TL={teams:null,map:'',since:'patch',from:'',to:'',open:null,view:'tier',sel:''};try{TL.sel=store.get('tvt:tlsel')||''}catch(e){}try{const v=store.get('tvt:tlview');if(v==='mu'||v==='hm')TL.view=v}catch(e){}
+const TL={teams:null,map:'',since:'patch',from:'',to:'',open:null,view:'tier',sel:''};try{TL.sel=store.get('tvt:tlsel')||''}catch(e){}try{const v=store.get('tvt:tlview');if(v==='mu'||v==='hm'||v==='mp')TL.view=v}catch(e){}
 const HM={met:'wr',sort:''};let HM_MIN=3;try{const h=store.get('tvt:hm');if(h){HM.met=h.met==='pr'?'pr':'wr';if(+h.min)HM_MIN=+h.min}}catch(e){}
 try{const x=JSON.parse(store.get('tvt:tier')||'null');if(x){TL.teams=x.teams||null;TL.map=x.map||'';TL.since=x.since||'patch';TL.from=x.from||'';TL.to=x.to||''}}catch(e){}
 const tlSave=()=>store.set('tvt:tier',JSON.stringify({teams:TL.teams,map:TL.map,since:TL.since,from:TL.from,to:TL.to}));
@@ -7024,10 +7024,10 @@ function tierTab(){if(TL.view==='tw')return twTab(); // rev368: Twitter has its 
   const seen=new Set(C.list.map(e=>mkey(e.b))),unseen=drNames().filter(n=>!seen.has(mkey(n)));
   const rows=tiers.map(([k,rg,f])=>{const L=C.list.filter(f);return `<div class="tl-row tl-${k.toLowerCase()}"><div class="tl-lab"><span class="tl-k">${k}</span><small>${rg}</small><small>${L.length} brawlers</small></div><div class="tl-g">${L.map(tile).join('')||'<span class="msg">—</span>'}</div></div>`}).join('');
   const srcH=`<p class="msg tl-src">${plural(C.nSets,'set')} of ${all?'all the teams':plural(C.teams.length,'team')}${TL.map?' on '+esc(TL.map):''}${TL.since==='custom'?' · '+(TL.from?fmtDate(TL.from):'start')+' – '+(TL.to?fmtDate(TL.to):'today'):''} · meta score = presence (pick + ban rate) 50% + adjusted win rate 30% + pick priority 20% · recent sets and stronger teams weigh more · hover a brawler for the details · ▲▼ = pick rate of the last 7 days vs before · faded = fewer than 5 sets</p>`;
-  const bodyH=TL.view==='tw'?twTab(C.SRC||tlSrc(),sel,TL.map):TL.view==='hm'?`<article class="tcard hm-card" id="tc-hm"><header class="tc-head"><div class="tc-id"><div><h3>Brawlers by map</h3></div></div>
+  const bodyH=TL.view==='mp'?mzTab(C.SRC||tlSrc(),sel):TL.view==='tw'?twTab(C.SRC||tlSrc(),sel,TL.map):TL.view==='hm'?`<article class="tcard hm-card" id="tc-hm"><header class="tc-head"><div class="tc-id"><div><h3>Brawlers by map</h3></div></div>
       <button type="button" class="btn quiet" data-cardx="hm" data-cardn="heatmap-${HM.met==='pr'?'pick-rate':'win-rate'}" data-noexport="1">Download image</button></header>${hmTab(C.SRC||tlSrc(),sel)}</article>`:TL.view==='mu'?`<article class="tcard mu-card" id="tc-mu"><header class="tc-head"><div class="tc-id"><div><h3>Brawler matchups</h3></div></div>
       <button type="button" class="btn quiet" data-cardx="mu" data-cardn="matchups-${esc(TL.map||'all-maps')}" data-noexport="1">Download image</button></header>${nxMatchups(C.SRC||tlSrc(),sel,TL.map)}</article>`:`${tlMovers(C)}<div class="tl-main"><div class="tl-rows">${rows}${unseen.length?`<div class="tl-row tl-n"><div class="tl-lab"><span class="tl-k">–</span><small>not picked</small><small>${unseen.length} brawlers</small></div><div class="tl-g">${unseen.map(n=>`<div class="tl-t few">${bimg(n,'tl-i')}<b>${esc(n)}</b><span class="tl-sc">–</span></div>`).join('')}</div></div>`:''}</div><aside class="tl-side">${tlSide(TL.sel&&C.list.some(e=>mkey(e.b)===mkey(TL.sel))?TL.sel:(C.list[0]||{}).b)}</aside></div>`;
-  if(window.TLB!==0)return tlbLayout({C,all,sel,off,maps,srcH,bodyH});
+  if(window.TLB!==0)return tlbLayout({C,all,sel,off,maps,srcH:TL.view==='mp'?'':srcH,bodyH});
   return `<div class="tl-wrap"><div class="tl-ctl">
     <div class="tl-teams"><span class="lbl">Teams</span><button type="button" class="chip" data-tlall aria-pressed="${all}">All teams</button>${chips}</div>
     <div class="tl-opts"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${TL.view!=='mu'&&TL.view!=='tw'&&TL.view!=='hm'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${TL.view==='mu'}">Matchups</button><button type="button" data-tlview="hm" aria-pressed="${TL.view==='hm'}">Heatmap</button></span><label class="lbl"${TL.view==='hm'?' hidden':''}>Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>
@@ -10885,15 +10885,15 @@ function tlbCal(){if(!FULL)return '';const keep={m:RC.m,from:RC.from,to:RC.to,pe
   Object.assign(RC,{m:TCAL.m||(TCAL.to||TCAL.from||bd.mx).slice(0,7),from:TCAL.from,to:TCAL.to,pending:TCAL.pending});
   let h='';try{h=rcalHTML()}finally{Object.assign(RC,keep)}return h.replace(/data-rc/g,'data-tlc')}
 function tlbTeamRow(t,on,all){const r=REGION[t]||lgRegOf(t)||'';return `<button type="button" class="tlb-r${on&&!all?' on':''}" data-tlt="${esc(t)}" data-q="${esc(t.toLowerCase())}" data-rg="${esc(r)}"${TLR.rg&&r!==TLR.rg?' hidden':''}>${logo(t,'l28')}<span><b>${esc(t)}</b><small>${esc(rgS(r)||'–')}</small></span></button>`}
-function tlbLayout(o){const {C,all,sel,off,maps,srcH,bodyH}=o,regs=tlbRegs(off),v=TL.view==='mu'?'mu':TL.view==='hm'?'hm':'tier';
+function tlbLayout(o){const {C,all,sel,off,maps,srcH,bodyH}=o,regs=tlbRegs(off),v=['mu','hm','mp'].includes(TL.view)?TL.view:'tier';
   const nOn=all?off.length:sel.size;
   const teams=`<aside class="tlb-tp"><div class="tlb-th"><h3>Teams</h3><small>${all?'all '+off.length:nOn+' of '+off.length}</small></div>
     <label class="tlb-q"><input type="search" data-tlbq placeholder="Search team…" value="${esc(TLR.q)}" autocomplete="off"></label>
     ${regs.length>1?`<div class="tlb-rg"><button type="button" data-tlbrg="" aria-pressed="${!TLR.rg}">All</button>${regs.map(r=>`<button type="button" data-tlbrg="${esc(r)}" aria-pressed="${TLR.rg===r}">${esc(rgS(r))}</button>`).join('')}</div>`:''}
     <div class="tlb-tl"><button type="button" class="tlb-r tlb-all${all?' on':''}" data-tlall><i>★</i><span><b>All teams</b><small>every set counts</small></span></button>${off.map(t=>tlbTeamRow(t,sel.has(t),all)).join('')}</div></aside>`;
-  const title=v==='mu'?'Matchups':v==='hm'?'Heatmap':'Tier list';
-  const ctl=`<div class="tlb-ctl"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${v==='tier'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${v==='mu'}">Matchups</button><button type="button" data-tlview="hm" aria-pressed="${v==='hm'}">Heatmap</button></span>
-    ${v==='hm'?'':`<label class="tlb-l">Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`}
+  const title=v==='mu'?'Matchups':v==='hm'?'Heatmap':v==='mp'?'Maps':'Tier list';
+  const ctl=`<div class="tlb-ctl"><span class="seg2 tl-vw"><button type="button" data-tlview="tier" aria-pressed="${v==='tier'}">Tier list</button><button type="button" data-tlview="mu" aria-pressed="${v==='mu'}">Matchups</button><button type="button" data-tlview="hm" aria-pressed="${v==='hm'}">Heatmap</button><button type="button" data-tlview="mp" aria-pressed="${v==='mp'}">Maps</button></span>
+    ${v==='hm'||v==='mp'?'':`<label class="tlb-l">Map <select data-tlmap><option value="">All maps</option>${maps.map(m=>`<option${m===TL.map?' selected':''}>${esc(m)}</option>`).join('')}</select></label>`}
     <span class="tlb-pw"><button type="button" class="tlb-per" data-tlcal aria-expanded="false"><span class="tlb-pl">Dates</span><b class="tlb-pv">${tlbDates()}</b>▾</button><div class="tlb-cal" hidden></div></span>
     ${tlbDiff()?'<button type="button" class="chip" data-tlclr>Page period</button>':''}</div>`;
   return `<div class="tlb tlb-${v}">${teams}<section class="tlb-main"><header class="tlb-mh"><h2>${title}</h2>${ctl}</header>${srcH}${bodyH}</section></div>`}
@@ -12836,6 +12836,64 @@ function dmFx(){const el=$('drmain');if(!el)return;const on=!!DS.d&&!DS.ch&&DS.t
   if(c.end&&o&&!o.end){el.querySelectorAll('.dm-e').forEach((x,i)=>{x.dataset.e=i;x.animate([{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],{duration:220,delay:60+i*22,easing:'ease-out',fill:'backwards'})});el.querySelectorAll('.dm-ls .dm-tr u').forEach((x,i)=>x.animate([{width:0},{}],{duration:260,delay:160+i*22,easing:'ease-out',fill:'backwards'}))}
   else if(!c.end&&o&&o.key!==c.key||!o)for(let i=1;i<=DM.rows;i++)dmAdd('w'+i,`#drmain .dm-rows .sg-o:nth-child(${i})`,[{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],190,(DM.A.map?140:0)+(i-1)*22);
   DM.p=c;dmPlay();dmCount()}
+// ===== TIER LIST > MAPS (Hugo, 24 Dec 2026): choose a map and see its most used picks and bans, the best teams and more =====
+// Same sets as the Heatmap (chosen teams, dates, set type; a draw does not count). Every chosen team counts on its own: one "draft" = one team in one set.
+const MZX={pick:'use',team:'best'},MZMIN=5;
+const mzAdj=e=>(e.w+5)/(e.n+10),mzW=e=>Math.round(100*e.w/e.n);
+// one pass over the sets: {map: {sets, sides, sb (sides with bans), P picks, B bans, T teams, D duos, C trios, G players, f 1st pick, g3}}
+function mzCalc(SRC,T,only){const R={};
+  for(const m of SRC){if(m.s||!m.m||!(m.y===1||m.y===0)||only&&m.m!==only)continue;const S=[['a',m.a,m.ba,m.ta,m.y],['b',m.b,m.bb,m.tb,1-m.y]].filter(x=>T.has(x[1]));if(!S.length)continue;
+    const r=R[m.m]||(R[m.m]={k:m.m,sets:0,sides:0,sb:0,P:{},B:{},T:{},D:{},C:{},G:{},f:{n:0,w:0},g:{n:0,w:0}}),SB=tlPM(m).SB;r.sets++;
+    const inc=(o,k,y,x)=>{const e=o[k]||(o[k]=Object.assign({k,n:0,w:0},x));e.n++;e.w+=y;return e};
+    for(const [s,t,br,tg,y] of S){r.sides++;const L=[...new Set((br||[]).filter(Boolean))];
+      for(const b of L)inc(r.P,b,y);
+      const e=inc(r.T,t,y,{P:{}});for(const b of L)e.P[b]=(e.P[b]||0)+1;
+      const bl=[...new Set((SB[s]||[]).filter(Boolean))];if(bl.length){r.sb++;for(const b of bl)r.B[b]=(r.B[b]||0)+1}
+      if(only){const O=L.slice().sort();for(let i=0;i<O.length;i++)for(let j=i+1;j<O.length;j++)inc(r.D,O[i]+'\n'+O[j],y);if(O.length===3)inc(r.C,O.join('\n'),y);
+        (tg||[]).forEach((g,i)=>{if(!g)return;const c=tagCanon(g),b=(br||[])[i],p=inc(r.G,c,y,{team:t,P:{}});if(b)p.P[b]=(p.P[b]||0)+1})}}
+    if(only){const f=setInfo(m).first;if(f){r.f.n++;if((f==='a')===(m.y===1))r.f.w++}
+      if(m.w+m.l>=2){r.g.n++;if(m.w+m.l>=3)r.g.w++}}}
+  return R}
+const mzUse=o=>Object.values(o).sort((a,b)=>b.n-a.n||b.w-a.w||(a.k<b.k?-1:1)),mzBest=o=>Object.values(o).filter(e=>e.n>=MZMIN).sort((a,b)=>mzAdj(b)-mzAdj(a)||b.n-a.n);
+const mzBans=r=>Object.entries(r.B).map(([k,n])=>({k,n})).sort((a,b)=>b.n-a.n||(a.k<b.k?-1:1));
+const mzMode=k=>{const md=modeOfMap(k)||'',mi=IMGS['mode'+mkey(md)];return (mi?`<img src="${mi}" alt="">`:'')+esc(md)};
+// maps of the rotation in their modes, then the others that are played (3+ sets), the most played mode first
+function mzGroups(R){const by={},seen=new Set(),L=[];for(const k in R)by[mkey(k)]=R[k];
+  for(const m of (MODELIST||[]).flatMap(x=>x[1]||[])){const k=mkey(m);if(!seen.has(k)){seen.add(k);L.push(by[k]||{k:m,sets:0})}}
+  for(const k in by)if(!seen.has(k)&&by[k].sets>=3)L.push(by[k]);
+  const G={};for(const r of L){const md=modeOfMap(r.k)||'Other',g=G[md]||(G[md]={md,n:0,L:[]});g.n+=r.sets;g.L.push(r)}
+  return Object.values(G).sort((a,b)=>b.n-a.n||(a.md<b.md?-1:1)).map(g=>(g.L.sort((a,b)=>b.sets-a.sets||(a.k<b.k?-1:1)),g))}
+function mzGrid(R){const ic=(L,N)=>L.length?`<span class="mzc-3">${L.slice(0,3).map(e=>`<i title="${esc(e.k)}">${bimg(e.k,'')}<b>${pctS(e.n/N)}</b></i>`).join('')}</span>`:'<span class="mzc-no">–</span>';
+  const card=r=>{const t=r.sets?mzBest(r.T)[0]:null;return `<button type="button" class="mzc" data-mpmap="${esc(r.k)}"${r.sets?'':' disabled'}><span class="mzc-h">${mimg(r.k,'mzc-i')}<span><b>${esc(r.k)}</b><small>${r.sets?plural(r.sets,'set'):'no sets'}</small></span></span>
+    ${r.sets?`<span class="mzc-r"><small>Picks</small>${ic(mzUse(r.P),r.sides)}</span><span class="mzc-r"><small>Bans</small>${ic(mzBans(r),r.sb)}</span><span class="mzc-r t"><small>Best</small>${t?`<span class="mzc-t">${logo(t.k,'l20')}<b>${esc(t.k)}</b><em style="color:${kxCol(mzW(t))}">${mzW(t)}%</em></span>`:'<span class="mzc-no">–</span>'}</span>`:''}</button>`};
+  return `<div class="bym mzg">${mzGroups(R).map(g=>{const mi=IMGS['mode'+mkey(g.md)];return `<section><header>${mi?`<img src="${mi}" alt="">`:''}<b>${esc(g.md)}</b></header>${g.L.map(card).join('')}</section>`}).join('')}</div>`}
+const mzSrc=(n,sel)=>`<p class="msg tl-src">${plural(n,'set')} of ${plural(sel.size,'team')} | pick and ban rate = % of the drafts, one per team and set | best = win rate, where few sets weigh less, so 75% in 8 sets can be under 70% in 30</p>`;
+function mzTab(SRC,sel){const A=mzCalc(SRC,sel);if(!TL.map)return mzSrc(Object.values(A).reduce((n,r)=>n+r.sets,0),sel)+mzGrid(A);
+  const strip=`<div class="mzs"><button type="button" class="mzs-b" data-mpmap="">← All maps</button>${mzGroups(A).map(g=>`<div class="mzs-g">${g.L.map(r=>`<button type="button" class="mzs-m${mkey(r.k)===mkey(TL.map)?' on':''}" data-mpmap="${esc(r.k)}"${r.sets?'':' disabled'} title="${esc(r.k)}">${mimg(r.k,'')}<span>${esc(r.k)}</span></button>`).join('')}</div>`).join('')}</div>`;
+  const r=mzCalc(SRC,sel,TL.map)[TL.map];if(!r)return strip+'<p class="msg">No sets on this map with these teams and dates</p>';
+  const kp=(l,v,s)=>`<div><small>${l}</small><b>${v}</b>${s?`<i>${s}</i>`:''}</div>`,days=[...new Set(SRC.filter(m=>m.m===TL.map&&!m.s&&m.y!==.5&&(sel.has(m.a)||sel.has(m.b))).map(m=>m.d))].sort();
+  const top=mzUse(r.P)[0],ban=mzBans(r)[0];
+  const hero=`<div class="mzh">${mimg(r.k,'mzh-i')}<div class="mzh-n"><h3>${esc(r.k)}</h3><small>${mzMode(r.k)}</small>${isVw()?'':`<button type="button" class="btn quiet" data-wsprep="${esc(r.k)}">Open in Draft prep</button>`}</div>
+    <div class="mzh-k">${kp('Sets',r.sets,plural(Object.keys(r.T).length,'team'))}${top?kp('Most picked',`${bimg(top.k,'')}${pctS(top.n/r.sides)}`,esc(top.k)):''}${ban?kp('Most banned',`${bimg(ban.k,'')}${pctS(ban.n/r.sb)}`,esc(ban.k)):''}${r.f.n>=10?kp('1st pick wins',pctS(r.f.w/r.f.n),'of '+plural(r.f.n,'set')):''}${r.g.n?kp('Go to game 3',pctS(r.g.w/r.g.n),'of the sets'):''}${kp('Last played',days.length?fmtDate(days[days.length-1]).replace(/ \d{4}$/,''):'–',plural(days.length,'day')+' with sets')}</div></div>`;
+  const seg=(k,O)=>`<span class="seg2">${O.map(([v,l])=>`<button type="button" data-mpx="${k}=${v}" aria-pressed="${MZX[k]===v}">${l}</button>`).join('')}</span>`;
+  const wr=e=>`<td class="num mz-w" style="color:${kxCol(mzW(e))}">${e.n?mzW(e)+'%':'–'}</td>`,bs=k=>k.split('\n').map(b=>bimg(b,'mz-i')).join(''),bn=k=>k.split('\n').map(esc).join(' + ');
+  const br=k=>`<td class="mz-n"><button type="button" class="mz-br" data-tlfull="${esc(k)}">${bimg(k,'mz-i')}<b>${esc(k)}</b></button></td>`;
+  const top3=P=>`<td class="mz-3">${Object.entries(P).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).slice(0,3).map(([b,n])=>`<span title="${esc(b)}: ${plural(n,'set')}">${bimg(b,'mz-i')}</span>`).join('')}</td>`;
+  const box=(id,t,sub,ctl,head,L,row,empty)=>{const S=pgSlice('mp'+id,L,10);return `<section class="mzb"><header><h4>${t}</h4>${sub?`<small>${sub}</small>`:''}${ctl||''}</header>${L.length?`<table class="mzt"><thead><tr><th>#</th>${head.map(([h,c])=>`<th class="${c||'c'}">${h}</th>`).join('')}</tr></thead><tbody>${S.items.map((e,i)=>`<tr><td class="mz-k">${S.off+i+1}</td>${row(e)}</tr>`).join('')}</tbody></table>${S.ctl}`:`<p class="msg">${empty}</p>`}</section>`};
+  const few=`${MZMIN}+ sets`,none=`Nobody with ${MZMIN}+ sets on this map`,nm=g=>sheetName(g,(ds.names||{})[g])||g;
+  const PK=MZX.pick==='wr'?mzBest(r.P):mzUse(r.P),TM=MZX.team==='most'?mzUse(r.T):mzBest(r.T),PL=mzBest(r.G),TR=mzUse(r.C).filter(e=>e.n>1);
+  return mzSrc(r.sets,sel)+strip+hero+`<div class="mzb-g">
+    ${box('p'+MZX.pick,'Picks',MZX.pick==='wr'?few:'',seg('pick',[['use','Most used'],['wr','Best results']]),[['Brawler','l'],['Sets'],['Pick rate'],['Win rate']],PK,e=>`${br(e.k)}<td class="num">${e.n}</td><td class="num">${pctS(e.n/r.sides)}</td>${wr(e)}`,'No brawler with '+few)}
+    ${box('b','Bans',r.sb?`${plural(r.sb,'draft')} with bans`:'','',[['Brawler','l'],['Bans'],['Ban rate'],['Win rate']],mzBans(r),e=>`${br(e.k)}<td class="num">${e.n}</td><td class="num">${pctS(e.n/r.sb)}</td>${r.P[e.k]?wr(r.P[e.k]).replace('</td>',`<small>${plural(r.P[e.k].n,'set')}</small></td>`):'<td class="num mz-w">–</td>'}`,'No bans known on this map')}
+    ${box('t'+MZX.team,'Teams',MZX.team==='best'?few:'',seg('team',[['best','Best'],['most','Most sets']]),[['Team','l'],['Sets'],['Win rate'],['Their picks','p']],TM,e=>`<td class="mz-n"><button type="button" class="mz-br" data-mpteam="${esc(e.k)}" title="Open in Team Stats">${logo(e.k,'mz-i')}<b>${esc(e.k)}</b></button></td><td class="num">${e.n}</td>${wr(e)}${top3(e.P)}`,none)}
+    ${box('d','Best duos',few,'',[['Duo','l'],['Sets'],['Win rate']],mzBest(r.D).filter(e=>e.w/e.n>=.5),e=>`<td class="mz-n"><span class="mz-br">${bs(e.k)}<b>${bn(e.k)}</b></span></td><td class="num">${e.n}</td>${wr(e)}`,'No duo with 50% or more in '+few)}
+    ${box('c','Most used comps','2+ sets','',[['Comp','l'],['Sets'],['Win rate']],TR,e=>`<td class="mz-n"><span class="mz-br">${bs(e.k)}<b>${bn(e.k)}</b></span></td><td class="num">${e.n}</td>${wr(e)}`,'No comp played twice yet')}
+    ${box('g','Best players',few,'',[['Player','l'],['Sets'],['Win rate'],['Their picks','p']],PL,e=>`<td class="mz-n"><span class="mz-br">${logo(e.team,'mz-i')}<b>${esc(nm(e.k))}<small>${esc(e.team)}</small></b></span></td><td class="num">${e.n}</td>${wr(e)}${top3(e.P)}`,none)}
+  </div>`}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest||tab!=='tier')return;let b;
+  if(b=t.closest('[data-mpmap]')){TL.map=b.dataset.mpmap;tlSave();renderDetail();window.scrollTo({top:0,behavior:'instant'});return}
+  if(b=t.closest('[data-mpx]')){const [k,v]=b.dataset.mpx.split('=');MZX[k]=v;renderDetail();return}
+  if(b=t.closest('[data-mpteam]'))rsGoStats(b.dataset.mpteam)});
 })();
 </script>
 
@@ -16271,7 +16329,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#detail .ux-more'),t:'More, folded',d:'Their global bans, what changed lately, <b>staff notes</b> (everyone in the team sees them) and what\'s at stake. Click a title to open it.'}],
     'Tier List':[
       {el:()=>$v('#detail .tlb-tp'),t:'Teams',d:'Whose drafts count: all teams, one region or the teams you choose.'},
-      {el:()=>$v('#detail .tl-vw'),t:'Tier list, Matchups, Heatmap',d:'Three views of the meta. They are also in the menu of the Tier List tab.'},
+      {el:()=>$v('#detail .tl-vw'),t:'Tier list, Matchups, Heatmap, Maps',d:'Four views of the meta. In <b>Maps</b>, choose a map to see its most used picks and bans and its best teams, duos, comps and players. They are also in the menu of the Tier List tab.'},
       {el:()=>$v('#detail .tlb-l'),t:'Map and dates',d:'Look at one map only, and choose the dates of the data in their own box.'},
       {el:()=>$v('#detail .tl-main'),t:'The tiers',d:'S to E from the meta score. Click a brawler to see its card: win, pick and ban rate, best maps, who it beats and loses to, and <b>Full details and history</b>.'}],
     'Team Predictor':[
@@ -18236,8 +18294,8 @@ body.sbdd-on #sbtip{display:none}
     'Team Stats':{sel:'#detail .u-sub [data-tss]',key:b=>b.dataset.tss,on:b=>b.classList.contains('on'),saved:()=>st('tvt:tss')||'overview',
       L:[['overview','Overview'],['brawlers','Picks'],['comps','Comps'],['bans','Bans'],['players','Players'],['results','Results'],['drafts','Drafts']],
       btn:k=>q(`#detail .u-sub [data-tss="${k}"]`)},
-    'Tier List':{sel:'#detail [data-tlview]',key:b=>b.dataset.tlview,on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>{const v=st('tvt:tlview');return v==='mu'||v==='hm'?v:'tier'},
-      L:[['tier','Tier list'],['mu','Matchups'],['hm','Heatmap']],btn:k=>q(`#detail [data-tlview="${k}"]`)},
+    'Tier List':{sel:'#detail [data-tlview]',key:b=>b.dataset.tlview,on:b=>b.getAttribute('aria-pressed')==='true',saved:()=>{const v=st('tvt:tlview');return v==='mu'||v==='hm'||v==='mp'?v:'tier'},
+      L:[['tier','Tier list'],['mu','Matchups'],['hm','Heatmap'],['mp','Maps']],btn:k=>q(`#detail [data-tlview="${k}"]`)},
     'Data':{sel:'#datosview [data-dxsec]',key:b=>b.dataset.dxsec,on:b=>b.classList.contains('on'),saved:()=>st('tvt:dxsec')||'equipos',
       L:[['equipos','Teams'],['seguimiento','Tracked players'],['nombres','Names'],['mapas','Maps'],['viajes','Travels'],['brawlers','Brawlers'],['brawler_stats','Brawler stats'],['balance','Balance'],['torneos','Tournaments'],['pagina','Saved by the page']],
       btn:k=>q(`#datosview [data-dxsec="${k}"]`)}};
@@ -19873,4 +19931,45 @@ html body .dsrc{position:absolute;right:12px;top:10px;z-index:30;display:flex;al
 html body .dsrc .kx-dd{margin:0;height:30px}html body .dsrc .kx-dd img{width:20px;height:20px}html body .dsrc-w .uxchip:not(.on){opacity:.85}
 html body .dsrc-w{position:absolute;right:0;top:36px;width:1080px;max-width:calc(100vw - 80px);padding:14px;text-align:left;background:#131220;border:1px solid #3a3750;box-shadow:0 18px 44px rgba(0,0,0,.5)}
 html body .dsrc-w .grpcol-b{overflow:auto}
+</style><style id="mapasmeta">/* Tier List > Maps (24 Dec 2026): all the maps by mode, or one map with its picks, bans, teams, duos, comps and players */
+html body #detail:not(#_a):not(#_b):not(#_c) button.mzc{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;min-height:0;padding:10px;background:#16151f;border:1px solid #24222f;border-radius:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+html body #detail:not(#_a):not(#_b):not(#_c) button:is(.mzc,.mzs-m):is(:hover,:focus-visible){border-color:#a855f7}
+html body #detail:not(#_a):not(#_b):not(#_c) button:is(.mzc,.mzs-m):disabled{opacity:.45;cursor:default;border-color:#24222f}
+#detail .mzc-h{display:flex;align-items:center;gap:10px;min-width:0}#detail .mzc-i{width:44px;height:62px;object-fit:cover;flex:none}
+#detail .mzc-h b{display:block;font-size:16px;line-height:1.2}#detail .mzc small{font-size:12px;color:#8f8ba8}
+#detail .mzc-r{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:6px}
+#detail .mzc-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#detail .mzc-3 i{font-style:normal;display:flex;align-items:center;gap:5px;min-width:0}#detail .mzc-3 img{width:30px;height:30px;object-fit:cover;flex:none}#detail .mzc-3 b{font-size:13px;font-weight:600}
+#detail .mzc-t{display:flex;align-items:center;gap:7px;min-width:0;height:26px}#detail .mzc-t img{width:22px;height:22px;object-fit:contain;flex:none}#detail .mzc-t b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#detail .mzc-t em{margin-left:auto;font-style:normal;font-weight:700;font-size:14px}
+#detail .mzc-no{color:#8f8ba8}
+#detail .mzs{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:stretch;margin:0 0 12px}#detail .mzs-g{display:flex;gap:4px}
+html body #detail:not(#_a):not(#_b):not(#_c) .mzs button{border:1px solid #2c2a3a;border-radius:0;background:#16151f;color:#bdb9d4;font:inherit;font-size:12px;cursor:pointer;min-height:0}
+html body #detail:not(#_a):not(#_b):not(#_c) .mzs button.mzs-b{padding:0 12px;font-weight:600;font-size:13px}
+html body #detail:not(#_a):not(#_b):not(#_c) .mzs button.mzs-m{display:flex;flex-direction:column;align-items:center;gap:3px;width:82px;padding:4px 3px}
+#detail .mzs-m img{width:100%;height:34px;object-fit:cover}#detail .mzs-m span{max-width:100%;line-height:1.15;text-align:center}
+html body #detail:not(#_a):not(#_b):not(#_c) .mzs button.mzs-m.on{border-color:#a855f7;background:rgba(168,85,247,.18);color:#fff;font-weight:600}
+#detail .mzh{display:flex;align-items:center;gap:18px;border:1px solid #24222f;background:#16151f;padding:12px 16px;margin-bottom:12px}#detail .mzh-i{width:78px;height:110px;object-fit:cover;flex:none}
+#detail .mzh-n{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}#detail .mzh-n h3{margin:0;font-family:var(--display);font-size:30px;line-height:1}#detail .mzh-n small{display:flex;align-items:center;gap:6px;font-size:14px;color:#a8a4c8}#detail .mzh-n small img{width:22px;height:22px}
+#detail .mzh-k{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center}#detail .mzh-k>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:4px 8px;border-left:1px solid #24222f;min-width:0}
+#detail .mzh-k small{font-size:12px;color:#8f8ba8}#detail .mzh-k b{display:flex;align-items:center;gap:8px;font-size:24px;font-weight:700;line-height:36px;white-space:nowrap}#detail .mzh-k b img{width:36px;height:36px;object-fit:cover}#detail .mzh-k i{font-style:normal;font-size:13px;color:#a8a4c8}
+#detail .mzb-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}#detail .mzb{border:1px solid #24222f;background:#16151f;min-width:0}
+#detail .mzb>header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;border-bottom:1px solid #24222f}#detail .mzb h4{margin:0;font-family:var(--display);font-size:18px}#detail .mzb>header small{font-size:12px;color:#8f8ba8}#detail .mzb .seg2{margin-left:auto}#detail .mzb>.msg{padding:18px 12px;margin:0;text-align:center}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail table.mzt{width:100%!important;min-width:0!important;max-width:none!important;border-collapse:collapse;table-layout:fixed!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt :is(th,td){width:auto!important;min-width:0!important;max-width:none!important;text-align:center;padding:5px 6px!important;border:0;border-top:1px solid #201e2b;background:transparent;font-size:14px;white-space:nowrap;overflow:hidden}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th{font-size:12px;font-weight:600;color:#8f8ba8;border-top:0;text-transform:none;letter-spacing:0;white-space:normal;line-height:1.15}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th:first-child{width:34px!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th.c{width:62px!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th.p{width:118px!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt :is(th.l,td.mz-n){text-align:left!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt .mz-br{justify-content:flex-start!important}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt .mz-br :is(b,small){text-align:left!important}
+#detail .mzt .mz-k{color:#8f8ba8;width:28px}#detail .mzt .mz-w{font-weight:700}#detail .mzt .mz-w small{display:block;font-size:12px;font-weight:400;color:#8f8ba8;line-height:1.1}
+html body #detail:not(#_a):not(#_b):not(#_c) .mz-br{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:34px;padding:0;margin:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+#detail button.mz-br{cursor:pointer}#detail button.mz-br:hover b{text-decoration:underline}
+#detail .mz-br b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#detail .mz-br b small{display:block;font-size:12px;font-weight:400;color:#8f8ba8;line-height:1.1}
+html body #detail:not(#_a):not(#_b):not(#_c) .mzt img.mz-i{width:32px!important;height:32px!important;object-fit:cover;flex:none;border-radius:0}#detail .mzt .mz-3 img+img,#detail .mzt .mz-3 span+span{margin-left:3px}
+#detail .mzb .pgr{padding:8px 12px}
+@media (max-width:1500px){#detail .mzb-g{grid-template-columns:repeat(2,minmax(0,1fr))}#detail .mzc-3 i{flex-direction:column;gap:2px}}
+@media (max-width:900px){#detail .mzb-g{grid-template-columns:1fr}#detail .mzh{flex-wrap:wrap}#detail .mzh-k{flex-basis:100%;grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 0}}
+@media (max-width:900px){#detail .mzh-k b{font-size:18px;gap:5px}#detail .mzh-k b img{width:26px;height:26px}#detail .mzb>header{height:auto;flex-wrap:wrap;padding:8px 12px}html body #detail:not(#_a):not(#_b):not(#_c) .mzb .seg2{flex-wrap:nowrap;white-space:nowrap}
+html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th:first-child{width:26px!important}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th.c{width:46px!important}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt :is(th.p,td.mz-3){display:none}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt :is(th,td){padding:5px 3px!important}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt .mz-br:has(img+img) b{display:none}}
 </style>
