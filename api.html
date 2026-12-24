@@ -5023,7 +5023,7 @@ function drPage(list,k,f){const L=list.slice().sort((a,b)=>String(b.date||'').lo
   const more=L.length-P.n;return L.slice(0,P.n).map(f).join('')+(more>0?`<div class="dr-more"><button type="button" class="btn" data-drmore="${k}">Show ${Math.min(20,more)} more</button><span class="msg">${P.n} of ${L.length} drafts shown</span><button type="button" class="btn quiet" data-drmore="${k}" data-all="1">Show all</button></div>`:'')}
 function drRender(){const el=$('drmain');if(!el||view!=='draft')return;
   if(!M){DR.wait=true;el.className='sugm';el.innerHTML='';return}
-  DR.sim=true;el.className='sugm';el.innerHTML=dbHTML();dbPlacePop();dmFx();if(DS.d&&DS.phase!=='done')dsImitWarm()}
+  DR.sim=true;el.className='sugm';const at=dgSrcAt();el.innerHTML=dbHTML();dgSrcTo(at);dbPlacePop();dmFx();if(DS.d&&DS.phase!=='done')dsImitWarm()}
 // after choosing a brawler in the pop-up list, the pop-up opens straight away for the next free slot
 // run sgScores on the simulated draft (it reads DR.cur to know what is already used)
 function dsScores(kind,team,opp,allies,enemies,d){const keep=DR.cur;DR.cur=d||DS.d;try{return sgScores(kind,team,opp,DS.map,allies,enemies)}finally{DR.cur=keep}}
@@ -5092,7 +5092,7 @@ function dsStart(){dsInit();drRender()}
 function dsInit(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();DS.pend=new Set();DS.cell='';DS.busy=false;DS.ch=false;DS.look='';DS.phase='bans';DS.nbKey='';DS.nbNote='';DS.nbTag='';const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
   DS.d={picks:Array(6).fill(''),bans:{b:['','',''],r:['','','']},gb:{b:[],r:[]},coin:meFirst?'blue':'red',map:DS.map};DS.phase='bans';DS.myBans=[];DS.pre=[];DS.ag={};DS.log=[`Coin: ${esc(dbName(meFirst?'b':'r'))} has the 1st pick.`];DS.hist=[]}
 function dsBotMove(){const nx=dsNext();if(!nx||nx.who!=='bot'||DS.ctl==='me'){DS.busy=false;if(!nx)DS.phase='done';drRender();return}
-  DS.busy=true;drRender();setTimeout(()=>{const p=dsBotPick();if(p){DS.d.picks[nx.n-1]=p.name;DS.log.push(`Pick ${nx.n} · ${esc(dsName(DS.opp))} picks <b>${esc(p.name)}</b> — ${esc(p.why)}.`)}dsBotMove()},220)}
+  DS.busy=true;drRender();setTimeout(()=>{const p=dsBotPick();if(p){DS.d.picks[nx.n-1]=p.name;DS.log.push(`Pick ${nx.n} · ${esc(dsName(DS.opp))} picks <b>${esc(p.name)}</b> — ${esc(p.why)}.`)}dsBotMove()},Math.max(220,dmWait()))}
 function dsLockBans(){if(DS.myBans.length<3)return;const b=dsBotBans();DS.d.bans.r=b.map(x=>x.name).concat(['','','']).slice(0,3);
   DS.log.push('Bans · you ban <b>'+DS.myBans.map(esc).join(', ')+'</b>; '+esc(dsName(DS.opp))+' bans <b>'+b.map(x=>esc(x.name)).join(', ')+'</b> ('+esc(b[0]?b[0].why:'')+').');DS.phase='picks';dsBotMove()}
 function dsUndo(){if(DS.busy)return;const h=DS.hist.pop();if(!h)return;const o=JSON.parse(h);DS.d=o.d;DS.log=o.log;DS.phase=o.phase||'picks';DS.pend=new Set(o.pend||[]);DS.cell='';DS.look='';DS.pre=[];drRender()}
@@ -11951,7 +11951,7 @@ function dbOk(slots,snapped){slots=slots.filter(s=>DS.pend.has(s)&&dbVal(s));if(
 function dbAdvance(){const d=DS.d,done=s=>[0,1,2].every(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i));
   if(DS.phase==='bans'){if(!done('b')||(DS.ctl==='me'&&!done('r'))){drRender();return}
     // the bot's bans come after the page has shown the confirmed ban (the model may still be filling)
-    if(DS.ctl==='bot'){DS.myBans=d.bans.b.slice();DS.busy=true;drRender();setTimeout(()=>{DS.busy=false;if(DS.phase==='bans')dsLockBans()},30);return}
+    if(DS.ctl==='bot'){DS.myBans=d.bans.b.slice();DS.busy=true;drRender();setTimeout(()=>{DS.busy=false;if(DS.phase==='bans')dsLockBans()},dmWait());return}
     DS.log.push(`Bans · ${esc(dbName('b'))} bans <b>${d.bans.b.map(esc).join(', ')}</b>; ${esc(dbName('r'))} bans <b>${d.bans.r.map(esc).join(', ')}</b>.`);DS.phase='picks'}
   if(DS.phase==='picks'){const nx=dsNext();if(!nx){DS.phase='done';drRender();return}if(nx.who==='bot'&&DS.ctl==='bot'){dsBotMove();return}}
   drRender()}
@@ -11960,15 +11960,17 @@ function dbStat(team,b,MS){const q=team?dsCnt(b,team,DS.map):{n:0,w:0};
   if(q.n)return `${esc(team)} <em style="color:${kxCol(kxPc(q.w,q.n))}">${kxPc(q.w,q.n)}%</em> · ${plural(q.n,'set')}`;
   const z=MS.B[mkey(b)];return z&&z.n?`All teams <em style="color:${kxCol(kxPc(z.w,z.n))}">${kxPc(z.w,z.n)}%</em> · ${plural(z.n,'set')}`:'No sets on this map'}
 function dbWho(team,b){if(!team)return '';const I=dsImitData();if(!I)return '';let best='',bv=0;for(const g of dsLineup(team)){const v=((I.PP[g]||{})[mkey(b)])||0;if(v>bv){bv=v;best=g}}return best?(sheetName(best,'')||''):''}
+// a search looks in every type; without one, the chosen type
+const dbHide=n=>{const q=DS.cq.trim().toLowerCase();return q?!n.toLowerCase().includes(q):!!DS.cty&&typeOf(n)!==DS.cty};
 // the box's own list: a search and every brawler from best to worst (the suggestions are always below the board)
 function dbPopHTML(MS){const slot=DS.cell;if(!slot||!dbEditable(slot))return '';const p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSideOf(+p[1]);
-  const used=dbUsed(slot),cur=dbVal(slot),q=DS.cq.trim().toLowerCase();
-  const rk=dgRank(slot),ord=drNames().filter(n=>!DS.cty||typeOf(n)===DS.cty).sort((a,b)=>((rk[mkey(a)]||{}).i||999)-((rk[mkey(b)]||{}).i||999)||a.localeCompare(b));
+  const used=dbUsed(slot),cur=dbVal(slot);
+  const rk=dgRank(slot),ord=drNames().sort((a,b)=>((rk[mkey(a)]||{}).i||999)-((rk[mkey(b)]||{}).i||999)||a.localeCompare(b));
   return `<div class="db-pop" data-dbfor="${slot}" role="dialog" aria-label="${ban?'Choose the ban':'Choose the pick'}">
     <div class="db-ph"><b>${ban?'Ban '+(+p[2]+1):'Pick '+p[1]} · ${esc(dbName(s))}</b><input type="search" class="dr-input" data-dbq value="${esc(DS.cq)}" placeholder="Search brawler" autocomplete="off"><button type="button" class="btn quiet" data-dbx aria-label="Close">✕</button></div>
     <div class="db-ty"><button type="button" class="${DS.cty?'':'on'}" data-dbty="">All</button>${DB_TY.map(t=>`<button type="button" class="${DS.cty===t?'on':''}" data-dbty="${t}">${esc(kxTy(t))}</button>`).join('')}</div>
-    <div class="db-all">${ord.map(n=>{const k=rk[mkey(n)],u=!!used[mkey(n)],z=MS.B[mkey(n)],hide=q&&!n.toLowerCase().includes(q);
-      return `<button type="button" class="db-b${n===cur?' on':''}${k&&k.bad&&!u?' bad':''}" data-dbb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${u?' disabled':''}${hide?' hidden':''} title="${esc(n)}${z&&z.n?' · all teams '+kxPc(z.w,z.n)+'% · '+z.n+' sets here':''}${k&&k.bad?' · weak against their picks':''}">${k&&!u?`<i>${k.i}</i>`:''}${bimg(n,'')}<span>${esc(n)}</span></button>`}).join('')}</div></div>`}
+    <div class="db-all">${ord.map(n=>{const k=rk[mkey(n)],u=!!used[mkey(n)],z=MS.B[mkey(n)],hide=dbHide(n);
+      return `<button type="button" class="db-b${n===cur?' on':''}${k&&k.bad&&!u?' bad':''}" data-dbb="${esc(n)}"${u?' disabled':''}${hide?' hidden':''} title="${esc(n)}${z&&z.n?' · all teams '+kxPc(z.w,z.n)+'% · '+z.n+' sets here':''}${k&&k.bad?' · weak against their picks':''}">${k&&!u?`<i>${k.i}</i>`:''}${bimg(n,'')}<span>${esc(n)}</span></button>`}).join('')}</div></div>`}
 function dbHTML(){
   if(!DS.d&&!DS.ch&&DS.map&&!(DS.opp&&DS.opp===DS.me))dsInit();
   const d=DS.d,md=modeOfMap(DS.map)||'',mi=IMGS['mode'+mkey(md)],MS=DS.map?kxMapStats(DS.map):{B:{},T:{}};
@@ -12025,17 +12027,18 @@ document.addEventListener('click',e=>{if(view!=='draft')return;const t=e.target;
   if(b=t.closest('[data-dbok]')){dbOk([b.dataset.dbok]);return}
   if(t.closest('[data-dbokall]')){const T=dbTurn();if(T)dbOk(T.L.map(n=>'pick:'+n));return}
   if(b=t.closest('.db-pop [data-dbb]')){if(!b.disabled&&DS.cell)dbPick(DS.cell,b.dataset.dbb);return}
-  if(b=t.closest('[data-dbty]')){DS.cty=DS.cty===b.dataset.dbty?'':b.dataset.dbty;drRender();return}
+  if(b=t.closest('[data-dbty]')){DS.cty=DS.cty===b.dataset.dbty?'':b.dataset.dbty;DS.cq='';drRender();return}
   if(t.closest('[data-dbx]')){DS.cell='';drRender();return}
-  if(b=t.closest('[data-dbcell]')){const s=b.dataset.dbcell;DS.cell=DS.cell===s?'':s;DS.cq='';drRender();return}
+  if(b=t.closest('[data-dbcell]')){const s=b.dataset.dbcell;DS.cell=DS.cell===s?'':s;DS.cq=DS.cty='';drRender();return}
   if(b=t.closest('[data-dsctl]')){DS.ctl=b.dataset.dsctl;try{store.set('tvt:dsctl',DS.ctl)}catch(_){}dbSet();return}
   if(DS.cell&&!t.closest('.db-pop')&&t.closest('#drmain')){DS.cell='';drRender()}});
-document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-dbq]')))return;DS.cq=t.value;const q=DS.cq.trim().toLowerCase();
-  document.querySelectorAll('#drmain .db-all .db-b').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q)})});
+document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-dbq]')))return;DS.cq=t.value;if(DS.cq.trim())DS.cty='';
+  document.querySelectorAll('#drmain .db-pop [data-dbty]').forEach(b=>b.classList.toggle('on',b.dataset.dbty===DS.cty));
+  document.querySelectorAll('#drmain .db-all .db-b').forEach(b=>{b.hidden=dbHide(b.dataset.dbb)})});
 document.addEventListener('keydown',e=>{if(view!=='draft'||!DS.cell)return;
   if(e.key==='Escape'){DS.cell='';drRender();return}
   if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-dbq]')){e.preventDefault();const b=[...document.querySelectorAll('#drmain .db-all .db-b')].find(x=>!x.hidden&&!x.disabled);if(b)dbPick(DS.cell,b.dataset.dbb)}});
-document.addEventListener('keydown',e=>{if(view!=='draft'||(e.key!=='Enter'&&e.key!==' '))return;const c=e.target.closest&&e.target.closest('[data-dbcell]');if(!c||e.target.closest('button,input'))return;e.preventDefault();DS.cell=c.dataset.dbcell;DS.cq='';drRender()});
+document.addEventListener('keydown',e=>{if(view!=='draft'||(e.key!=='Enter'&&e.key!==' '))return;const c=e.target.closest&&e.target.closest('[data-dbcell]');if(!c||e.target.closest('button,input'))return;e.preventDefault();DS.cell=c.dataset.dbcell;DS.cq=DS.cty='';drRender()});
 // ===== OVERVIEW (Hugo, 23 Dec 2026): last matches under the chart, and ONE block of maps with buttons instead of three blocks =====
 let KXMV=store.get('tvt:kxmv')||'wr',KXMO=store.get('tvt:kxmo')||'weak';
 const KXMV_L=[['wr','Win rate'],['pk','Picks'],['bn','Bans'],['pr','Prep'],['wk','By week']],KXPREP=[['Empty','s0'],['Started','s1'],['Ready','s2']];
@@ -12652,7 +12655,7 @@ DS.sm={b:'',r:''};DS.sty={b:'',r:''};
 // the free boxes of a side (still open or pending), the nearest first
 function dbOpen(s){const d=DS.d,L=[];for(let n=1;n<=6;n++)if(dbSideOf(n)===s&&(!d.picks[n-1]||DS.pend.has('pick:'+n)))L.push(n);return L}
 const dbFree=s=>dbOpen(s).filter(n=>!DS.d.picks[n-1]);
-const DB_TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASIN','SUPPORT'];
+const DB_TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASSIN','SUPPORT'];
 // options of one side with what is on the board now (pending brawlers count as picked)
 function dgSide(s){const me=s==='b',team=dbTeam(s),opp=dbTeam(me?'r':'b'),d=DS.d;
   if(DS.phase==='bans'){const own=d.bans[s].filter(Boolean).map(mkey);return {ban:true,team,opp,L:dsScores('ban',team,opp,[],[],Object.assign({},d,{bans:{b:[],r:[]}})).filter(x=>!own.includes(mkey(x.name)))}}
@@ -12718,6 +12721,9 @@ document.addEventListener('keydown',e=>{if(view!=='draft'||DS.tabv==='nb'||DS.ce
 // ===== "Suggestions from": the teams whose sets feed the suggestions (Hugo, 24 Dec 2026) =====
 // none chosen = every set of the period, also those of players without a team. With teams chosen, only their side of each set counts.
 // The results of the two teams of the draft (for this team / against this rival) always come from those two teams.
+// the window is drawn again with every team chosen: each region list and the page stay where they were scrolled
+function dgSrcAt(){const w=document.querySelector('#drmain .dsrc-w');return w?{y:scrollY,c:[...w.querySelectorAll('.grpcol')].map(c=>[c.dataset.g,c.querySelector('.grpcol-b').scrollTop])}:null}
+function dgSrcTo(at){const w=at&&document.querySelector('#drmain .dsrc-w');if(!w)return;for(const [g,y] of at.c){const c=w.querySelector('.grpcol[data-g="'+g+'"] .grpcol-b');if(c)c.scrollTop=y}if(scrollY!==at.y)scrollTo(scrollX,at.y)}
 function dgSrcSet(L){DS.src=L;store.set('tvt:dssrc',JSON.stringify(L));drRender()}
 function dgSrcHTML(){if(!M)return '';const L=DS.src,one=L.length===1?L[0]:'';let n=0;const on=new Set(L),cnt={};
   if(DS.so||L.length)for(const m of sgSrc('p').ds.matches){if(m.s)continue;if(on.has(m.a)||on.has(m.b))n++;for(const t of m.a===m.b?[m.a]:[m.a,m.b])if(t)cnt[t]=(cnt[t]||0)+1}
@@ -12809,6 +12815,8 @@ function dmAdd(k,sel,kf,dur,delay,fill){DM.A[k]={sel,kf,dur,delay:delay||0,fill:
 function dmPlay(){const now=performance.now();for(const k in DM.A){const a=DM.A[k],el=now-a.t;if(el>=a.dur+a.delay){delete DM.A[k];continue}const x=document.querySelector(a.sel);if(x)x.animate(a.kf,{duration:a.dur,delay:a.delay-el,easing:'cubic-bezier(.2,.75,.25,1)',fill:a.fill})}}
 function dmCount(){const n=DM.n;if(!n)return;const k=Math.min(1,(performance.now()-n.t)/420),v=Math.round(n.a+(n.b-n.a)*(1-Math.pow(1-k,3)));document.querySelectorAll('#drmain [data-dmpa]').forEach(x=>{x.textContent=v});document.querySelectorAll('#drmain [data-dmpb]').forEach(x=>{x.textContent=100-v});
   if(k<1)requestAnimationFrame(()=>{if(DM.n===n)dmCount()});else DM.n=null}
+// the bot starts to think when the effect of the last box has ended: its work would stop the effect half way
+const dmWait=()=>DM.still.matches?30:340;
 function dmFx(){const el=$('drmain');if(!el)return;const on=!!DS.d&&!DS.ch&&DS.tabv!=='nb'&&!!el.querySelector('.db-board'),o=DM.p;
   // the page takes the colours of the map
   let bg=document.getElementById('dmbg');if(!bg){bg=document.createElement('div');bg.id='dmbg';el.parentElement.prepend(bg)}const u=on?mapU(DS.map)||'':'',nw=u!==DM.bg;
@@ -12821,7 +12829,7 @@ function dmFx(){const el=$('drmain');if(!el)return;const on=!!DS.d&&!DS.ch&&DS.t
   if(DM.from){const q=el.querySelector('.db-mid .db-mi'),r=q&&q.getBoundingClientRect(),f=DM.from;DM.from=null;if(r&&r.width){dmAdd('map','#drmain .db-mid .db-mi',[{transformOrigin:'0 0',transform:`translate(${f[0]-r.left}px,${f[1]-r.top}px) scale(${f[2]/r.width},${f[3]/r.height})`},{transformOrigin:'0 0',transform:'none'}],440);
       dmAdd('sb','#drmain .db-side.b',[{opacity:0,transform:'translateX(50px)'},{opacity:1,transform:'none'}],300,120);dmAdd('sr','#drmain .db-side.r',[{opacity:0,transform:'translateX(-50px)'},{opacity:1,transform:'none'}],300,120)}}
   const add=o?Object.keys(V).filter(k=>o.V[k]!==V[k]):[];
-  if(o&&!fresh)add.forEach((k,i)=>{const s=`#drmain [data-slot="${k}"]`,b=k[0]==='p'?dbSideOf(+k.slice(5))==='b':k[4]==='b',w=Math.min(i*70,140);dmAdd('i'+k,s+' img',[{opacity:0,filter:'blur(12px)',transform:'scale(1.35)'},{opacity:1,filter:'blur(0)',transform:'scale(1)'}],300,w);
+  if(o&&!fresh)add.forEach((k,i)=>{const s=`#drmain [data-slot="${k}"]`,b=k[0]==='p'?dbSideOf(+k.slice(5))==='b':k[4]==='b',w=Math.min(i*70,140);dmAdd('i'+k,s+' img',[{opacity:0,transform:'scale(1.35)'},{opacity:1,transform:'scale(1)'}],300,w);
     dmAdd('f'+k,s+' .dm-fl',[{opacity:.6},{opacity:0}],300,w,'none');if(k[0]==='b')dmAdd('x'+k,s+' .dm-x',[{transform:'rotate(-45deg) scaleX(0)'},{transform:'rotate(-45deg) scaleX(1)'}],180,w+110)});
   if(o&&!fresh&&o.pa!==c.pa){DM.n={a:o.pa,b:c.pa,t:performance.now()};dmAdd('ln','#drmain .dm-dots i:last-child',[{opacity:0,scale:2.4},{opacity:1,scale:1}],260,160)}
   if(c.turn&&(!o||o.turn!==c.turn))dmAdd('tn',`#drmain .db-side.${c.turn} .dm-sw`,[{opacity:.9,transform:'translateY(-100%)'},{opacity:0,transform:'translateY(100%)'}],460);
