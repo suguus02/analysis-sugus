@@ -3053,7 +3053,7 @@ let uxHashDone=false;
 // rev246: two separate filters for the team lists: competition (League, Challengers…) and region
 const GRP=(()=>{const d={tour:'*',reg:'*',sub:'*'};try{const o=JSON.parse(store.get('tvt:grp')||'{}')||{};if(o.by){if(o.by==='tour'&&o.v)d.tour=o.v;if(o.by==='reg'&&o.v)d.reg=o.v}else Object.assign(d,o)}catch(e){}return d})();
 // the Rivals window has its own competition / region: the same code runs with that choice in GRP and puts Team's back
-const GRPRV={tour:'*',reg:'*',sub:'*'};
+const GRPRV={tour:'*',reg:'*',sub:'*'},GRPDS={tour:'*',reg:'*',sub:'*'};   // GRPDS: the window "Suggestions from" of the Draft
 function grpWith(o,fn){const was=Object.assign({},GRP);Object.assign(GRP,o);try{return fn()}finally{Object.assign(o,GRP);Object.assign(GRP,was)}}
 const grpT=t=>String(TOUR[t]||'').trim(),grpR=t=>REGION[t]||'';
 const GRPQ={};
@@ -3068,13 +3068,13 @@ document.addEventListener('keydown',e=>{const i=e.target;if(!i.matches||!i.match
   if(e.key==='Escape'){i.value='';GRPQ[i.dataset.grpq]='';i.dispatchEvent(new Event('input',{bubbles:true}))}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-drper]');if(!b)return;DR.fPer=b.dataset.drper;try{store.set('tvt:drper',DR.fPer)}catch(_){}if(view==='draft')drRender();else renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-grpt],[data-grpr],[data-grps],[data-grpall],[data-grpnone]');if(!b)return;
-  const G=b.closest('.riv')?GRPRV:GRP;
+  const own=b.closest('.dsrc'),G=b.closest('.riv')?GRPRV:own?GRPDS:GRP;
   if(b.dataset.grpt!=null){G.tour=b.dataset.grpt;G.reg='*';G.sub='*'}
   else if(b.dataset.grps!=null)G.sub=b.dataset.grps
   else if(b.dataset.grpr!=null){G.reg=b.dataset.grpr;G.sub='*'}
   else if(b.dataset.grpall!=null){const L=selTeams();grpTeams().forEach(t=>{if(!L.includes(t))L.push(t)});setSelTeams(L);clrF()}
   else{setSelTeams([]);clrF()}
-  store.set('tvt:grp',JSON.stringify(GRP));renderDetail()});
+  if(own){drRender();return}store.set('tvt:grp',JSON.stringify(GRP));renderDetail()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-uxchip]');if(!b)return;const c=TPCB[b.dataset.uxchip];if(c&&c.fn)c.fn(b.dataset.t)});
 // 4) scouting: index + sections that close
 const uxClosed=(()=>{try{return new Set(JSON.parse(store.get('tvt:uxclosed')||'[]'))}catch(e){return new Set()}})();
@@ -3591,7 +3591,7 @@ const drInPer=d=>{if(!FULL||!FULL.matches||!FULL.matches.length)return true;cons
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-drord]');if(b){DR.fOrder=b.dataset.drord;drRender()}});
 
 // ===== Draft: practice against a bot that drafts like a chosen rival =====
-const DS={me:store.get('tvt:dsme')||'',opp:store.get('tvt:dsopp')||'',map:store.get('tvt:dsmap')||'',first:store.get('tvt:dsfirst')||'me',diff:store.get('tvt:dsdiff')||'normal',
+const DS={src:(()=>{try{const L=JSON.parse(store.get('tvt:dssrc')||'[]');return Array.isArray(L)?L.filter(t=>typeof t==='string'&&t):[]}catch(e){return []}})(),so:false,me:store.get('tvt:dsme')||'',opp:store.get('tvt:dsopp')||'',map:store.get('tvt:dsmap')||'',first:store.get('tvt:dsfirst')||'me',diff:store.get('tvt:dsdiff')||'normal',
   phase:'setup',d:null,myBans:[],log:[],hist:[],sug:true,q:'',busy:false};
 // Dec 2026: Draft is one board (the old 'suggest' view opens it too)
 DR.sim=true;if(view==='suggest')view='draft';
@@ -3961,9 +3961,12 @@ function loadSel(){let o={};const s=store.get('tvt:sel');if(s){try{o=JSON.parse(
   try{const H=window.__UXH,p=JSON.parse(store.get('tvt:apisel')||'null');if(p&&p.a&&p.b&&!(H&&(H.a||H.b))){o.a=p.a;o.b=p.b}}catch(e){}return o}
 // rev161: the slow first opening of Worlds bracket (~0.8 s) and Scouting (~0.5 s) is prepared in the background
 // while nobody touches the page, one piece at a time; if the user clicks first, nothing changes (the tab just computes it then)
-function warmCaches(){const idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:4000}):setTimeout(f,300));
+// Dec 2026: these pieces take up to a second each with ~20,000 sets, so they froze the page if they fell between two clicks (the 3rd ban of the Draft).
+// They now wait for 8 s without a click, key, wheel or mouse move, and never run while the Draft tab is open
+let WARMT=0,WARMN=0;for(const ev of ['pointerdown','keydown','wheel','pointermove','touchstart'])addEventListener(ev,()=>{WARMT=Date.now()},{passive:true,capture:true});
+function warmCaches(){const run=++WARMN,idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:4000}):setTimeout(f,300));
   const steps=[()=>wbRatings(),()=>wbHistory(),()=>{const R=wbRatings(),key=_wbK+'|'+JSON.stringify(WB_RES);if(key!==_wbSK){_wbS=wbSim(R.r,WB_RES,5,7,20000);_wbSK=key}},()=>sgPairs('a'),()=>sgPairs('p')];
-  let i=0;const next=d=>{if(i>=steps.length)return;if(d&&d.timeRemaining&&d.timeRemaining()<8&&!d.didTimeout){idle(next);return}try{steps[i]()}catch(e){}i++;idle(next)};setTimeout(()=>idle(next),2500)}
+  let i=0;const next=d=>{if(i>=steps.length||run!==WARMN)return;if(view==='draft'||Date.now()-WARMT<8e3){setTimeout(()=>idle(next),2000);return}if(d&&d.timeRemaining&&d.timeRemaining()<8&&!d.didTimeout){idle(next);return}try{steps[i]()}catch(e){}i++;idle(next)};setTimeout(()=>idle(next),2500)}
 function poolSet(P){POOL=P&&P.length?P:null;if(POOL)MAP18=new Set(POOL.map(x=>mkey(x.n)))}
 function poolModes(a,b){if(!POOL)return null;const out=MODE_ORDER.map(md=>[md,[]]);
   for(const x of POOL){if((x.t&&a&&x.t<a)||(x.f&&b&&x.f>b))continue;let e=out.find(o=>o[0].toLowerCase()===String(x.md).toLowerCase());if(!e){e=[x.md||'Other',[]];out.push(e)}if(!e[1].some(n=>mkey(n)===mkey(x.n)))e[1].push(x.n)}
@@ -5043,21 +5046,21 @@ function dsBotBans(){const opp=DS.opp,botFirst=DS.d.coin==='red',out=[],pool=dsB
   return out.map(c=>({name:c.name,why:c.f>.5?`what ${who} bans ${ord} in the saved drafts`:c.nt>=.5?`${who} banned it on this map lately`:'banned a lot on this map lately'}))}
 // rev393: how a team really drafts. Model checked against real sets (pick by pick, the next 3 weeks):
 // what the team picks on this map + what its current players play + what everyone picks on the map lately + what goes with the picks it already has.
-// Recent sets weigh more (half every 5 days, 60 days back from the end of the period); every side of every set counts, scrims too.
+// Recent sets weigh more (half every 5 days, 60 days back from the end of the period, never before its start); every side of every set counts, scrims too.
 const DSI={k:null,v:null,w:null},DSIP={H:5,days:60,a1:.5,a2:.3,a3:.5,a4:.5,k1:4,k2:8,k3:20,kc:5};
 // Dec 2026: the key alone is cheap, so the board can fill the model while the user is still banning (dsImitWarm)
-const dsImitKey=()=>{const F=FULL;return F&&F.matches?hsh(String(F.matches.length)+'|'+rangeOf(F).to+'|'+(flt2.type||'')):null};
+const dsImitKey=()=>{const F=FULL;return F&&F.matches?hsh(String(F.matches.length)+'|'+rangeOf(F).from+'|'+rangeOf(F).to+'|'+(flt2.type||'')+'|'+DS.src.join()):null};
 function dsImitWarm(){const k=dsImitKey();if(!k||DSI.k===k||DSI.w===k)return;DSI.w=k;
   const go=()=>{DSI.w=null;if(dsImitKey()===k&&DSI.k!==k)dsImitData()};window.requestIdleCallback?requestIdleCallback(go,{timeout:1500}):setTimeout(go,200)}
 function dsImitData(){const F=FULL;if(!F||!F.matches)return null;const end=rangeOf(F).to,key=dsImitKey();if(DSI.k===key)return DSI.v;
   const P=DSIP,ty=hasTypes(F)&&flt2.type!=='all'?flt2.type:null,TE=Date.parse(end)+864e5,TM={},TA={},MM={},MA={},CO={},PP={},BT={},BM={},BA={};let MAt=0,BAt=0;
   const inc=(o,a,b,w)=>{const e=o[a]||(o[a]={_t:0});e[b]=(e[b]||0)+w;e._t+=w};
   // one weight per day and one key per name: the same few hundred values were recomputed for every set
-  const from=new Date(TE-(P.days+1)*864e5).toISOString().slice(0,10),WD=new Map(),KY=new Map(),mk=b=>{let k=KY.get(b);if(k===undefined){k=mkey(b);KY.set(b,k)}return k};
+  const r0=rangeOf(F).from,d0=new Date(TE-(P.days+1)*864e5).toISOString().slice(0,10),from=r0>d0?r0:d0,only=DS.src.length?new Set(DS.src):null,WD=new Map(),KY=new Map(),mk=b=>{let k=KY.get(b);if(k===undefined){k=mkey(b);KY.set(b,k)}return k};
   for(const m of F.matches){if(m.s||m.sh||m.d>end||m.d<from||(ty&&m.ty!==ty))continue;let w=WD.get(m.d);
     if(w===undefined){const age=(TE-Date.parse(m.d))/864e5;w=age>P.days?0:Math.pow(.5,age/P.H);WD.set(m.d,w)}if(!w)continue;
     for(const [tm,bs,tg] of [[m.a,m.ba,m.ta],[m.b,m.bb,m.tb]]){const B=(bs||[]).filter(Boolean).map(mk);
-      for(const b of B){if(tm){inc(TM,tm+'|'+m.m,b,w);inc(TA,tm,b,w)}inc(MM,m.m,b,w);MA[b]=(MA[b]||0)+w;MAt+=w;for(const a of B)if(a!==b)inc(CO,a,b,w)}
+      for(const b of B){if(tm){inc(TM,tm+'|'+m.m,b,w);inc(TA,tm,b,w)}if(only&&!only.has(tm))continue;inc(MM,m.m,b,w);MA[b]=(MA[b]||0)+w;MAt+=w;for(const a of B)if(a!==b)inc(CO,a,b,w)}
       for(let i=0;i<3;i++){const g=tg&&tg[i],b=bs&&bs[i];if(!g||!b)continue;const k=mk(b);inc(PP,g+'|'+m.m,k,w);inc(PP,g,k,w)}}
     for(const [tm,bn] of [[m.a,m.na],[m.b,m.nb]])for(const b0 of (bn||[])){if(!b0)continue;const b=mk(b0);if(tm){inc(BT,tm+'|'+m.m,b,w);inc(BT,tm,b,w)}inc(BM,m.m,b,w);BA[b]=(BA[b]||0)+w;BAt+=w}}
   DSI.k=key;return DSI.v={TM,TA,MM,MA,MAt,CO,PP,BT,BM,BA,BAt,last:{}}}
@@ -6890,7 +6893,7 @@ function grpChips(key,label,cur,col,fn,o){o=o||{};cur=(cur||[]).filter(Boolean);
   const qv=(GRPQ[key]||'').toLowerCase(),hid=t=>qv&&!t.toLowerCase().includes(qv)?' hidden':'';
   const sb=!o.noQ&&T.length+extra.length>8?grpQ(key):'';
   // rev353: one column per region (EMEA · NA · SA · APAC · CHINA); in each, League | Challengers (from TOURNAMENT in Picks) and, in Challengers, the subregion (from REGION) as subtitles
-  const chip=t=>`<button type="button"${hid(t)} class="uxchip${cur.includes(t)?' on':''}${extra.includes(t)?' out':''}" style="--c:${o.colOf?o.colOf(t):col}" data-uxchip="${esc(key)}" data-t="${esc(t)}" title="${esc(t)}${extra.includes(t)?' · not in this group':''}">${logo(t,'l26')}<span class="uxn">${esc(t)}</span>${o.note?`<small class="uxs" title="${plural(o.note(t),'set')} against the chosen team">${o.note(t)}</small>`:''}</button>`;
+  const chip=t=>`<button type="button"${hid(t)} class="uxchip${cur.includes(t)?' on':''}${extra.includes(t)?' out':''}" style="--c:${o.colOf?o.colOf(t):col}" data-uxchip="${esc(key)}" data-t="${esc(t)}" title="${esc(t)}${extra.includes(t)?' · not in this group':''}">${logo(t,'l26')}<span class="uxn">${esc(t)}</span>${o.note?`<small class="uxs" title="${plural(o.note(t),'set')} ${o.noteT||'against the chosen team'}">${o.note(t)}</small>`:''}</button>`;
   const gs=[...new Set(T.map(rgO))];
   if(gs.length<2)return `<div class="uxpick grpk"><label>${label}</label>${sb}<div class="uxchips">${[...T,...extra].map(chip).join('')}${o.tail||''}</div></div>`;
   const TM=(typeof FULL!=='undefined'&&FULL&&FULL.teamMeta)||{},isC=t=>/CHALL/i.test((TM[t]||{}).tour||''),subOf=t=>{const r=String((TM[t]||{}).region||REGION[t]||'').trim().toUpperCase();return SUBREG[r]?SUBREG[r][1]:''};
@@ -7058,7 +7061,10 @@ function howText(){
 }
 
 function hsh(t){let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length+':'+h}
-function bounds(full){let mn='9999',mx='0000';for(const m of full.matches){if(m.d<mn)mn=m.d;if(m.d>mx)mx=m.d}const td=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);if(mx!=='0000'&&td>mx)mx=td;return {mn,mx}}
+// first and last day of a list of sets, read once per list: this runs many times on every draw and going through ~20,000 sets each time was slow
+const BNDS=new WeakMap();
+function bounds(full){const L=full.matches;let c=BNDS.get(L);if(!c||c.n!==L.length){c={n:L.length,mn:'9999',mx:'0000'};for(const m of L){if(m.d<c.mn)c.mn=m.d;if(m.d>c.mx)c.mx=m.d}BNDS.set(L,c)}
+  let mx=c.mx;const td=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);if(mx!=='0000'&&td>mx)mx=td;return {mn:c.mn,mx}}
 function rangeOf(full){const b=bounds(full);let from=flt2.from||addDays(b.mx,-30),to=flt2.to||b.mx;if(from<b.mn)from=b.mn;if(to>b.mx)to=b.mx;return {from,to,mn:b.mn,mx:b.mx}}
 function hasTypes(full){return full.matches.some(m=>m.ty)}
 function saveF(){store.set('tvt:from',flt2.from||'');store.set('tvt:to',flt2.to||'');store.set('tvt:type',flt2.type)}
@@ -11889,8 +11895,8 @@ document.addEventListener('keydown',e=>{const t=e.target;
 // ===== Practice vs bot: review of the finished draft (22 Dec 2026) =====
 // Every pick is judged with what was on the board when it was made (bans and earlier picks), by its place in the suggestions:
 //   top 3 = GOOD PICK · any other place = BETTER WAS FREE (the best free ones are shown) · too few sets to be in the list = FEW DATA.
-// Why places and not points: checked on 1,830 real sets (20 Oct - 22 Nov 2026, each day only with the data of the days before): brawlers in the
-// top 3 won 54% of 888 picks, places 4-10 51%, places 26+ 49%. Having more top-3 picks than the rival: 55% of 647 sets (measured again with 34-draft-sugerencias).
+// Why places and not points: checked on 1,830 real sets (20 Oct - 22 Nov 2026, each day only with the 30 days before): brawlers in the
+// top 3 won 53% of 1,218 picks, places 4-10 49%, places 26+ 50%. Having more top-3 picks than the rival: 54% of 784 sets.
 const RVW={k:'',v:null,top:3,min:6};
 // the suggestions in the order they are shown: the NP best scores, by the win chance if picked
 function dsRanked(all,n,chance){return all.slice(0,n).map(x=>({x,p:chance(x.name)})).sort((a,b)=>b.p-a.p)}
@@ -11902,7 +11908,7 @@ function dsReviewPick(n){const d=DS.d,pos=drPos(d.coin),me=pos[0].includes(n),b=
     return {n,me,b,rk,of:all.length,st,own,alt:st==='good'||all.length<RVW.min?[]:L.filter(x=>mkey(x.name)!==bk).slice(0,RVW.top)}}
   finally{DS.d=keep}}
 function dsReview(){const d=DS.d;if(!d||d.picks.some(b=>!b))return null;
-  const k=[DS.me,DS.opp,DS.map,d.coin,d.picks.join(),JSON.stringify(d.bans),flt2.from,flt2.to,flt2.type,ds.matches.length].join('|');if(RVW.k===k)return RVW.v;
+  const k=[DS.me,DS.opp,DS.map,d.coin,d.picks.join(),JSON.stringify(d.bans),flt2.from,flt2.to,flt2.type,ds.matches.length,DS.src.join()].join('|');if(RVW.k===k)return RVW.v;
   const L=[1,2,3,4,5,6].map(dsReviewPick);RVW.k=k;return RVW.v={L,me:L.filter(x=>x.me&&x.st==='good').length,bot:L.filter(x=>!x.me&&x.st==='good').length}}
 function dsReviewHTML(me){const R=dsReview();if(!R)return '';const team=me?DS.me:DS.opp,opp=me?DS.opp:DS.me,TAG={good:'GOOD PICK',better:'BETTER WAS FREE',few:'FEW DATA'};
   const row=x=>{const why=x.own?dsWhy(x.own,null,team,opp):'';
@@ -11912,7 +11918,7 @@ function dsReviewHTML(me){const R=dsReview();if(!R)return '';const team=me?DS.me
   return `<div class="kx-sgp2 rv"><div class="kx-sgph"><header class="kx-h kx-h2">${me?'Your picks':'Bot picks'}</header><strong class="rv-c">${me?R.me:R.bot} of 3 good</strong></div>${R.L.filter(x=>x.me===me).map(row).join('')}</div>`}
 function dsReviewSum(){const R=dsReview();if(!R)return '';
   return `<div class="rv-s"><span class="kx-lab">Draft review · good picks</span><div class="rv-sc"><span><b>${R.me}</b>You</span><i>–</i><span><b>${R.bot}</b>Bot</span></div>
-    <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 55% (647 sets), so it helps but does not decide the set.</p></div>`}
+    <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 54% (784 sets), so it helps but does not decide the set.</p></div>`}
 // ===== Draft (Dec 2026, Hugo's pick B): ONE board for practising against the bot and for following a real draft =====
 // Left = blue = DS.me (always played by hand). Right = red = DS.opp, played by the bot or by hand (DS.ctl).
 // Every ban / pick box is chosen in the box itself: a popover with the best options for that box, a search and every brawler.
@@ -12398,7 +12404,7 @@ function nbChanceAt(k,swap){const d=DS.d,keep=DS.d;DS.d=Object.assign({},d,{pick
 function nbFact(team,b){const q=dsCnt(b,team,DS.map);return q}
 // ---- the analysis of the finished draft on the board
 function dsAnalysis(){const d=DS.d;if(!d||DS.phase!=='done'||d.picks.some(b=>!b))return null;
-  const key=[DS.me,DS.opp,DS.map,d.coin,d.picks.join(),JSON.stringify(d.bans),flt2.from,flt2.to,flt2.type,ds.matches.length].join('|');if(NB.k===key)return NB.v;
+  const key=[DS.me,DS.opp,DS.map,d.coin,d.picks.join(),JSON.stringify(d.bans),flt2.from,flt2.to,flt2.type,ds.matches.length,DS.src.join()].join('|');if(NB.k===key)return NB.v;
   const R=dsReview(),pos=drPos(d.coin),blue=new Set(pos[0]),me=dbName('b'),op=dbName('r'),opT=DS.opp||'',meT=DS.me||'',E=esc,map=E(DS.map);
   const who=t=>t?E(t):'the listed teams';
   // 1) win chance step by step
@@ -12498,7 +12504,7 @@ function nbHTML(){if(PP.st===0||(PP.st===3&&Date.now()-PP.at>60000))ppLoad(true)
       <div class="nb-btns"><button type="button" class="btn" data-nbopen="${esc(o.k)}">Open on the board</button><button type="button" class="btn quiet" data-nbpdf="${esc(o.k)}">⬇ PDF</button><button type="button" class="btn quiet" data-nbpdf="all">⬇ PDF of the ${plural(L.length,'draft')}</button><span style="flex:1"></span>
       ${isVw()?'':NB.del===o.k?`<button type="button" class="btn quiet" data-nbdelno>Keep it</button><button type="button" class="btn nb-del" data-nbdel="${esc(o.k)}">Delete for good</button>`:`<button type="button" class="btn quiet" data-nbdelask="${esc(o.k)}">Delete</button>`}</div>${NB.msg?`<p class="nb-msg">${esc(NB.msg)}</p>`:''}</div>`:`<div class="nb-box nb-e">No drafts with these filters</div>`;
   return `<div class="nb-v"><div class="nb-box">${filt}<div class="nb-tw"><table class="nb-tb"><thead><tr><th>Day</th><th>Map</th><th>Rival</th><th>Blue picks</th><th>Red picks</th><th>Win chance</th><th>Good picks</th><th>Tag</th></tr></thead><tbody>${rows}</tbody></table></div></div>${right}</div>`}
-function dbTabsHTML(){const n=nbAll().length;return `<div class="nb-tabs" role="tablist"><button type="button" role="tab" data-dbtab="board" aria-selected="${DS.tabv!=='nb'}">Board</button><button type="button" role="tab" data-dbtab="nb" aria-selected="${DS.tabv==='nb'}">Notebook${n?` <small>${n}</small>`:''}</button></div>`}
+function dbTabsHTML(){const n=nbAll().length;return `<div class="nb-tabs" role="tablist"><button type="button" role="tab" data-dbtab="board" aria-selected="${DS.tabv!=='nb'}">Board</button><button type="button" role="tab" data-dbtab="nb" aria-selected="${DS.tabv==='nb'}">Notebook${n?` <small>${n}</small>`:''}</button></div>${DS.tabv==='nb'?'':dgSrcHTML()}`}
 // ---- PDF: one page per draft (1600x900), drawn by the same code as the match plan
 const NBCSS=`.nb1{display:grid;grid-template-columns:1fr 1fr;gap:26px;height:640px}.nb1 .box{padding:20px 24px}.nb1 h2{text-align:left;font-size:21px;color:#aaa495;margin-bottom:14px;font-weight:600}
 .pk{display:flex;gap:10px;align-items:center}.pk img{width:84px;height:84px}.pk .bn img{width:46px;height:46px;opacity:.5}.vs{font-size:44px;font-weight:700;text-align:center}
@@ -12545,44 +12551,45 @@ document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches
 // number as far as its sets allow, so a map with few sets leans on its mode, and a mode with few sets on all maps.
 //   solo  the brawler on its own            syn  next to each brawler its side already has (against what the two are worth apart)
 //   vs    against each brawler of the rival  team / rival  the chosen team with it / the chosen rival against it
-// All of it adds up in the log-odds of the set. The weights were checked on 6,600 real sets (15 Aug - 22 Nov 2026, each day only with
-// the days before): AUC .617, against .590 with the teams' level alone. Synergy and counters weigh less than the brawler itself: they
-// predict little on their own, and giving them more made the prediction worse.
-// Every side of every set counts (scrims too). The chosen period counts in full; older sets half, and half again every 60 days.
-const DG={k:[40,30,20],kp:60,kt:25,wS:.43,wP:.2,wT:.13,half:60,ix:null,ds:null,full:null,map:null,ty:null,n:{},cache:new WeakMap(),see:8};
+// All of it adds up in the log-odds of the set. Synergy and counters weigh less than the brawler itself: they predict little on their own,
+// and giving them more made the prediction worse (checked on real sets, each day only with the days before).
+// Only the sets of the chosen period count (Hugo, 24 Dec 2026), and only the sides of the teams chosen in "Suggestions from" (none = every side).
+const DG={k:[40,30,20],kp:60,kt:25,wS:.43,wP:.2,wT:.13,ix:null,ds:null,full:null,map:null,ty:null,src:'',n:{},cache:new WeakMap(),see:8};
 const dgMode=m=>modeOfMap(m)||'';
-// counters [weighted sets, weighted wins, period sets, period wins, all sets, all wins] of n boxes, for the 3 levels (all, mode, map)
-function dgIndex(map){
-  if(DG.ix&&DG.ds===ds&&DG.full===FULL&&DG.map===map&&DG.ty===flt2.type)return DG.ix;
-  const N=drNames(),id={},B=N.length;N.forEach((n,i)=>id[mkey(n)]=i);const md=dgMode(map),off=x=>new Float32Array(x*6);
-  const L=()=>({solo:off(B),duo:off(B*B),vs:off(B*B),t:[0,0],has:{},two:{}});const I={id,B,N,md,map,ty:N.map(typeOf),L:[L(),L(),L()],T:{},M:[]};
-  const S=sgSrc('a').ds.matches,per=new Set(sgSrc('p').ds.matches),end=(flt2.to||rangeOf(FULL).to||'').slice(0,10),beg=(flt2.from||'').slice(0,10),day={},modes={};
-  const wOf=m=>{if(per.has(m))return 1;const d=String(m.d||'').slice(0,10);if(day[d]!==undefined)return day[d];const x=Date.parse(d),far=Math.max(0,beg&&x<Date.parse(beg)?Date.parse(beg)-x:end&&x>Date.parse(end)?x-Date.parse(end):0)/864e5;return day[d]=isFinite(far)?.5*Math.pow(.5,far/DG.half):.5};
+// counters [sets, wins] of n boxes, for the 3 levels (all, mode, map)
+function dgIndex(map){const src=DS.src.join('|');
+  if(DG.ix&&DG.ds===ds&&DG.full===FULL&&DG.map===map&&DG.ty===flt2.type&&DG.src===src)return DG.ix;
+  const N=drNames(),id={},B=N.length;N.forEach((n,i)=>id[mkey(n)]=i);const md=dgMode(map),off=x=>new Float32Array(x*2);
+  const L=()=>({solo:off(B),duo:off(B*B),vs:off(B*B),t:0,has:{},two:{}});const I={id,B,N,md,map,ty:N.map(typeOf),L:[L(),L(),L()],T:{},M:[],so:[]};
+  const S=sgSrc('p').ds.matches,only=DS.src.length?new Set(DS.src):null,modes={};
   const ids=bs=>{let v=DG.cache.get(bs);if(v&&v.B===B)return v.a;const a=[...new Set((bs||[]).filter(Boolean).map(b=>id[mkey(b)]).filter(x=>x!==undefined))];DG.cache.set(bs,{B,a});return a};
-  for(const m of S){if(m.s||(m.y!==1&&m.y!==0)||!m.ba||!m.bb)continue;const w=wOf(m),p=per.has(m),a=ids(m.ba),b=ids(m.bb),mm=modes[m.m]===undefined?(modes[m.m]=dgMode(m.m)):modes[m.m],lv=m.m===map?3:md&&mm===md?2:1;
-    I.M.push({a,b,A:m.a,Bt:m.b,y:m.y,w,p,lv,m});
-    const c=[a,b].map(u=>{const o={};for(const i of u)o[I.ty[i]]=(o[I.ty[i]]||0)+1;return o});
-    for(let l=0;l<lv;l++){const X=I.L[l];X.t[0]+=2*w;if(p)X.t[1]+=2;for(const o of c)for(const t in o){X.has[t]=(X.has[t]||0)+w;if(o[t]>1)X.two[t]=(X.two[t]||0)+w}
-      for(let s=0;s<2;s++){const u=s?b:a,v=s?a:b,y=s?1-m.y:m.y;
-        for(let i=0;i<u.length;i++){dgAdd(X.solo,u[i],w,y,p);for(let j=0;j<u.length;j++)if(j!==i)dgAdd(X.duo,u[i]*B+u[j],w,y,p);for(let j=0;j<v.length;j++)dgAdd(X.vs,u[i]*B+v[j],w,y,p)}}}}
-  Object.assign(DG,{ix:I,ds,full:FULL,map,ty:flt2.type});return I}
-function dgAdd(A,i,w,y,p){i*=6;A[i]+=w;A[i+4]++;if(y){A[i+1]+=w;A[i+5]++}if(p){A[i+2]++;if(y)A[i+3]++}}
+  for(const m of S){if(m.s||(m.y!==1&&m.y!==0)||!m.ba||!m.bb)continue;const a=ids(m.ba),b=ids(m.bb),mm=modes[m.m]===undefined?(modes[m.m]=dgMode(m.m)):modes[m.m],lv=m.m===map?3:md&&mm===md?2:1;
+    const on=[!only||only.has(m.a),!only||only.has(m.b)];I.M.push({a,b,A:m.a,Bt:m.b,y:m.y,lv,m,on:on[0]||on[1]});
+    for(let s=0;s<2;s++){if(!on[s])continue;const u=s?b:a,v=s?a:b,y=s?1-m.y:m.y,c={};for(const i of u)c[I.ty[i]]=(c[I.ty[i]]||0)+1;
+      for(let l=0;l<lv;l++){const X=I.L[l];X.t++;for(const t in c){X.has[t]=(X.has[t]||0)+1;if(c[t]>1)X.two[t]=(X.two[t]||0)+1}
+        for(let i=0;i<u.length;i++){dgAdd(X.solo,u[i],y);for(let j=0;j<u.length;j++)if(j!==i)dgAdd(X.duo,u[i]*B+u[j],y);for(let j=0;j<v.length;j++)dgAdd(X.vs,u[i]*B+v[j],y)}}}}
+  Object.assign(DG,{ix:I,ds,full:FULL,map,ty:flt2.type,src});return I}
+function dgAdd(A,i,y){i*=2;A[i]++;if(y)A[i+1]++}
 // a team's own brawlers (own) and the brawlers used against it (ag), and its level
-function dgTeam(I,t){if(!t)return null;if(I.T[t])return I.T[t];const f=()=>[0,1,2].map(()=>new Float32Array(I.B*6)),T={own:f(),ag:f(),n:0,w:0,sets:[0,0,0]};
-  for(const m of I.M)for(let s=0;s<2;s++){if((s?m.Bt:m.A)!==t)continue;const u=s?m.b:m.a,v=s?m.a:m.b,y=s?1-m.y:m.y;T.n+=m.w;T.w+=m.w*y;
-    for(let l=0;l<m.lv;l++){T.sets[l]+=m.w;for(const b of u)dgAdd(T.own[l],b,m.w,y,m.p);for(const b of v)dgAdd(T.ag[l],b,m.w,1-y,m.p)}}
+function dgTeam(I,t){if(!t)return null;if(I.T[t])return I.T[t];const f=()=>[0,1,2].map(()=>new Float32Array(I.B*2)),T={own:f(),ag:f(),n:0,w:0,sets:[0,0,0]};
+  for(const m of I.M)for(let s=0;s<2;s++){if((s?m.Bt:m.A)!==t)continue;const u=s?m.b:m.a,v=s?m.a:m.b,y=s?1-m.y:m.y;T.n++;T.w+=y;
+    for(let l=0;l<m.lv;l++){T.sets[l]++;for(const b of u)dgAdd(T.own[l],b,y);for(const b of v)dgAdd(T.ag[l],b,1-y)}}
   T.lv=dsLogit((T.w+10)/(T.n+20));return I.T[t]=T}
-const dgEst=(A,i,p,K)=>{for(let l=0;l<3;l++)p=(A[l][i*6+1]+K[l]*p)/(A[l][i*6]+K[l]);return p};
+const dgEst=(A,i,p,K)=>{for(let l=0;l<3;l++)p=(A[l][i*2+1]+K[l]*p)/(A[l][i*2]+K[l]);return p};
 const dgLv=(I,k)=>[I.L[0][k],I.L[1][k],I.L[2][k]];
-function dgSolo(I,b){return dsLogit(dgEst(dgLv(I,'solo'),b,.5,DG.k))}
+// what a brawler is worth on its own. Its results elsewhere count on this map only as far as teams play it here as much as elsewhere:
+// a brawler left out of the map does not bring its good results from the others
+function dgSolo(I,b){if(I.so[b]!==undefined)return I.so[b];let p=.5,q=0;for(let l=0;l<3;l++){const X=I.L[l],n=X.solo[b*2];
+    const u=l?(n+20*q)/(X.t+20):(n+.5)/(X.t+50);if(l)p=.5+(p-.5)*Math.min(1,u/q);q=u;p=(X.solo[b*2+1]+DG.k[l]*p)/(n+DG.k[l])}
+  return I.so[b]=dsLogit(p)}
 // what a pair adds to what the two brawlers are worth apart
 function dgDuo(I,a,b){const p=dsSig(dgSolo(I,a)+dgSolo(I,b));return dsLogit(dgEst(dgLv(I,'duo'),a*I.B+b,p,[DG.kp,DG.kp,DG.kp]))-dsLogit(p)}
 function dgVs(I,a,b){const p=dsSig(dgSolo(I,a)-dgSolo(I,b));return dsLogit(dgEst(dgLv(I,'vs'),a*I.B+b,p,[DG.kp,DG.kp,DG.kp]))-dsLogit(p)}
 function dgOwn(I,T,b){const p=dsSig(dgSolo(I,b)+T.lv);return dsLogit(dgEst(T.own,b,p,[DG.kt,DG.kt,DG.kt]))-dsLogit(p)}
 function dgAgainst(I,T,b){const p=dsSig(dgSolo(I,b)-T.lv);return dsLogit(dgEst(T.ag,b,p,[DG.kt,DG.kt,DG.kt]))-dsLogit(p)}
-// the real numbers behind a signal: the most exact place with enough sets (this map, its mode, all maps; the period first, then all dates)
-function dgSee(A,i,I,min){for(const [o,when] of [[2,''],[4,'all dates']])for(let l=2;l>=0;l--){if(l===1&&!I.md)continue;const n=A[l][i*6+o];if(n>=(min||DG.see))return {n,w:A[l][i*6+o+1],r:A[l][i*6+o+1]/n,src:(l===2?'this map':l===1?I.md:'all maps')+(when?', '+when:'')}}
-  const n=A[0][i*6+4];return n?{n,w:A[0][i*6+5],r:A[0][i*6+5]/n,src:'all maps, all dates',few:true}:{n:0,w:0,r:.5,src:'',few:true}}
+// the real numbers behind a signal: the most exact place with enough sets (this map, its mode, all maps)
+function dgSee(A,i,I,min){for(let l=2;l>=0;l--){if(l===1&&!I.md)continue;const n=A[l][i*2];if(n>=(min||DG.see))return {n,w:A[l][i*2+1],r:A[l][i*2+1]/n,src:l===2?'this map':l===1?I.md:'all maps'}}
+  const n=A[0][i*2];return n?{n,w:A[0][i*2+1],r:A[0][i*2+1]/n,src:'all maps',few:true}:{n:0,w:0,r:.5,src:'',few:true}}
 // one brawler for one side of the board: x = what it adds to the set (log-odds), parts = why
 function dgPart(k,w,g,see,b){return {k,w,g:w*g,n:see.n,r:see.r,src:see.src,few:see.few,b:b||''}}
 function dgPick(I,b,A,E,T,O){const P=[dgPart('solo',DG.wS,dgSolo(I,b),dgSee(dgLv(I,'solo'),b,I))];
@@ -12592,20 +12599,23 @@ function dgPick(I,b,A,E,T,O){const P=[dgPart('solo',DG.wS,dgSolo(I,b),dgSee(dgLv
   if(O)P.push(dgPart('rival',DG.wT,dgAgainst(I,O,b),dgSee(O.ag,b,I)));
   return {x:P.reduce((s,p)=>s+p.g,0),P}}
 const dgIds=(I,L)=>(L||[]).map(b=>I.id[mkey(b)]).filter(x=>x!==undefined);
-// enough sets to be suggested, and not a brawler that teams leave out on this map although they play it in the rest of the mode
-function dgKnown(I,b){const L=I.L,n=L[2].solo[b*6],m=L[1].solo[b*6],a=L[0].solo[b*6];if(n<6&&m<15&&a<40)return false;
-  const ex=L[1].t[0]?m/L[1].t[0]*L[2].t[0]:0;return !(ex>=8&&n<ex*.25)}
+// what may be suggested: a brawler that is really played on this map (1 of every 100 sides, 6 at least). With few sets on the map the same is
+// asked in its mode, and with few there too, on all maps. When a map has sets enough, a brawler nobody plays on it is left out on
+// purpose, however good its results are on other maps (Shelly in Kaboom Canyon: 2 sets, but 65% on all maps; Hugo, 24 Dec 2026).
+const DG_ENOUGH=200;
+function dgKnown(I,b){const L=I.L;for(const l of [2,1])if((l===2||I.md)&&L[l].t>=DG_ENOUGH)return L[l].solo[b*2]>=Math.max(6,.01*L[l].t);return L[0].solo[b*2]>=Math.max(3,Math.min(40,.01*L[0].t))}
 // list for one box of one side, best first: {name, score (chance the brawler adds, 50% = nothing), x, parts}
 function sgScores(kind,team,opp,map,allies,enemies){
   const I=dgIndex(map),um=drUsedMap(DR.cur),A=dgIds(I,allies),E=dgIds(I,enemies),T=dgTeam(I,team),O=dgTeam(I,opp),out=[];
-  if(kind==='pick'){for(let b=0;b<I.B;b++){if(um[mkey(I.N[b])]||!(dgKnown(I,b)||(T&&T.own[2][b*6]>=5)))continue;const r=dgPick(I,b,A,E,T,O);out.push({name:I.N[b],id:b,x:r.x,score:dsSig(r.x),parts:r.P})}
+  if(kind==='pick'){for(let b=0;b<I.B;b++){if(um[mkey(I.N[b])]||!(dgKnown(I,b)||(T&&T.own[2][b*2]>=5)))continue;const r=dgPick(I,b,A,E,T,O);out.push({name:I.N[b],id:b,x:r.x,score:dsSig(r.x),parts:r.P})}
     return out.sort((a,b)=>b.x-a.x)}
   // bans: what the rival plays most and best here (map, then mode, then everything); without a rival, what is played most and best by everyone.
   // A brawler your own team plays a lot is worth less as a ban.
-  const share=(X,t,b)=>{let q=(X[0][b*6]+.5)/(t[0]+50);q=(X[1][b*6]+20*q)/(t[1]+20);return (X[2][b*6]+12*q)/(t[2]+12)};
-  const all=dgLv(I,'solo'),tt=[0,1,2].map(l=>I.L[l].t[0]),Q=[];let mx=1e-9,mt=1e-9;
-  for(let b=0;b<I.B;b++){if(um[mkey(I.N[b])]||!(dgKnown(I,b)||(O&&O.own[2][b*6]>=3)))continue;const q=O?share(O.own,O.sets,b):share(all,tt,b),own=T?share(T.own,T.sets,b):0;mx=Math.max(mx,q);mt=Math.max(mt,own);Q.push({b,q,own})}
-  for(const o of Q){const s=dgSolo(I,o.b),t=O?dgOwn(I,O,o.b):0,g=.8*(o.q/mx)+2.5*s+t-(T?.4*o.own/mt:0),P=[];
+  // Good results count in full only from a quarter of the use of the most played one: banning what will not be picked is a wasted ban.
+  const share=(X,t,b)=>{let q=(X[0][b*2]+.5)/(t[0]+50);q=(X[1][b*2]+20*q)/(t[1]+20);return (X[2][b*2]+12*q)/(t[2]+12)};
+  const all=dgLv(I,'solo'),tt=[0,1,2].map(l=>I.L[l].t),Q=[];let mx=1e-9,mt=1e-9;
+  for(let b=0;b<I.B;b++){if(um[mkey(I.N[b])]||!(dgKnown(I,b)||(O&&O.own[2][b*2]>=3)))continue;const q=O?share(O.own,O.sets,b):share(all,tt,b),own=T?share(T.own,T.sets,b):0;mx=Math.max(mx,q);mt=Math.max(mt,own);Q.push({b,q,own})}
+  for(const o of Q){const s=dgSolo(I,o.b),t=O?dgOwn(I,O,o.b):0,u=o.q/mx,h=2.5*s+t,g=.8*u+(h>0?h*Math.min(1,4*u):h)-(T?.4*o.own/mt:0),P=[];
     if(O){const z=dgSee(O.own,o.b,I,3);P.push({k:'uses',g:.8*o.q/mx,n:z.n,r:z.r,src:z.src,few:z.few,b:opp})}
     P.push(dgPart('solo',2.5,s,dgSee(all,o.b,I)));out.push({name:I.N[o.b],id:o.b,x:g,score:dsSig(g),parts:P})}
   return out.sort((a,b)=>b.x-a.x)}
@@ -12672,20 +12682,20 @@ function dgAnswers(I,s,mine,th){const o=s==='b'?'r':'b';if(!dbFree(o).length)ret
 function dgAnswer(S,ids,x){let best=null;for(const a of S.ans||[]){if(ids.includes(a.b))continue;let g=a.x;for(const i of ids)g+=DG.wP*dgVs(S.I,a.b,i);if(!best||g>best.g)best={b:a.b,g}}
   return best?{name:S.I.N[best.b],p:Math.round(100*dsSig(S.X+x-best.g))}:null}
 // how many comps have it: this map when it has enough comps, else its mode, else all maps
-function dgBase(I){for(let l=2;l>=0;l--)if(I.L[l].t[0]>=40&&(l!==1||I.md))return {X:I.L[l],src:l===2?'this map':l===1?I.md:'all maps'};return {X:I.L[0],src:'all maps'}}
+function dgBase(I){for(let l=2;l>=0;l--)if(I.L[l].t>=40&&(l!==1||I.md))return {X:I.L[l],src:l===2?'this map':l===1?I.md:'all maps'};return {X:I.L[0],src:'all maps'}}
 // types the comp has not got although most teams play one, and types it has twice although few teams do
-function dgGaps(I,mine){const {X,src}=dgBase(I),t=X.t[0]||1,c={},out=[],pc=q=>Math.round(100*q/t);for(const b of mine)c[I.ty[b]]=(c[I.ty[b]]||0)+1;
+function dgGaps(I,mine){const {X,src}=dgBase(I),t=X.t||1,c={},out=[],pc=q=>Math.round(100*q/t);for(const b of mine)c[I.ty[b]]=(c[I.ty[b]]||0)+1;
   if(mine.length)for(const y of DB_TY){const n=c[y]||0,k=kxTy(y).toLowerCase();if(!n&&pc(X.has[y]||0)>=50)out.push({t:`No ${k} yet: ${pc(X.has[y])}% of teams play one<i>${src}</i>`,v:pc(X.has[y])});
     if(n>1&&pc(X.two[y]||0)<=10)out.push({t:`${n} ${k}s: only ${pc(X.two[y]||0)}% of teams play two<i>${src}</i>`,v:100})}
   return out.sort((a,b)=>b.v-a.v).slice(0,2)}
 function dgFoot(s,S,turn){const me=s==='b',I=S.I,mine=dsSide(me?'me':'bot'),B=dgBase(I),used=dbUsed('');
   const U=S.F.length?dsImit(S.team,DS.map,mine,used).slice(0,6):[],G=dgGaps(I,dgIds(I,mine));
-  const u=U.map(x=>{const b=I.id[mkey(x.name)];return {x,q:b===undefined?0:Math.round(100*B.X.solo[b*6]/(B.X.t[0]||1))}}).sort((a,b)=>b.q-a.q).map(({x,q})=>{return `<button type="button" class="sg-u" data-sgp="${s}" data-sgb="${esc(x.name)}"${turn?'':' disabled'} title="${esc(x.name)}: in ${q}% of comps, ${esc(B.src)}">${bimg(x.name,'')}<small>${q}%</small></button>`}).join('');
+  const u=U.map(x=>{const b=I.id[mkey(x.name)];return {x,q:b===undefined?0:Math.round(100*B.X.solo[b*2]/(B.X.t||1))}}).sort((a,b)=>b.q-a.q).map(({x,q})=>{return `<button type="button" class="sg-u" data-sgp="${s}" data-sgb="${esc(x.name)}"${turn?'':' disabled'} title="${esc(x.name)}: in ${q}% of comps, ${esc(B.src)}">${bimg(x.name,'')}<small>${q}%</small></button>`}).join('');
   return `<div class="sg-f">${u?`<div><span class="db-sh">Usually picked now</span><div class="sg-us">${u}</div></div>`:''}<div><span class="db-sh">Comp</span><ul class="sg-c">${G.length?G.map(g=>`<li>${g.t}</li>`).join(''):`<li>${mine.length?'No common type missing':'No picks yet'}</li>`}</ul></div></div>`}
 // ---- real sets with the most of these picks on the same sides
 function dgLike(){const d=DS.d;if(!d||!DS.map)return null;const I=dgIndex(DS.map),A=dgIds(I,dsSide('me')),E=dgIds(I,dsSide('bot')),tot=A.length+E.length;if(tot<2)return null;
   const L=[],c=(u,v)=>{let n=0;for(const x of u)if(v.includes(x))n++;return n};
-  for(const m of I.M){if(m.a.length!==3||m.b.length!==3)continue;const p=c(A,m.a)+c(E,m.b),q=c(A,m.b)+c(E,m.a),n=Math.max(p,q);if(n>=2)L.push({m,n,flip:q>p,w:(q>p?1-m.y:m.y)===1})}
+  for(const m of I.M){if(!m.on||m.a.length!==3||m.b.length!==3)continue;const p=c(A,m.a)+c(E,m.b),q=c(A,m.b)+c(E,m.a),n=Math.max(p,q);if(n>=2)L.push({m,n,flip:q>p,w:(q>p?1-m.y:m.y)===1})}
   if(!L.length)return {L:[],tot};const by=k=>L.filter(x=>x.n>=k);let k=tot;while(k>2&&by(k).length<5)k--;const G=by(k);
   L.sort((a,b)=>b.n-a.n||b.m.lv-a.m.lv||String(b.m.m.d).localeCompare(String(a.m.m.d)));return {L:L.slice(0,6),tot,k,n:G.length,w:G.filter(x=>x.w).length,I,A,E}}
 const dgTm=t=>t?esc(String(t).replace(/^ext:/,'')):'Other team';
@@ -12702,6 +12712,22 @@ function dgRank(slot){const p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSide
 const dgKeySide=()=>{if(!DS.d||DS.busy)return '';if(DS.phase==='bans')return ['b','r'].find(s=>dbManual(s)&&DS.d.bans[s].some(b=>!b))||'';const T=dbTurn();return T&&dbManual(T.s)?T.s:''};
 document.addEventListener('keydown',e=>{if(view!=='draft'||DS.tabv==='nb'||DS.cell||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!/^[1-8]$/.test(e.key))return;const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable],[role=dialog]'))return;
   const s=dgKeySide();if(!s)return;const b=document.querySelectorAll('#drmain .dm-ls:not(.wait) .dm-rows .sg-o')[+e.key-1];if(b&&b.dataset.sgp===s&&!b.getAttribute('aria-disabled')){e.preventDefault();dgTake(s,b.dataset.sgb.split('|'))}});
+
+// ===== "Suggestions from": the teams whose sets feed the suggestions (Hugo, 24 Dec 2026) =====
+// none chosen = every set of the period, also those of players without a team. With teams chosen, only their side of each set counts.
+// The results of the two teams of the draft (for this team / against this rival) always come from those two teams.
+function dgSrcSet(L){DS.src=L;store.set('tvt:dssrc',JSON.stringify(L));drRender()}
+function dgSrcHTML(){if(!M)return '';const L=DS.src,one=L.length===1?L[0]:'';let n=0;const on=new Set(L),cnt={};
+  if(DS.so||L.length)for(const m of sgSrc('p').ds.matches){if(m.s)continue;if(on.has(m.a)||on.has(m.b))n++;for(const t of m.a===m.b?[m.a]:[m.a,m.b])if(t)cnt[t]=(cnt[t]||0)+1}
+  return `<div class="dsrc"><span class="db-l">Suggestions from</span><button type="button" class="kx-dd db-map" data-dsrco aria-expanded="${DS.so}">${one?dsLogo(one):''}<b>${one?esc(one):L.length?L.length+' teams':'All sets'}</b>${L.length?`<small>${plural(n,'set')}</small>`:''}<i>▾</i></button>${DS.so?`<div class="dsrc-w" role="dialog" aria-label="Suggestions from">${grpWith(GRPDS,()=>grpPick('dssrc',`Suggestions from · ${one?esc(one):L.length?L.length+' teams':'all sets'}`,L,'#3d6ff0',t=>{const X=DS.src.slice(),i=X.indexOf(t);if(i>=0)X.splice(i,1);else X.push(t);dgSrcSet(X)},
+    {note:t=>cnt[t]||0,noteT:'in the period',tail:`<span class="grp-act"><button type="button" class="btn quiet" data-dsrcall>All of ${grpLabel()?esc(grpLabel()):'them'}</button><button type="button" class="btn quiet" data-dsrcno${L.length?'':' disabled'}>All sets</button><button type="button" class="btn" data-dsrcx>Done</button></span>`}))}</div>`:''}</div>`}
+document.addEventListener('click',e=>{if(view!=='draft'||!e.target.closest)return;const t=e.target;
+  if(t.closest('[data-dsrco]')){DS.so=!DS.so;drRender();return}if(t.closest('[data-dsrcx]')){DS.so=false;drRender();return}
+  if(t.closest('[data-dsrcno]')){dgSrcSet([]);return}if(t.closest('[data-dsrcall]')){dgSrcSet([...new Set([...DS.src,...grpWith(GRPDS,grpTeams)])]);return}
+});
+// a click anywhere else closes it; before the other clicks of the page, so what was clicked still does its work
+document.addEventListener('click',e=>{if(view==='draft'&&DS.so&&e.target.closest&&!e.target.closest('.dsrc')){DS.so=false;const w=document.querySelector('.dsrc-w');if(w)w.remove()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DS.so&&view==='draft'){DS.so=false;drRender()}});
 // ===== Draft: map in the centre, picks at the sides and ONE ranked list on the right (Hugo, 24 Dec 2026, sketch approved) =====
 // The list follows the side that has to choose; Blue / Red shows the other side at any time. A click on a row (or its number) confirms it at once,
 // a brawler chosen in the box itself stays pending, so the rival's list can be looked at before confirming it.
@@ -16249,6 +16275,7 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {el:()=>$v('#draftview .db-bar'),t:'One board',d:'Blue is your side. Red is played by the <b>Bot</b> (Easy, Normal or Hard) or by you (<b>Me</b>) to follow a real draft. Choose the teams, the map and who picks first here.'},
       {el:()=>$v('#draftview .db-board')||$v('#draftview .db-empty'),t:'The board',d:'Your picks are on the left, the rival\'s on the right, and the line above shows how the win chance moved with every turn. Click a box to search among every brawler, from best to worst for that box (red border: their picks beat it): it waits there until <b>✓</b>. Both sides can ban the same one. A finished draft ends with a review of the picks and an analysis: what changed the win chance and what to learn.'},
       {opt:1,el:()=>$v('#draftview .dm-ls'),t:'Suggestions',d:'The best bans, then the best picks for the side that chooses; <b>Blue</b> and <b>Red</b> show the other side. <b>Single</b> or <b>Duos</b>, by type. Each one says why, with its sets and where they come from, the answer of the rival that hurts most and what would go next. Click one, or press <b>1</b> to <b>8</b>, to choose it; ↶ takes it back. With the mouse over it, the rival\'s picks it beats turn green and the ones that beat it turn red.'},
+      {opt:1,el:()=>$v('#draftview .dsrc'),t:'Suggestions from',d:'The suggestions use the sets of the period on top. Here you can use only the sets of the teams you choose.'},
       {opt:1,el:()=>$v('#draftview .lk'),t:'Real sets like this draft',d:'Sets already played with the most of these picks on the same sides, and who won them.'},
       {el:()=>$v('#draftview .nb-tabs'),t:'Notebook',d:'<b>Save to notebook</b> keeps a finished draft with its analysis, your note and a tag. The Notebook lists them by map and rival, opens them again on the board and makes a PDF of one or all.'}],
     'Rosters':[
@@ -16677,11 +16704,11 @@ html body .cas-g7 .cas-hw:not(#_):not(#__) small,html body .cas-g7 .cas-hw:not(#
 
 #fsxpop #ppSb:not(#_){display:block!important;position:static;max-height:none;width:auto;background:none;border:0;padding:0}
 #fsxpop #ppSb .pr-g:not(#_){display:inline-block;vertical-align:top;width:calc(33.3% - 8px);margin:0 4px 10px}
-#fsxpop .uxchips:not(#_){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-#fsxpop .uxchip:not(#_){display:flex!important;align-items:center;justify-content:flex-start;gap:8px;width:auto!important;height:auto!important;padding:6px 8px!important;text-align:left;border:1px solid #2a2940!important;background:#121118!important;border-radius:0!important}
-#fsxpop .uxchip.on:not(#_){border-color:#5b8cff!important;background:#1a2236!important}
-#fsxpop .uxchip img{width:24px!important;height:24px!important;flex:none}
-#fsxpop .uxn:not(#_){display:block!important;font-size:13px;font-weight:600;color:#cfcce0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fsxpop .uxchip.on .uxn{color:#fff}
+:is(#fsxpop,.dsrc-w) .uxchips:not(#_){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+:is(#fsxpop,.dsrc-w) .uxchip:not(#_){display:flex!important;align-items:center;justify-content:flex-start;gap:8px;width:auto!important;height:auto!important;padding:6px 8px!important;text-align:left;border:1px solid #2a2940!important;background:#121118!important;border-radius:0!important}
+:is(#fsxpop,.dsrc-w) .uxchip.on:not(#_){border-color:#5b8cff!important;background:#1a2236!important}
+:is(#fsxpop,.dsrc-w) .uxchip img{width:24px!important;height:24px!important;flex:none}
+:is(#fsxpop,.dsrc-w) .uxn:not(#_){display:block!important;font-size:13px;font-weight:600;color:#cfcce0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(#fsxpop,.dsrc-w) .uxchip.on .uxn{color:#fff}
 #fsxinl[hidden]{display:none!important}
 #fsxinl #ppSb:not(#_){display:block!important;position:static;width:auto;max-height:none;background:#191827;border:1px solid #2a2940;padding:10px 12px;margin:0}
 #fsxinl .rs-sb:not(#_){display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
@@ -19609,10 +19636,10 @@ html body .brx:not(#_a):not(#_b):not(#_c):not(#_d) :is(.brx-m,.brx-t) button.on{
 #fsxpop.fsx-riv .scm-r:not(#_),#fsxpop.fsx-riv .scm-l>:not(.riv):not(#_),#fsxpop.fsx-team .riv:not(#_){display:none!important}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop #statsscope{border:0!important}
 #fsxpop.fsx-riv .riv:not(#_){margin:0;padding:0;border:0}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:0;padding:10px}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2 .grprow{flex-direction:row;align-items:center;gap:8px}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2 .grprow label{margin:0;white-space:nowrap}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2>small{margin-left:auto}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grp2{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:0;padding:10px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grp2 .grprow{flex-direction:row;align-items:center;gap:8px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grp2 .grprow label{margin:0;white-space:nowrap}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grp2>small{margin-left:auto}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-team .msf-x{flex:none;align-self:stretch;width:26px;height:auto;min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:inherit;font:inherit;font-size:13px;line-height:1;cursor:pointer}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-team .msf-x:hover{background:rgba(229,72,77,.18);color:#f87171}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) .msf-h .msx-team:has(.msf-x) .msb-btn{flex:1 1 auto!important;width:auto!important;min-width:0!important;padding-right:4px!important}
@@ -19632,18 +19659,18 @@ html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) 
 }
 /* the search of the team windows: a small square at the end of the Competition / Region line, it opens to the left */
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop.fsx-riv:has(.riv .grpk5){width:min(1080px,94vw)!important;max-width:none!important}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs{position:relative;flex:none;width:32px;height:28px;margin-left:-10px}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs::after{content:'';position:absolute;right:9px;top:7px;width:14px;height:14px;pointer-events:none;background:#8f8a80;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq{position:absolute;top:0;right:0;z-index:3;width:32px;min-width:0;max-width:none;height:28px;min-height:0;margin:0;padding:0;box-sizing:border-box;font-size:13px;color:transparent;cursor:pointer;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.28);border-radius:0}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq::placeholder{color:transparent}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq:hover{border-color:var(--sbA)}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq:is(:focus,:not(:placeholder-shown)){width:240px;padding:0 10px;color:var(--sbT,#e8e6f0);cursor:text;background:var(--sbBg,#141412);border-color:var(--sbA);outline:0}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs .grpq:focus::placeholder{color:#8f8a80}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpqs:has(.grpq:is(:focus,:not(:placeholder-shown)))::after{display:none}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grpcol-b{max-height:366px}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .uxchip .uxs{margin-left:auto;font-size:11px;color:#8f8a80;flex:none}
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .uxchip[hidden]{display:none!important}   /* typing in the search did not hide any team */
-html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .grp2 .grprow:has([data-grps]){order:3;flex-basis:100%}   /* sub-regions on their own line: the search stays on the first one */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs{position:relative;flex:none;width:32px;height:28px;margin-left:-10px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs::after{content:'';position:absolute;right:9px;top:7px;width:14px;height:14px;pointer-events:none;background:#8f8a80;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center/contain no-repeat}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs .grpq{position:absolute;top:0;right:0;z-index:3;width:32px;min-width:0;max-width:none;height:28px;min-height:0;margin:0;padding:0;box-sizing:border-box;font-size:13px;color:transparent;cursor:pointer;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.28);border-radius:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs .grpq::placeholder{color:transparent}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs .grpq:hover{border-color:var(--sbA)}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs .grpq:is(:focus,:not(:placeholder-shown)){width:240px;padding:0 10px;color:var(--sbT,#e8e6f0);cursor:text;background:var(--sbBg,#141412);border-color:var(--sbA);outline:0}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs .grpq:focus::placeholder{color:#8f8a80}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpqs:has(.grpq:is(:focus,:not(:placeholder-shown)))::after{display:none}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grpcol-b{max-height:366px}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .uxchip .uxs{margin-left:auto;font-size:11px;color:#8f8a80;flex:none}
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .uxchip[hidden]{display:none!important}   /* typing in the search did not hide any team */
+html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) :is(#fsxpop,.dsrc-w) .grp2 .grprow:has([data-grps]){order:3;flex-basis:100%}   /* sub-regions on their own line: the search stays on the first one */
 /* Rivals: trios without a team, under the team columns */
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt{padding:10px}
 html body:not(#_x1):not(#_x2):not(#_x3):not(#_x4):not(#_x5):not(#_x6):not(#_x7) #fsxpop .rivt>label{display:block;margin:0 0 8px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#c9c2d8}
@@ -19830,4 +19857,10 @@ html body .lk-t{text-align:right;color:#a8a4c8;overflow:hidden;text-overflow:ell
 html body .lk-r>b{text-align:center;font-size:12px}html body .lk-r>b.w{color:#4ade80}html body .lk-r>b.l{color:#f87171}html body .lk-r>small{text-align:center;color:#8f8ba0;font-size:11.5px;line-height:1.3}
 html body .lk-c{display:flex;gap:3px}html body .lk-c span{border:2px solid transparent;opacity:.45}html body .lk-c span.on{opacity:1;border-color:#a855f7}html body .lk-c img{width:36px;height:36px;display:block}
 @media (max-width:1100px){html body .lk-g{grid-template-columns:1fr}}
+/* "Suggestions from": the teams whose sets feed the suggestions, on the line of Board / Notebook */
+html body .panel.db{position:relative}
+html body .dsrc{position:absolute;right:12px;top:10px;z-index:30;display:flex;align-items:center;gap:8px}
+html body .dsrc .kx-dd{margin:0;height:30px}html body .dsrc .kx-dd img{width:20px;height:20px}html body .dsrc-w .uxchip:not(.on){opacity:.85}
+html body .dsrc-w{position:absolute;right:0;top:36px;width:1080px;max-width:calc(100vw - 80px);padding:14px;text-align:left;background:#131220;border:1px solid #3a3750;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+html body .dsrc-w .grpcol-b{overflow:auto}
 </style>
