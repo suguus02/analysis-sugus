@@ -3528,6 +3528,13 @@ let lastAct=Date.now(),autoWait=false,syncNow=true;
 ['pointerdown','keydown','wheel','touchstart','scroll'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true,capture:true}));
 // rev358: moving the mouse also counts as using the page (the refresh waits until you leave it still)
 addEventListener('pointermove',()=>{lastAct=Date.now()},{passive:true,capture:true});
+// Dec 2026: phones and tablets: Safari only paints the part of the page that comes into view when the page is free. A heavy calculation while the person moves
+// or zooms the page leaves that part black, so the work nobody is waiting for (new data, the model) goes after the movement (0.7 s without touching)
+let lastPan=0;
+if(TOUCH){const pan=()=>{lastPan=Date.now()};for(const ev of ['touchstart','touchmove','touchend','scroll'])addEventListener(ev,pan,{passive:true,capture:true});
+  if(window.visualViewport)for(const ev of ['scroll','resize'])visualViewport.addEventListener(ev,pan)}
+const panning=()=>TOUCH&&Date.now()-lastPan<700;
+async function panEnd(){for(const t=Date.now();panning()&&Date.now()-t<10000;)await new Promise(r=>setTimeout(r,150))}
 let _ptK='',_ptV={};
 const tdot=t=>{const n=playedToday()[t];return n?`<i class="tdot" title="Played scrims today · ${plural(n,'game')}"></i>`:''};
 // ===== Drafts =====
@@ -4315,7 +4322,7 @@ async function pqSync(full){
     if(!Array.isArray(R))throw new Error('Supabase sets_dia');for(const x of R)got[x.dia]=lite?{v:x.version,datos:x.datos,lite:1}:{v:x.version,datos:x.datos,gs:x.gs};done+=g.length;setStatus('Downloading sets… '+done+' of '+need.length+' days',false,20+60*done/need.length)}};
   await Promise.all([one(),one(),one(),one()]);
   const dias={},list=[];for(const x of L){const p=got[x.dia]||have[x.dia];if(!p)return false;dias[x.dia]=p;list.push({dia:x.dia,datos:p.datos,gs:p.gs})}
-  setStatus('Building the page…',false,85);await new Promise(r=>setTimeout(r,20));
+  setStatus('Building the page…',false,85);await new Promise(r=>setTimeout(r,20));await panEnd();
   const R=pqDs(list,pk,DB),nds=R.ds;window.NAMEH=R.nh;window.__MIRROR=R.mir;
   nds.missing=pk?pk.missing:[];nds.picksSig=pk?PSIG(pk):SIG(nds.official);if(pk){nds.pickTags=pk.tags;nds.pickPlayers=pk.players;nds.selected=pk.selected;nds.teamMeta=pk.meta}
   if(pk&&pk.types.length>20){nds.btypes=pk.types;BTYPE=setTypes(pk.types)}
@@ -4324,7 +4331,7 @@ async function pqSync(full){
   nds.syncNote=(need.length?num(need.length)+' changed day'+(need.length>1?'s':'')+' downloaded':'nothing new')+' · sets ready-made in Supabase';
   PQ={dias,from:SB.from};SAVEP={nds,pq:PQ};if(!lite&&(!C||Date.now()-SAVEAT>600000))setTimeout(cacheFlush,1500);if(lite)setTimeout(()=>pqGs(need,sig),50);
   store.set('tvt:src','sheet');store.del('tvt:ds');lastCheck=Date.now();
-  setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
+  setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));await panEnd();
   build(nds,true);return true}
 // rev395: the per-player stats of the days downloaded light; when they are in, the page is rebuilt once (as after any refresh) and saved
 async function pqGs(days,sig){try{const G=[];for(let i=0;i<days.length;i+=6)G.push(days.slice(i,i+6));const got={};
@@ -4333,7 +4340,7 @@ async function pqGs(days,sig){try{const G=[];for(let i=0;i<days.length;i+=6)G.pu
       SB.noGs=true;if(PQ){for(const d of days)if(PQ.dias[d])delete PQ.dias[d].lite;if(FULL&&FULL.pq){SAVEP={nds:dsClean(FULL),pq:PQ};setTimeout(cacheFlush,1500)}}return}
     if(!PQ||!FULL||!FULL.pq||FULL.pqSig!==sig)return;let n=0;
     for(const d in got){const p=PQ.dias[d];if(p&&p.lite&&p.v===got[d].version){PQ.dias[d]={v:p.v,datos:p.datos,gs:got[d].gs};n++}}
-    if(!n)return;while(busy||sheetBusy)await new Promise(r=>setTimeout(r,300));if(!FULL||FULL.pqSig!==sig)return;
+    if(!n)return;await panEnd();while(busy||sheetBusy)await new Promise(r=>setTimeout(r,300));if(!FULL||FULL.pqSig!==sig)return;
     const list=Object.keys(PQ.dias).sort().map(d=>({dia:d,datos:PQ.dias[d].datos,gs:PQ.dias[d].gs}));
     const R=pqDs(list,{off:FULL.official,known:FULL.knownTags,rank:FULL.rank},DB),nds=R.ds;window.NAMEH=R.nh;window.__MIRROR=R.mir;
     for(const k of ['missing','picksSig','pickTags','pickPlayers','selected','teamMeta','btypes','cxSig','source','sheetRows','pq','pqSig','pqSum','syncNote'])if(FULL[k]!==undefined)nds[k]=FULL[k];
@@ -4401,7 +4408,7 @@ async function syncSheet(full){
     nds.hasta=hasta;RAWM={rows:raw,ver:DV,hasta};cacheSave(nds,raw,DV,hasta);if(!base.length&&!delta)setTimeout(cacheFlush,1500); // rev383: after a full download the copy is saved at once, so the next visit does not download everything again
     store.set('tvt:src','sheet');store.del('tvt:ds');
     sheetBusy=false;sheetBtns(false);lastCheck=Date.now();
-    setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));
+    setStatus('Building the page…',false,92);await new Promise(r=>setTimeout(r,20));await panEnd();
     build(nds,true);
     return;
   }catch(e){if(e&&e.code==='sb_keep'){if(!window.__QUIET)setStatus('')}else setStatus(sheetMsg(e),true)}
@@ -6245,16 +6252,16 @@ function decorateTiles(){
 function deferModel(my){ // 200 resamples + validation run after the first render, in small slices
   const D=M.D,mm=M,rng=Engine.mulberry32(7),boots=[];
   const step=()=>{
-    if(my!==gen)return;
+    if(my!==gen)return;if(panning()){setTimeout(step,200);return}
     const t0=performance.now();
     while(boots.length<200&&performance.now()-t0<40){const wb=new Float64Array(D.n);for(let j=0;j<D.n;j++)wb[Math.floor(rng()*D.n)]++;boots.push(Engine.fitModel(D,wb,LAM_T,LAM_TM,mm.x))}
     if(boots.length<200){setBg('Refining ranges '+Math.round(boots.length/2)+'%');setTimeout(step,0);return}
     setBg('Validating the model…');
-    setTimeout(()=>{
-      if(my!==gen)return;
+    const end=()=>{
+      if(my!==gen)return;if(panning()){setTimeout(end,200);return}
       try{mm.boots=boots;mm.pending=false;VAL=Engine.validate(D,{lamT:LAM_T,lamTM:LAM_TM});render();if(view==='tour')renderTour()}catch(err){}
       setBg('');
-    },20);
+    };setTimeout(end,20);
   };
   setTimeout(step,60);
 }
@@ -12799,12 +12806,24 @@ function dmCount(){const n=DM.n;if(!n)return;const k=Math.min(1,(performance.now
   if(k<1)requestAnimationFrame(()=>{if(DM.n===n)dmCount()});else DM.n=null}
 // the bot starts to think when the effect of the last box has ended: its work would stop the effect half way
 const dmWait=()=>DM.still.matches?30:340;
+// phones and tablets: a blur of the whole page (1920 x 4000 px) is too much for them and Safari left parts of the page black.
+// The same picture is blurred once, at 96 px wide, and stretched; it is part of the page (not a fixed layer of its own)
+function dmBgPic(im,w,h){const W=96,H=Math.max(8,Math.min(400,Math.round(W*h/w))),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true}),
+    k=Math.max(1.2*W/im.naturalWidth,1.2*H/im.naturalHeight),iw=im.naturalWidth*k,ih=im.naturalHeight*k;x.drawImage(im,(W-iw)/2,(H-ih)/2,iw,ih);
+  const D=x.getImageData(0,0,W,H),p=D.data,r=3,t=new Float32Array(Math.max(W,H));   // three box blurs = the 70 px blur of the computer
+  const pass=(n,step,at)=>{for(let q=0;q<3;q++){for(let i=0;i<n;i++){let s=0;for(let j=-r;j<=r;j++)s+=p[at+Math.max(0,Math.min(n-1,i+j))*step];t[i]=s/(2*r+1)}for(let i=0;i<n;i++)p[at+i*step]=t[i]}};
+  for(let ch=0;ch<3;ch++){for(let y=0;y<H;y++)pass(W,4,y*W*4+ch);for(let i=0;i<W;i++)pass(H,W*4,i*4+ch)}
+  for(let i=0;i<p.length;i+=4){p[i]*=.8;p[i+1]*=.8;p[i+2]*=.8;p[i+3]=255}x.putImageData(D,0,0);return c.toDataURL('image/png')}
+function dmBgTouch(bg,u,nw,el){const R=document.documentElement,o=el.parentElement.getBoundingClientRect(),w=R.clientWidth,h=Math.max(R.clientHeight,Math.ceil(o.bottom+scrollY));
+  bg.style.cssText=`left:${-o.left-scrollX}px;top:${-o.top-scrollY}px;width:${w}px;height:${h}px`;if(!nw)return;DM.bg=u;bg.textContent='';if(!u)return;
+  const im=new Image();im.onload=()=>{if(DM.bg!==u)return;try{const s=dmBgPic(im,w,h),i=new Image();i.alt='';i.onload=()=>{if(DM.bg===u)bg.replaceChildren(i)};i.src=s}catch(e){}};im.src=u}
 function dmFx(){const el=$('drmain');if(!el)return;const on=!!DS.d&&!DS.ch&&DS.tabv!=='nb'&&!!el.querySelector('.db-board'),o=DM.p;
   // the page takes the colours of the map
   let bg=document.getElementById('dmbg');if(!bg){bg=document.createElement('div');bg.id='dmbg';el.parentElement.prepend(bg)}const u=on?mapU(DS.map)||'':'',nw=u!==DM.bg;
-  if(nw){DM.bg=u;bg.innerHTML=u?`<img src="${u}" alt="">`:''}
+  if(TOUCH){dmBgTouch(bg,u,nw,el)}
+  else if(nw){DM.bg=u;bg.innerHTML=u?`<img src="${u}" alt="">`:''}
   if(DM.still.matches){DM.p=null;DM.from=null;return}
-  if(nw&&u)bg.firstChild.animate([{opacity:0,transform:'scale(1.25)'},{opacity:1,transform:'scale(1)'}],{duration:480,easing:'ease-out'});
+  if(nw&&u&&!TOUCH)bg.firstChild.animate([{opacity:0,transform:'scale(1.25)'},{opacity:1,transform:'scale(1)'}],{duration:480,easing:'ease-out'});
   if(!on){DM.p=null;DM.A={};DM.n=null;if(o||!DM.chOn)el.querySelectorAll('.dm-mo').forEach((x,i)=>x.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:240,delay:i*30,easing:'ease-out',fill:'backwards'}));DM.chOn=true;DM.from=null;return}
   DM.chOn=false;const d=DS.d,V={};d.picks.forEach((b,i)=>{if(b)V['pick:'+(i+1)]=b});for(const s of ['b','r'])if(!(s==='r'&&DS.ctl==='bot'&&DS.phase==='bans'))d.bans[s].forEach((b,i)=>{if(b)V['ban:'+s+':'+i]=b});
   const T=dbTurn(),ls=el.querySelector('.dm-ls'),c={d,V,pa:Math.round(100*dsProb().p),turn:DS.phase==='bans'?dgKeySide():T?T.s:'',key:ls?ls.dataset.key:'',end:DS.phase==='done'},fresh=!o||o.d.map!==d.map;
@@ -19949,4 +19968,15 @@ html body #detail:not(#_a):not(#_b):not(#_c) .mzt img.mz-i{width:32px!important;
 @media (max-width:900px){#detail .mzb-g{grid-template-columns:1fr}#detail .mzh{flex-wrap:wrap}#detail .mzh-k{flex-basis:100%;grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 0}}
 @media (max-width:900px){#detail .mzh-k b{font-size:18px;gap:5px}#detail .mzh-k b img{width:26px;height:26px}#detail .mzb>header{height:auto;flex-wrap:wrap;padding:8px 12px}html body #detail:not(#_a):not(#_b):not(#_c) .mzb .seg2{flex-wrap:nowrap;white-space:nowrap}
 html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th:first-child{width:26px!important}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt th.c{width:46px!important}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt :is(th.p,td.mz-3){display:none}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt :is(th,td){padding:5px 3px!important}html:not(#_l1):not(#_l2):not(#_l3):not(#_l4):not(#_l5) body #detail .mzt .mz-br:has(img+img) b{display:none}}
+</style><style id="movilcapas">/* Phones and tablets (Dec 2026): Safari left parts of the page black while moving or zooming it.
+   Every fixed picture of the size of the page is one more copy of the whole page in the memory of the phone, and everything drawn over it needs another one.
+   Here the same shades and drawings are part of the page itself, so there is only one */
+@media (hover:none){
+html{position:relative;min-height:100%}
+html body::after,html[data-theme=spring] body::before,html[data-theme=spring] body::after,html[data-theme=fall] body::before,html[data-theme=fall] body::after{position:absolute}
+/* the loading screen is invisible most of the time, but it still counted as one more copy */
+#ldov:not(.on):not(.now){visibility:hidden}
+#dmbg{position:absolute;inset:auto}
+#dmbg img{left:0;top:0;width:100%;height:100%;object-fit:fill;filter:none}
+}
 </style>
