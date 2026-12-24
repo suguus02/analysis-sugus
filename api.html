@@ -3603,7 +3603,7 @@ const dsName=t=>t?wbName(t):'Meta',dsLogo=t=>t?logo(t,'l28'):'<span class="ds-me
 const dsSide=s=>{const pos=drPos(DS.d.coin);return (s==='me'?pos[0]:pos[1]).map(n=>DS.d.picks[n-1]).filter(Boolean)};
 document.addEventListener('click',e=>{if(view!=='draft')return;const t=e.target;if(!t.closest)return;
   const b=t.closest('[data-dsb]');if(b){dsPut(b.dataset.dsb);return}
-  if(t.closest('[data-dsstart]')){DS.d=null;DS.cell='';drRender();return}
+  if(t.closest('[data-dsstart]')){DS.d=null;DS.cell='';DS.ch=true;drRender();return}
   if(t.closest('[data-dsundo]')){dsUndo();return}
   const f=t.closest('[data-dsfirst]');if(f){DS.first=f.dataset.dsfirst;dsSave();dbSet();return}
   const v=t.closest('[data-dsdiff]');if(v){DS.diff=v.dataset.dsdiff;dsSave();drRender();return}});
@@ -5020,20 +5020,11 @@ function drPage(list,k,f){const L=list.slice().sort((a,b)=>String(b.date||'').lo
   const more=L.length-P.n;return L.slice(0,P.n).map(f).join('')+(more>0?`<div class="dr-more"><button type="button" class="btn" data-drmore="${k}">Show ${Math.min(20,more)} more</button><span class="msg">${P.n} of ${L.length} drafts shown</span><button type="button" class="btn quiet" data-drmore="${k}" data-all="1">Show all</button></div>`:'')}
 function drRender(){const el=$('drmain');if(!el||view!=='draft')return;
   if(!M){DR.wait=true;el.className='sugm';el.innerHTML='';return}
-  DR.sim=true;el.className='sugm';el.innerHTML=dbHTML();dbPlacePop();if(DS.ctl==='bot'&&DS.d&&DS.phase!=='done')dsImitWarm()}
+  DR.sim=true;el.className='sugm';el.innerHTML=dbHTML();dbPlacePop();dmFx();if(DS.d&&DS.phase!=='done')dsImitWarm()}
 // after choosing a brawler in the pop-up list, the pop-up opens straight away for the next free slot
 // run sgScores on the simulated draft (it reads DR.cur to know what is already used)
 function dsScores(kind,team,opp,allies,enemies,d){const keep=DR.cur;DR.cur=d||DS.d;try{return sgScores(kind,team,opp,DS.map,allies,enemies)}finally{DR.cur=keep}}
 function dsNext(){const d=DS.d;if(!d)return null;const pos=drPos(d.coin);for(let n=1;n<=6;n++)if(!d.picks[n-1]||(DS.pend&&DS.pend.has('pick:'+n)))return {n,who:pos[0].includes(n)?'me':'bot'};return null}
-// quality of each side's picks: the suggestion score of every picked brawler with its allies and the enemy picks
-function dsQuality(side){const d=DS.d,mine=dsSide(side),theirs=dsSide(side==='me'?'bot':'me');if(!mine.length)return null;
-  const team=side==='me'?DS.me:DS.opp,opp=side==='me'?DS.opp:DS.me;let s=0;
-  for(const b of mine){const d2=JSON.parse(JSON.stringify(d));d2.picks=d2.picks.map(x=>x===b?'':x);
-    const L=dsScores('pick',team,opp,mine.filter(x=>x!==b),theirs,d2),e=L.find(x=>mkey(x.name)===mkey(b));s+=e?e.score:.5}
-  return s/mine.length}
-function dsProb(){const base=wpTeamProb(DS.me,DS.opp,DS.map);const b=base==null?.5:base;if(!DS.d)return {p:b,base:b};
-  const qa=dsQuality('me'),qb=dsQuality('bot');let x=dsLogit(b);const K=1.3;if(qa!=null&&qb!=null)x+=K*(dsLogit(qa)-dsLogit(qb));else if(qa!=null)x+=K*(dsLogit(qa)-dsLogit(.5));else if(qb!=null)x-=K*(dsLogit(qb)-dsLogit(.5));
-  return {p:dsSig(x),base:b}}
 // bot bans: what the rival bans in its saved drafts (same map and same coin weigh more) + what hurts us the most
 // how often a brawler is banned by the side with (first=true) or without the 1st pick; same map counts x4; team drafts first, all teams count less
 function dsBanFreq(team,first){const mapK=mkey(DS.map||''),cnt={};let n=0;
@@ -5095,13 +5086,13 @@ function dsCnt(name,team,map){const k=mkey(name),T=new Set(M.D.off);let n=0,w=0;
   return {n,w}}
 function dsStart(){dsInit();drRender()}
 // a new draft with the current settings (no drawing)
-function dsInit(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();DS.pend=new Set();DS.cell='';DS.busy=false;DS.phase='bans';DS.nbKey='';DS.nbNote='';DS.nbTag='';const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
+function dsInit(){if(!DS.map||(DS.opp&&DS.opp===DS.me))return;dsSave();DS.pend=new Set();DS.cell='';DS.busy=false;DS.ch=false;DS.look='';DS.phase='bans';DS.nbKey='';DS.nbNote='';DS.nbTag='';const meFirst=DS.first==='me'||(DS.first==='rand'&&Math.random()<.5);
   DS.d={picks:Array(6).fill(''),bans:{b:['','',''],r:['','','']},gb:{b:[],r:[]},coin:meFirst?'blue':'red',map:DS.map};DS.phase='bans';DS.myBans=[];DS.pre=[];DS.ag={};DS.log=[`Coin: ${esc(dbName(meFirst?'b':'r'))} has the 1st pick.`];DS.hist=[]}
 function dsBotMove(){const nx=dsNext();if(!nx||nx.who!=='bot'||DS.ctl==='me'){DS.busy=false;if(!nx)DS.phase='done';drRender();return}
-  DS.busy=true;drRender();setTimeout(()=>{const p=dsBotPick();if(p){DS.d.picks[nx.n-1]=p.name;DS.log.push(`Pick ${nx.n} · ${esc(dsName(DS.opp))} picks <b>${esc(p.name)}</b> — ${esc(p.why)}.`)}dsBotMove()},450)}
+  DS.busy=true;drRender();setTimeout(()=>{const p=dsBotPick();if(p){DS.d.picks[nx.n-1]=p.name;DS.log.push(`Pick ${nx.n} · ${esc(dsName(DS.opp))} picks <b>${esc(p.name)}</b> — ${esc(p.why)}.`)}dsBotMove()},220)}
 function dsLockBans(){if(DS.myBans.length<3)return;const b=dsBotBans();DS.d.bans.r=b.map(x=>x.name).concat(['','','']).slice(0,3);
   DS.log.push('Bans · you ban <b>'+DS.myBans.map(esc).join(', ')+'</b>; '+esc(dsName(DS.opp))+' bans <b>'+b.map(x=>esc(x.name)).join(', ')+'</b> ('+esc(b[0]?b[0].why:'')+').');DS.phase='picks';dsBotMove()}
-function dsUndo(){if(DS.busy)return;const h=DS.hist.pop();if(!h)return;const o=JSON.parse(h);DS.d=o.d;DS.log=o.log;DS.phase=o.phase||'picks';DS.pend=new Set(o.pend||[]);DS.cell='';DS.pre=[];drRender()}
+function dsUndo(){if(DS.busy)return;const h=DS.hist.pop();if(!h)return;const o=JSON.parse(h);DS.d=o.d;DS.log=o.log;DS.phase=o.phase||'picks';DS.pend=new Set(o.pend||[]);DS.cell='';DS.look='';DS.pre=[];drRender()}
 function drMapOpen(kind,cnt,cur){
   const o=$('mapov');if(o)o.remove();const C=balAllCnt(),groups={};
   for(const mp of (PICKMAPS.length?PICKMAPS:C.maps)){const md=modeOfMap(mp)||'Other maps';(groups[md]||(groups[md]=[])).push(mp)}
@@ -8449,38 +8440,6 @@ function sgMeta(map,w){
 function sgTrios(w){const S=sgSrc(w);if(S.c.trios)return S.c.trios;const o={};
   for(const t of M.D.off)for(const x of sgTeam(t,w).items){const m=x.mine.filter(Boolean).map(mkey);if(m.length!==3)continue;const k=m.slice().sort().join('|'),e=o[k]||(o[k]={n:0,w:0,m:{}});e.n++;e.w+=x.win;const q=e.m[x.map]||(e.m[x.map]={n:0,w:0});q.n++;q.w+=x.win}
   return S.c.trios=o}
-function sgScores(kind,team,opp,map,allies,enemies){
-  allies=(allies||[]).map(mkey);enemies=(enemies||[]).map(mkey);
-  const um=drUsedMap(DR.cur),out=[],Z=SGZ,hasT=!!team&&M.D.off.includes(team),hasO=!!opp&&M.D.off.includes(opp);
-  const TP=hasT?sgTeam(team,'p'):{own:{},ag:{}},TA=hasT?sgTeam(team,'a'):{own:{},ag:{}},OP=hasO?sgTeam(opp,'p'):{own:{},ag:{}},OA=hasO?sgTeam(opp,'a'):{own:{},ag:{}};
-  const MP=sgMeta(map,'p'),MA=sgMeta(map,'a'),mq=e=>map?(e.m[map]||Z):e;
-  const PP=(allies.length||enemies.length)?sgPairs('p'):null,PA=PP?sgPairs('a'):null;
-  const pq=(e)=>e?(map?(e.m[map]||SGZ):e):SGZ;
-  let maxUse=1,maxMeta=1;for(const k in OP.own){const q=mq(OP.own[k]);if(q.n>maxUse)maxUse=q.n}for(const k in MP)if(MP[k].n>maxMeta)maxMeta=MP[k].n;
-  const MINM=map?6:15,MINT=5; // rev167: sets needed before a brawler can be suggested (one lucky set is not a suggestion)
-  for(const name of drNames()){
-    const k=mkey(name);if(um[k])continue;
-    const tp=TP.own[k]||Z,ta=TA.own[k]||Z,tpm=mq(tp),tam=mq(ta);
-    const op=OP.own[k]||Z,oa=OA.own[k]||Z,opm=mq(op),oam=mq(oa);
-    const mp=MP[k]||Z,ma=MA[k]||Z,agp=OP.ag[k]||Z,aga=OA.ag[k]||Z;
-    if(kind==='pick'?!(mp.n>=MINM||tpm.n>=MINT):!(opm.n>=3||mp.n>=MINM))continue;
-    const est=(P,A,pri,kP,kA)=>shr(P.w,P.n,shr(A.w,A.n,pri,kA),kP);
-    const pT=est(tpm,tam,shr(ta.w,ta.n,.5,12),12,12),pM=est(mp,ma,.5,20,20),pOag=est(agp,aga,.5,10,12),pOown=est(opm,oam,shr(oa.w,oa.n,.5,12),10,10);
-    let score,info,why=[];
-    const cell=(l,p,a)=>[l,pct(p.w,p.n)+' ['+p.n+'/'+a.n+']'];
-    if(kind==='pick'){
-      const parts=[[.15,pM,'meta',mp.w,mp.n]];if(hasT)parts.push([.30,pT,'team',tpm.w,tpm.n]);if(hasO)parts.push([.20,1-pOag,'rival',agp.n-agp.w,agp.n]);
-      info=[];if(hasT)info.push(cell('Team',tpm,tam));info.push(cell('Meta',mp,ma));if(hasO)info.push(cell('Rival vs it',agp,aga));
-      const pool=(idx,list,key)=>{let wP=0,nP=0,wA=0,nA=0;for(const o of list){const a=pq(PP[idx][key(o)]),b=pq(PA[idx][key(o)]);wP+=a.w;nP+=a.n;wA+=b.w;nA+=b.n}return {wP,nP,wA,nA,k:list.length}};
-      if(allies.length){const r=pool('duo',allies,o=>k+'|'+o);const p=shr(r.wP,r.nP,shr(r.wA,r.nA,pM,15*r.k),15*r.k);parts.push([.20,p,'syn',r.wP,r.nP]);info.push(['Synergy',pct(r.wP,r.nP)+' ['+r.nP+'/'+r.nA+']'])}
-      if(enemies.length){const r=pool('vs',enemies,o=>k+'|'+o);const p=shr(r.wP,r.nP,shr(r.wA,r.nA,pM,15*r.k),15*r.k);parts.push([.15,p,'vs',r.wP,r.nP]);info.push(['Vs their picks',pct(r.wP,r.nP)+' ['+r.nP+'/'+r.nA+']'])}
-      const W=parts.reduce((a,x)=>a+x[0],0);score=parts.reduce((a,x)=>a+x[0]*x[1],0)/W;why=parts.map(x=>({w:x[0]/W,p:x[1],k:x[2],n:x[4],r:x[4]?x[3]/x[4]:.5})); // each signal: weight, estimate, real rate and sets
-    }else if(hasO){score=.5*pOown+.3*(opm.n/maxUse)+.2*pM;info=[cell('Rival',opm,oam),cell('Meta',mp,ma)]}
-    else{score=.6*pM+.4*(mp.n/maxMeta);info=[cell('Meta',mp,ma)]}
-    out.push({name,score,info,parts:why});
-  }
-  return out.sort((a,b)=>b.score-a.score);
-}
 function showCardImg(blob,name){
   const old=document.getElementById('cardov');if(old)old.remove();
   const u=URL.createObjectURL(blob),ov=document.createElement('div');ov.id='cardov';
@@ -10826,7 +10785,7 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||view!=='dr
   if(t.closest('[data-dslockp]')){dsLockPicks();return}
   if(b=t.closest('[data-kxidea]')){const L=b.dataset.kxidea.split('|'),same=DS.plan&&DS.plan.join('|')===L.join('|');DS.plan=same?null:L;DS.planT='';DS.planM=DS.map;drRender();return}
   if(b=t.closest('[data-kxuse]')){const L=b.dataset.kxuse.split('|'),slots=DS.phase==='bans'?[0,1,2].map(i=>'ban:b:'+i):(()=>{const T=dbTurn();return T&&T.s==='b'?T.L.map(n=>'pick:'+n):[]})();
-    for(const x of slots)if(DS.pend.has(x)||!dbVal(x)){dbPut(x,'');DS.pend.delete(x)}for(const n of L){const x=slots.find(z=>!dbVal(z)),u=dbUsed('');if(x&&!u[mkey(n)]){dbPut(x,n);DS.pend.add(x)}}drRender();return}
+    for(const x of slots)if(DS.pend.has(x)||!dbVal(x)){dbPut(x,'');DS.pend.delete(x)}for(const n of L){const x=slots.find(z=>!dbVal(z)),u=dbUsed(x||'');if(x&&!u[mkey(n)]){dbPut(x,n);DS.pend.add(x)}}drRender();return}
   if(b=t.closest('[data-kxag]')){const k=b.dataset.kxag;DS.ag[k]=b.getAttribute('aria-pressed')!=='true';drRender();return}
   if(b=t.closest('[data-kxtl]')){const s=b.dataset.kxtl==='L'?'tyL':'tyR',v=b.dataset.ty;DS[s]=DS[s]===v?'':v;drRender()}});
 // what the rival can pick against some brawlers: win rate against them, only among what the rival is likely to play
@@ -11930,8 +11889,8 @@ document.addEventListener('keydown',e=>{const t=e.target;
 // ===== Practice vs bot: review of the finished draft (22 Dec 2026) =====
 // Every pick is judged with what was on the board when it was made (bans and earlier picks), by its place in the suggestions:
 //   top 3 = GOOD PICK · any other place = BETTER WAS FREE (the best free ones are shown) · too few sets to be in the list = FEW DATA.
-// Why places and not points: checked on 1,830 real sets (20 Oct - 22 Nov 2026, each day only with the data of the days before) the size of
-// the gap to the best option says nothing about who wins, and places 4-10 win the same as 11+. Having more top-3 picks than the rival does: 55% of 886 sets.
+// Why places and not points: checked on 1,830 real sets (20 Oct - 22 Nov 2026, each day only with the data of the days before): brawlers in the
+// top 3 won 54% of 888 picks, places 4-10 51%, places 26+ 49%. Having more top-3 picks than the rival: 55% of 647 sets (measured again with 34-draft-sugerencias).
 const RVW={k:'',v:null,top:3,min:6};
 // the suggestions in the order they are shown: the NP best scores, by the win chance if picked
 function dsRanked(all,n,chance){return all.slice(0,n).map(x=>({x,p:chance(x.name)})).sort((a,b)=>b.p-a.p)}
@@ -11945,11 +11904,6 @@ function dsReviewPick(n){const d=DS.d,pos=drPos(d.coin),me=pos[0].includes(n),b=
 function dsReview(){const d=DS.d;if(!d||d.picks.some(b=>!b))return null;
   const k=[DS.me,DS.opp,DS.map,d.coin,d.picks.join(),JSON.stringify(d.bans),flt2.from,flt2.to,flt2.type,ds.matches.length].join('|');if(RVW.k===k)return RVW.v;
   const L=[1,2,3,4,5,6].map(dsReviewPick);RVW.k=k;return RVW.v={L,me:L.filter(x=>x.me&&x.st==='good').length,bot:L.filter(x=>!x.me&&x.st==='good').length}}
-// the reason that weighs most in the score: of a pick on its own (against 50%), or of an option against the pick made
-function dsWhy(x,vs,team,opp){const V={};if(vs)for(const p of vs.parts)V[p.k]=p.p;
-  const best=x.parts.map(p=>({p,g:p.w*(p.p-(p.k in V?V[p.k]:.5))})).filter(o=>o.p.n>=8&&o.p.r>.5).sort((a,b)=>b.g-a.g)[0];if(!best||best.g<=0)return '';
-  const T={meta:'here, listed teams',team:'for '+(team?esc(team):'the team')+' here',rival:'against '+(opp?esc(opp):'the rival')+', all maps',syn:'next to the picks already made',vs:'against the picks already made'};
-  return `<em style="color:${kxCol(Math.round(100*best.p.r))}">${Math.round(100*best.p.r)}%</em> ${T[best.p.k]} · ${plural(best.p.n,'set')}`}
 function dsReviewHTML(me){const R=dsReview();if(!R)return '';const team=me?DS.me:DS.opp,opp=me?DS.opp:DS.me,TAG={good:'GOOD PICK',better:'BETTER WAS FREE',few:'FEW DATA'};
   const row=x=>{const why=x.own?dsWhy(x.own,null,team,opp):'';
     const place=x.own?`${kxOrd(x.rk)} of ${x.of} in the suggestions at that moment`:'Too few sets on this map to compare it';
@@ -11958,7 +11912,7 @@ function dsReviewHTML(me){const R=dsReview();if(!R)return '';const team=me?DS.me
   return `<div class="kx-sgp2 rv"><div class="kx-sgph"><header class="kx-h kx-h2">${me?'Your picks':'Bot picks'}</header><strong class="rv-c">${me?R.me:R.bot} of 3 good</strong></div>${R.L.filter(x=>x.me===me).map(row).join('')}</div>`}
 function dsReviewSum(){const R=dsReview();if(!R)return '';
   return `<div class="rv-s"><span class="kx-lab">Draft review · good picks</span><div class="rv-sc"><span><b>${R.me}</b>You</span><i>–</i><span><b>${R.bot}</b>Bot</span></div>
-    <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 55% (886 sets), so it helps but does not decide the set.</p></div>`}
+    <p class="kx-src">Good = one of the 3 best suggestions free at that moment. In real sets, the team with more good picks won 55% (647 sets), so it helps but does not decide the set.</p></div>`}
 // ===== Draft (Dec 2026, Hugo's pick B): ONE board for practising against the bot and for following a real draft =====
 // Left = blue = DS.me (always played by hand). Right = red = DS.opp, played by the bot or by hand (DS.ctl).
 // Every ban / pick box is chosen in the box itself: a popover with the best options for that box, a search and every brawler.
@@ -11979,12 +11933,13 @@ function dbPut(slot,v){const p=slot.split(':');if(p[0]==='ban')DS.d.bans[p[1]][+
 function dbEditable(slot){if(!DS.d||DS.busy)return false;const p=slot.split(':');
   if(p[0]==='ban')return DS.phase==='bans'&&dbManual(p[1])&&(!dbVal(slot)||DS.pend.has(slot));
   const T=dbTurn();return !!T&&dbManual(T.s)&&T.L.includes(+p[1])}
-function dbUsed(except){const u={};if(!DS.d)return u;for(const s of ['b','r'])DS.d.bans[s].forEach((b,i)=>{if(b&&'ban:'+s+':'+i!==except)u[mkey(b)]='BANNED'});
+// both sides may ban the same brawler: for a ban box only the bans of its own side count
+function dbUsed(except){const u={},own=/^ban:/.test(except||'')?except.split(':')[1]:'';if(!DS.d)return u;for(const s of own?[own]:['b','r'])DS.d.bans[s].forEach((b,i)=>{if(b&&'ban:'+s+':'+i!==except)u[mkey(b)]='BANNED'});
   DS.d.picks.forEach((b,i)=>{if(b&&'pick:'+(i+1)!==except)u[mkey(b)]='PICKED'});return u}
 function dbPick(slot,name){if(!dbEditable(slot)||!name||dbUsed(slot)[mkey(name)])return;dbPut(slot,name);DS.pend.add(slot);DS.cell='';drRender()}
 function dbClear(slot){if(!dbEditable(slot))return;dbPut(slot,'');DS.pend.delete(slot);drRender()}
 const dbSnap=()=>DS.hist.push(JSON.stringify({d:DS.d,log:DS.log,pend:[...DS.pend],phase:DS.phase}));
-function dbOk(slots){slots=slots.filter(s=>DS.pend.has(s)&&dbVal(s));if(!slots.length)return;dbSnap();
+function dbOk(slots,snapped){slots=slots.filter(s=>DS.pend.has(s)&&dbVal(s));if(!slots.length)return;if(!snapped)dbSnap();DS.look='';
   for(const s of slots){DS.pend.delete(s);const p=s.split(':');if(p[0]==='pick'){const n=+p[1],sd=dbSideOf(n);DS.log.push(`Pick ${n} · ${esc(dbName(sd))} picks <b>${esc(DS.d.picks[n-1])}</b>.`)}}
   DS.cell='';dbAdvance()}
 function dbAdvance(){const d=DS.d,done=s=>[0,1,2].every(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i));
@@ -11999,31 +11954,17 @@ function dbStat(team,b,MS){const q=team?dsCnt(b,team,DS.map):{n:0,w:0};
   if(q.n)return `${esc(team)} <em style="color:${kxCol(kxPc(q.w,q.n))}">${kxPc(q.w,q.n)}%</em> · ${plural(q.n,'set')}`;
   const z=MS.B[mkey(b)];return z&&z.n?`All teams <em style="color:${kxCol(kxPc(z.w,z.n))}">${kxPc(z.w,z.n)}%</em> · ${plural(z.n,'set')}`:'No sets on this map'}
 function dbWho(team,b){if(!team)return '';const I=dsImitData();if(!I)return '';let best='',bv=0;for(const g of dsLineup(team)){const v=((I.PP[g]||{})[mkey(b)])||0;if(v>bv){bv=v;best=g}}return best?(sheetName(best,'')||''):''}
-// win chance of the blue side with brawler b in a box (the box's own value left out)
-function dbChance(slot,b){const keep=dbVal(slot);dbPut(slot,b);try{return Math.round(100*dsProb().p)}finally{dbPut(slot,keep)}}
-// the best options for a box, from the side of the box
-function dbSug(slot,MS){const d=DS.d,p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSideOf(+p[1]),me=s==='b',team=dbTeam(s),opp=dbTeam(me?'r':'b'),used=dbUsed(slot);
-  if(ban){const all=dsScores('ban',team,opp,[],[],Object.assign({},d,{bans:{b:[],r:[]}})).filter(x=>!used[mkey(x.name)]);
-    let L=all;if(L.length<3)L=Object.keys(MS.B).filter(k=>MS.B[k].n>=5&&!used[k]).sort((a,b)=>MS.B[b].w/MS.B[b].n-MS.B[a].w/MS.B[a].n).map(k=>({name:drNames().find(n=>mkey(n)===k)})).filter(x=>x.name);
-    return {h:all.length<3?'Strongest on this map (all teams)':'Best bans for '+esc(dbName(s)),L:L.slice(0,6).map(x=>({name:x.name,a:dbStat(opp,x.name,MS),b:'strong for '+esc(dbName(me?'r':'b'))}))}}
-  const n=+p[1],keep=d.picks[n-1];d.picks[n-1]='';
-  try{const pos=drPos(d.coin),mine=(me?pos[0]:pos[1]).map(k=>d.picks[k-1]).filter(Boolean),theirs=(me?pos[1]:pos[0]).map(k=>d.picks[k-1]).filter(Boolean);
-    const all=dsScores('pick',team,opp,mine,theirs).filter(x=>!used[mkey(x.name)]);
-    const L=dsRanked(all,15,b=>{const c=dbChance(slot,b);return me?c:100-c}).slice(0,6).map(({x,p})=>({name:x.name,p,a:`<em style="color:${kxCol(p)}">${p}%</em> if picked`,b:dsWhy(x,null,team,opp)||''}));
-    return {h:'Best for pick '+n+' · '+esc(dbName(s)),L}}finally{d.picks[n-1]=keep}}
+// the box's own list: a search and every brawler from best to worst (the suggestions are always below the board)
 function dbPopHTML(MS){const slot=DS.cell;if(!slot||!dbEditable(slot))return '';const p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSideOf(+p[1]);
-  const S=dbSug(slot,MS),used=dbUsed(slot),cur=dbVal(slot),q=DS.cq.trim().toLowerCase();
-  const TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASIN','SUPPORT'];
-  let ans='';if(!ban&&s==='b'&&DS.ctl==='bot'){const like=dsImit(DS.opp,DS.map,dsSide('bot'),Object.assign({},dbUsed('')));ans=like.slice(0,5).map(x=>x.name);}
+  const used=dbUsed(slot),cur=dbVal(slot),q=DS.cq.trim().toLowerCase();
+  const rk=dgRank(slot),ord=drNames().filter(n=>!DS.cty||typeOf(n)===DS.cty).sort((a,b)=>((rk[mkey(a)]||{}).i||999)-((rk[mkey(b)]||{}).i||999)||a.localeCompare(b));
   return `<div class="db-pop" data-dbfor="${slot}" role="dialog" aria-label="${ban?'Choose the ban':'Choose the pick'}">
     <div class="db-ph"><b>${ban?'Ban '+(+p[2]+1):'Pick '+p[1]} · ${esc(dbName(s))}</b><input type="search" class="dr-input" data-dbq value="${esc(DS.cq)}" placeholder="Search brawler" autocomplete="off"><button type="button" class="btn quiet" data-dbx aria-label="Close">✕</button></div>
-    ${S.L.length?`<div class="db-sh">${S.h}</div><div class="db-sg">${S.L.map((x,i)=>`<button type="button" class="db-so${i<2?' top':''}${x.name===cur?' on':''}" data-dbb="${esc(x.name)}">${bimg(x.name,'')}<span><b>${esc(x.name)}</b><small>${x.a}</small>${x.b?`<small>${x.b}</small>`:''}</span></button>`).join('')}</div>`:''}
-    ${ans.length?`<div class="db-ans"><span class="db-sh">${esc(dbName('r'))} may answer with</span>${ans.map(b=>bimg(b,'')).join('')}</div>`:''}
-    <div class="db-ty"><button type="button" class="${DS.cty?'':'on'}" data-dbty="">All</button>${TY.map(t=>`<button type="button" class="${DS.cty===t?'on':''}" data-dbty="${t}">${esc(kxTy(t))}</button>`).join('')}</div>
-    <div class="db-all">${drNames().filter(n=>!DS.cty||typeOf(n)===DS.cty).map(n=>{const u=!!used[mkey(n)],z=MS.B[mkey(n)],hide=q&&!n.toLowerCase().includes(q);
-      return `<button type="button" class="db-b${n===cur?' on':''}" data-dbb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${u?' disabled':''}${hide?' hidden':''} title="${esc(n)}${z&&z.n?' · all teams '+kxPc(z.w,z.n)+'% · '+z.n+' sets here':''}">${bimg(n,'')}<span>${esc(n)}</span></button>`}).join('')}</div></div>`}
+    <div class="db-ty"><button type="button" class="${DS.cty?'':'on'}" data-dbty="">All</button>${DB_TY.map(t=>`<button type="button" class="${DS.cty===t?'on':''}" data-dbty="${t}">${esc(kxTy(t))}</button>`).join('')}</div>
+    <div class="db-all">${ord.map(n=>{const k=rk[mkey(n)],u=!!used[mkey(n)],z=MS.B[mkey(n)],hide=q&&!n.toLowerCase().includes(q);
+      return `<button type="button" class="db-b${n===cur?' on':''}${k&&k.bad&&!u?' bad':''}" data-dbb="${esc(n)}" data-n="${esc(n.toLowerCase())}"${u?' disabled':''}${hide?' hidden':''} title="${esc(n)}${z&&z.n?' · all teams '+kxPc(z.w,z.n)+'% · '+z.n+' sets here':''}${k&&k.bad?' · weak against their picks':''}">${k&&!u?`<i>${k.i}</i>`:''}${bimg(n,'')}<span>${esc(n)}</span></button>`}).join('')}</div></div>`}
 function dbHTML(){
-  if(!DS.d&&DS.map&&!(DS.opp&&DS.opp===DS.me))dsInit();
+  if(!DS.d&&!DS.ch&&DS.map&&!(DS.opp&&DS.opp===DS.me))dsInit();
   const d=DS.d,md=modeOfMap(DS.map)||'',mi=IMGS['mode'+mkey(md)],MS=DS.map?kxMapStats(DS.map):{B:{},T:{}};
   const seg=(at,L,cur)=>`<span class="db-seg">${L.map(([k,l])=>`<button type="button" ${at}="${k}" aria-pressed="${cur===k}">${esc(l)}</button>`).join('')}</span>`;
   const nx=d?dsNext():null,T=dbTurn(),meFirst=d?d.coin==='blue':DS.first==='me';
@@ -12031,31 +11972,30 @@ function dbHTML(){
   const team=(s)=>{const b=s==='b',t=dbTeam(s),first=d&&(meFirst===b);
     return `<div class="db-tm ${s}">${b?dsLogo(t):''}<button type="button" class="kx-dd db-dd" data-tdd="${b?'dsme':'dsopp'}" title="${b?'Blue team':'Red team'}"><b>${t?esc(t):b?'Any team':DS.ctl==='bot'?'Meta bot':'Any team'}</b><i>▾</i></button><small>${b?'BLUE':'RED'}${first?' · 1ST PICK':''}</small>${b?'':dsLogo(t)}</div>`};
   const bar=`<div class="db-bar">${team('b')}
-    <button type="button" class="kx-dd db-map" data-tdd="dsmap" title="Map">${mi?`<img src="${mi}" alt="">`:''}<b>${DS.map?esc(DS.map):'Choose a map'}</b>${md?`<small>${esc(md)}</small>`:''}<i>▾</i></button>
+    <button type="button" class="kx-dd db-map" data-dmch aria-expanded="${!d||DS.ch}" title="Map">${mi?`<img src="${mi}" alt="">`:''}<b>${DS.map?esc(DS.map):'Choose a map'}</b>${md?`<small>${esc(md)}</small>`:''}<i>▾</i></button>
     <span class="db-l">1st pick</span>${seg('data-dsfirst',[['me','Blue'],['bot','Red'],['rand','Coin']],DS.first)}
     <span class="db-steps">${steps}</span>
     ${seg('data-dsctl',[['me','Me'],['bot','Bot']],DS.ctl)}${DS.ctl==='bot'?seg('data-dsdiff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],DS.diff):''}
     ${team('r')}
     <button type="button" class="btn quiet db-ic" data-dsundo title="Undo"${d&&DS.hist.length&&!DS.busy?'':' disabled'}>↶</button><button type="button" class="btn quiet" data-dsstart title="Start the draft again">↺ New</button></div>`;
   if(DS.tabv==='nb')return `<section class="panel db">${dbTabsHTML()}${nbHTML()}</section>`;
-  if(!d)return `<section class="panel db">${dbTabsHTML()}${bar}<div class="db-empty">${DS.opp&&DS.opp===DS.me?'Choose two different teams.':`<button type="button" class="kx-dd db-map big" data-tdd="dsmap">Choose a map<i>▾</i></button>`}</div></section>`;
+  if(!d||DS.ch)return `<section class="panel db">${dbTabsHTML()}${bar}<div class="db-empty">${DS.opp&&DS.opp===DS.me?'Choose two different teams.':dgMapsHTML()}</div></section>`;
   const sb=(s,i)=>{const slot='ban:'+s+':'+i,b=d.bans[s][i],pe=DS.pend.has(slot),ed=dbEditable(slot),hidden=s==='r'&&DS.ctl==='bot'&&DS.phase==='bans';
-    if(b&&!hidden)return `<div class="db-c db-ban db-f${pe?' db-pe':''}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''} data-slot="${slot}">${bimg(b,'')}${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}</div>`;
+    if(b&&!hidden)return `<div class="db-c db-ban db-f${pe?' db-pe':''}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''} data-slot="${slot}">${bimg(b,'')}<i class="dm-fl"></i><i class="dm-x"></i>${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}</div>`;
     return `<div class="db-c db-ban${ed?' db-ed':''}${DS.cell===slot?' db-op':''}" data-slot="${slot}"${ed?` data-dbcell="${slot}" role="button" tabindex="0" aria-label="Ban ${i+1}"`:''}><span>${ed?'+':hidden&&DS.phase==='bans'?'?':''}</span><small>BAN ${i+1}</small></div>`};
   const pk=n=>{const slot='pick:'+n,b=d.picks[n-1],s=dbSideOf(n),pe=DS.pend.has(slot),ed=dbEditable(slot),cur=T&&T.L.includes(n),t=dbTeam(s);
-    if(b){const w=dbWho(t,b);return `<div class="db-c db-pick db-s${s} db-f${pe?' db-pe':''}" data-slot="${slot}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''}><span class="db-n">PICK ${n}</span>${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}
+    if(b){const w=dbWho(t,b);return `<div class="db-c db-pick db-s${s} db-f${pe?' db-pe':''}" data-slot="${slot}"${pe?` data-dbcell="${slot}" role="button" tabindex="0" title="Change it"`:''}><i class="dm-fl"></i><span class="db-n">PICK ${n}</span>${pe?`<button type="button" class="db-no" data-dbno="${slot}" title="Remove" aria-label="Remove">✕</button><button type="button" class="db-ok" data-dbok="${slot}" title="Confirm" aria-label="Confirm">✓</button>`:''}
       <div class="db-im">${bimg(b,'')}</div><b>${esc(b)}</b><small>${dbStat(t,b,MS)}</small>${w?`<small class="db-us">Usually ${esc(w)}</small>`:''}</div>`}
     return `<div class="db-c db-pick db-s${s}${ed?' db-ed':''}${cur?' db-cur':''}${DS.cell===slot?' db-op':''}" data-slot="${slot}"${ed?` data-dbcell="${slot}" role="button" tabindex="0" aria-label="Pick ${n}"`:''}><span class="db-n">PICK ${n}</span>${ed?'<span class="db-plus">+</span><span class="db-cl">CHOOSE</span>':cur?'<span class="db-cl bot">PICKING…</span>':''}</div>`};
-  const pos=drPos(d.coin),L=pos[0].slice().sort((a,b)=>a-b),R=pos[1].slice().sort((a,b)=>b-a),P=dsProb(),pa=Math.round(100*P.p);
+  const pos=drPos(d.coin),L=pos[0].slice().sort((a,b)=>a-b),R=pos[1].slice().sort((a,b)=>a-b),pa=DS.phase==='done'?Math.round(100*dsProb().p):50;
   const pendT=T&&dbManual(T.s)?T.L.filter(n=>DS.pend.has('pick:'+n)):[];
   const msg=DS.phase==='bans'?(()=>{const need=s=>3-[0,1,2].filter(i=>d.bans[s][i]&&!DS.pend.has('ban:'+s+':'+i)).length,a=need('b'),b=DS.ctl==='me'?need('r'):0;
-      return a||b?`Bans: confirm ${a?a+' for '+esc(dbName('b')):''}${a&&b?' and ':''}${b?b+' for '+esc(dbName('r')):''}`:DS.busy?`${esc(dbName('r'))} is banning…`:''})()
+      return a||b?[[a,'b'],[b,'r']].filter(x=>x[0]).map(([n,s])=>`${esc(dbName(s))}: ${plural(n,'ban')} left`).join(' · '):DS.busy?`${esc(dbName('r'))} is banning…`:''})()
     :DS.phase==='done'||!nx?'Draft finished':DS.busy||(nx.who==='bot'&&DS.ctl==='bot')?`${esc(dbName('r'))} is picking…`:`${esc(dbName(T?T.s:'b'))} · pick ${T?T.L.join('-'):''}`;
   const mid=`<div class="db-mid">${mimg(DS.map,'db-mi')}<div class="db-mn">${mi?`<img src="${mi}" alt="">`:''}<b>${esc(DS.map)}</b></div>
-    <div class="db-wp"><div class="db-pp"><span class="b">${pa}%</span><span class="r">${100-pa}%</span></div><div class="db-pb"><i style="width:${pa}%"></i><i></i></div>
-    <small title="Teams' results on this map and how good each side's picks are">Win chance · ${Math.round(100*P.base)}% before the draft</small></div>
-    <div class="db-msg">${msg}${pendT.length>1?` <button type="button" class="btn db-oka" data-dbokall>✓ Confirm both</button>`:''}</div>${DS.phase==='done'?dsReviewSum():''}</div>`;
-  const side=s=>`<div class="db-side ${s}">${s==='b'?`<div class="db-bans">${[0,1,2].map(i=>sb('b',i)).join('')}</div>`:''}${(s==='b'?L:R).map(pk).join('')}${s==='r'?`<div class="db-bans">${[0,1,2].map(i=>sb('r',i)).join('')}</div>`:''}</div>`;
+    <div class="db-msg">${msg}${pendT.length>1?` <button type="button" class="btn db-oka" data-dbokall>✓ Confirm both</button>`:''}</div></div>`;
+  const side=s=>`<div class="db-side ${s}${pa!==50&&(pa>50)===(s==='b')?' won':''}"><i class="dm-sw"></i>${(s==='b'?L:R).map(pk).join('')}<div class="db-bans">${[0,1,2].map(i=>sb(s,i)).join('')}</div></div>`;
+  const list=DS.phase==='done'?dgEndHTML():dgListHTML(),like=DS.phase==='bans'?'':dgLikeHTML();
   // Draft prep sheet of this map and rival + the prepared comp: same as before, above the board
   const prep=(()=>{if(PP.st===0)ppLoad().then(()=>{if(view==='draft'&&DS.d&&kxSheet())drRender()});const S=kxSheet();if(!S)return '';const N=kxPrepNow(),dot={g:'#4ade80',y:'#f4aa0b',r:'#f87171'},used=dbUsed(''),free=b=>!used[mkey(b)]||DS.pend.has([...DS.pend].find(x=>dbVal(x)===b)||'');
     const can=DS.phase==='bans'||(T&&T.s==='b');
@@ -12068,7 +12008,7 @@ function dbHTML(){
     return `<div class="kx-plan"><div class="kx-plt"><b>YOUR PLAN</b><small>${[DS.planT,DS.planM].filter(Boolean).map(esc).join(' · ')}</small></div>${DS.plan.map(b=>{const k=mkey(b),st=mine.has(k)?'ok':used[k]?'no':'';
       return `<div class="kx-plc ${st}">${st?bimg(b,''):`<button type="button" class="kx-plb" data-dsb="${esc(b)}" title="Put ${esc(b)} in your box"${T&&T.s==='b'?'':' disabled'}>${bimg(b,'')}</button>`}<div><b>${esc(b)}</b>${st==='ok'?'<small>✓ picked</small>':st==='no'?`<small>${used[k]==='BANNED'?'banned':'taken by the rival'}</small>`:''}</div></div>`}).join('')}<button type="button" class="kx-tg" data-kxplanx title="Remove the plan">✕</button></div>`})():'';
   const rv=DS.phase==='done'?`<div class="db-rv">${dsReviewHTML(true)}${dsReviewHTML(false)}</div>`:'';
-  return `<section class="panel db">${dbTabsHTML()}${bar}${prep}${plan}<div class="db-wrap"><div class="db-board">${side('b')}${mid}${side('r')}</div>${dbPopHTML(MS)}</div>${DS.phase==='done'?dsAnHTML():''}${rv}</section>`}
+  return `<section class="panel db">${dbTabsHTML()}${bar}${prep}${plan}<div class="db-wrap"><div class="dm"><div class="dm-bd">${dgWinHTML()}<div class="db-board">${side('b')}${mid}${side('r')}</div>${DS.phase==='done'?'':dgStrip()}</div>${list}</div>${dbPopHTML(MS)}</div>${like}${DS.phase==='done'?dsAnHTML():''}${rv}</section>`}
 // the popover sits under its box (above it when there is no room below)
 function dbPlacePop(){const p=document.querySelector('#drmain .db-pop');if(!p)return;const c=document.querySelector(`#drmain [data-slot="${p.dataset.dbfor}"]`),w=p.parentElement;if(!c||!w)return;
   const cr=c.getBoundingClientRect(),wr=w.getBoundingClientRect(),pw=p.offsetWidth;let x=cr.left-wr.left+cr.width/2-pw/2;x=Math.max(0,Math.min(x,wr.width-pw));
@@ -12535,7 +12475,7 @@ async function nbDelete(k){if(isVw())return;let ok=true;
   delete PP.data[k];try{const L=JSON.parse(store.get('tvt:pplocal')||'{}');delete L[k];store.set('tvt:pplocal',JSON.stringify(L))}catch(e){}
   if(DS.nbKey===k)DS.nbKey='';if(NB.sel===k)NB.sel='';NB.del='';NB.msg='';drRender()}
 function nbOpen(k){const o=(PP.data[k]||{}).obj;if(!o)return;DS.me=o.me;DS.opp=o.opp;DS.map=o.map;DS.ctl=o.ctl||'bot';if(o.diff)DS.diff=o.diff;DS.first=o.coin==='blue'?'me':'bot';
-  DS.d={picks:o.picks.slice(),bans:{b:o.bans.b.slice(),r:o.bans.r.slice()},gb:{b:[],r:[]},coin:o.coin,map:o.map};DS.phase='done';DS.pend=new Set();DS.cell='';DS.busy=false;DS.hist=[];DS.log=[];DS.plan=null;
+  DS.d={picks:o.picks.slice(),bans:{b:o.bans.b.slice(),r:o.bans.r.slice()},gb:{b:[],r:[]},coin:o.coin,map:o.map};DS.phase='done';DS.pend=new Set();DS.cell='';DS.busy=false;DS.ch=false;DS.look='';DS.hist=[];DS.log=[];DS.plan=null;
   DS.nbKey=k;DS.nbNote=o.note||'';DS.nbTag=o.tag||'';DS.tabv='board';try{store.set('tvt:dstab','board')}catch(e){}drRender()}
 function nbMini(o){const pos=drPos(o.coin),L=pos[0].slice().sort((a,b)=>a-b).map(n=>o.picks[n-1]),R=pos[1].slice().sort((a,b)=>a-b).map(n=>o.picks[n-1]),A=o.A||{fin:50};
   return `<div class="nb-mini"><div class="sd">${o.bans.b.map(b=>b?bimg(b,'nb-bn'):'').join('')}${L.map(b=>bimg(b,'')).join('')}</div><div class="pc"><em>${A.fin}%</em><i>${100-A.fin}%</i></div><div class="sd r">${R.map(b=>bimg(b,'')).join('')}${o.bans.r.map(b=>b?bimg(b,'nb-bn'):'').join('')}</div></div>`}
@@ -12600,6 +12540,266 @@ document.addEventListener('keydown',e=>{if(view!=='draft'||e.key!=='Enter')retur
 // the note is kept while typing (no redraw, so the box keeps the cursor) and saved a moment after the last key
 document.addEventListener('input',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-nbnote]')))return;const k=t.dataset.nbnote;
   if(k==='board'){DS.nbNote=t.value;if(DS.nbKey)nbEdit(DS.nbKey,o=>{o.note=t.value})}else{nbEdit(k,o=>{o.note=t.value});if(DS.nbKey===k)DS.nbNote=t.value}});
+// ===== Draft: suggestions that depend on the side (Hugo, 23 Dec 2026) =====
+// Every option is measured with sets, from general to exact: all maps -> maps of the same mode -> this map. Each step only moves the
+// number as far as its sets allow, so a map with few sets leans on its mode, and a mode with few sets on all maps.
+//   solo  the brawler on its own            syn  next to each brawler its side already has (against what the two are worth apart)
+//   vs    against each brawler of the rival  team / rival  the chosen team with it / the chosen rival against it
+// All of it adds up in the log-odds of the set. The weights were checked on 6,600 real sets (15 Aug - 22 Nov 2026, each day only with
+// the days before): AUC .617, against .590 with the teams' level alone. Synergy and counters weigh less than the brawler itself: they
+// predict little on their own, and giving them more made the prediction worse.
+// Every side of every set counts (scrims too). The chosen period counts in full; older sets half, and half again every 60 days.
+const DG={k:[40,30,20],kp:60,kt:25,wS:.43,wP:.2,wT:.13,half:60,ix:null,ds:null,full:null,map:null,ty:null,n:{},cache:new WeakMap(),see:8};
+const dgMode=m=>modeOfMap(m)||'';
+// counters [weighted sets, weighted wins, period sets, period wins, all sets, all wins] of n boxes, for the 3 levels (all, mode, map)
+function dgIndex(map){
+  if(DG.ix&&DG.ds===ds&&DG.full===FULL&&DG.map===map&&DG.ty===flt2.type)return DG.ix;
+  const N=drNames(),id={},B=N.length;N.forEach((n,i)=>id[mkey(n)]=i);const md=dgMode(map),off=x=>new Float32Array(x*6);
+  const L=()=>({solo:off(B),duo:off(B*B),vs:off(B*B),t:[0,0],has:{},two:{}});const I={id,B,N,md,map,ty:N.map(typeOf),L:[L(),L(),L()],T:{},M:[]};
+  const S=sgSrc('a').ds.matches,per=new Set(sgSrc('p').ds.matches),end=(flt2.to||rangeOf(FULL).to||'').slice(0,10),beg=(flt2.from||'').slice(0,10),day={},modes={};
+  const wOf=m=>{if(per.has(m))return 1;const d=String(m.d||'').slice(0,10);if(day[d]!==undefined)return day[d];const x=Date.parse(d),far=Math.max(0,beg&&x<Date.parse(beg)?Date.parse(beg)-x:end&&x>Date.parse(end)?x-Date.parse(end):0)/864e5;return day[d]=isFinite(far)?.5*Math.pow(.5,far/DG.half):.5};
+  const ids=bs=>{let v=DG.cache.get(bs);if(v&&v.B===B)return v.a;const a=[...new Set((bs||[]).filter(Boolean).map(b=>id[mkey(b)]).filter(x=>x!==undefined))];DG.cache.set(bs,{B,a});return a};
+  for(const m of S){if(m.s||(m.y!==1&&m.y!==0)||!m.ba||!m.bb)continue;const w=wOf(m),p=per.has(m),a=ids(m.ba),b=ids(m.bb),mm=modes[m.m]===undefined?(modes[m.m]=dgMode(m.m)):modes[m.m],lv=m.m===map?3:md&&mm===md?2:1;
+    I.M.push({a,b,A:m.a,Bt:m.b,y:m.y,w,p,lv,m});
+    const c=[a,b].map(u=>{const o={};for(const i of u)o[I.ty[i]]=(o[I.ty[i]]||0)+1;return o});
+    for(let l=0;l<lv;l++){const X=I.L[l];X.t[0]+=2*w;if(p)X.t[1]+=2;for(const o of c)for(const t in o){X.has[t]=(X.has[t]||0)+w;if(o[t]>1)X.two[t]=(X.two[t]||0)+w}
+      for(let s=0;s<2;s++){const u=s?b:a,v=s?a:b,y=s?1-m.y:m.y;
+        for(let i=0;i<u.length;i++){dgAdd(X.solo,u[i],w,y,p);for(let j=0;j<u.length;j++)if(j!==i)dgAdd(X.duo,u[i]*B+u[j],w,y,p);for(let j=0;j<v.length;j++)dgAdd(X.vs,u[i]*B+v[j],w,y,p)}}}}
+  Object.assign(DG,{ix:I,ds,full:FULL,map,ty:flt2.type});return I}
+function dgAdd(A,i,w,y,p){i*=6;A[i]+=w;A[i+4]++;if(y){A[i+1]+=w;A[i+5]++}if(p){A[i+2]++;if(y)A[i+3]++}}
+// a team's own brawlers (own) and the brawlers used against it (ag), and its level
+function dgTeam(I,t){if(!t)return null;if(I.T[t])return I.T[t];const f=()=>[0,1,2].map(()=>new Float32Array(I.B*6)),T={own:f(),ag:f(),n:0,w:0,sets:[0,0,0]};
+  for(const m of I.M)for(let s=0;s<2;s++){if((s?m.Bt:m.A)!==t)continue;const u=s?m.b:m.a,v=s?m.a:m.b,y=s?1-m.y:m.y;T.n+=m.w;T.w+=m.w*y;
+    for(let l=0;l<m.lv;l++){T.sets[l]+=m.w;for(const b of u)dgAdd(T.own[l],b,m.w,y,m.p);for(const b of v)dgAdd(T.ag[l],b,m.w,1-y,m.p)}}
+  T.lv=dsLogit((T.w+10)/(T.n+20));return I.T[t]=T}
+const dgEst=(A,i,p,K)=>{for(let l=0;l<3;l++)p=(A[l][i*6+1]+K[l]*p)/(A[l][i*6]+K[l]);return p};
+const dgLv=(I,k)=>[I.L[0][k],I.L[1][k],I.L[2][k]];
+function dgSolo(I,b){return dsLogit(dgEst(dgLv(I,'solo'),b,.5,DG.k))}
+// what a pair adds to what the two brawlers are worth apart
+function dgDuo(I,a,b){const p=dsSig(dgSolo(I,a)+dgSolo(I,b));return dsLogit(dgEst(dgLv(I,'duo'),a*I.B+b,p,[DG.kp,DG.kp,DG.kp]))-dsLogit(p)}
+function dgVs(I,a,b){const p=dsSig(dgSolo(I,a)-dgSolo(I,b));return dsLogit(dgEst(dgLv(I,'vs'),a*I.B+b,p,[DG.kp,DG.kp,DG.kp]))-dsLogit(p)}
+function dgOwn(I,T,b){const p=dsSig(dgSolo(I,b)+T.lv);return dsLogit(dgEst(T.own,b,p,[DG.kt,DG.kt,DG.kt]))-dsLogit(p)}
+function dgAgainst(I,T,b){const p=dsSig(dgSolo(I,b)-T.lv);return dsLogit(dgEst(T.ag,b,p,[DG.kt,DG.kt,DG.kt]))-dsLogit(p)}
+// the real numbers behind a signal: the most exact place with enough sets (this map, its mode, all maps; the period first, then all dates)
+function dgSee(A,i,I,min){for(const [o,when] of [[2,''],[4,'all dates']])for(let l=2;l>=0;l--){if(l===1&&!I.md)continue;const n=A[l][i*6+o];if(n>=(min||DG.see))return {n,w:A[l][i*6+o+1],r:A[l][i*6+o+1]/n,src:(l===2?'this map':l===1?I.md:'all maps')+(when?', '+when:'')}}
+  const n=A[0][i*6+4];return n?{n,w:A[0][i*6+5],r:A[0][i*6+5]/n,src:'all maps, all dates',few:true}:{n:0,w:0,r:.5,src:'',few:true}}
+// one brawler for one side of the board: x = what it adds to the set (log-odds), parts = why
+function dgPart(k,w,g,see,b){return {k,w,g:w*g,n:see.n,r:see.r,src:see.src,few:see.few,b:b||''}}
+function dgPick(I,b,A,E,T,O){const P=[dgPart('solo',DG.wS,dgSolo(I,b),dgSee(dgLv(I,'solo'),b,I))];
+  for(const a of A)P.push(dgPart('syn',DG.wP,dgDuo(I,b,a),dgSee(dgLv(I,'duo'),b*I.B+a,I),I.N[a]));
+  for(const e of E)P.push(dgPart('vs',DG.wP,dgVs(I,b,e),dgSee(dgLv(I,'vs'),b*I.B+e,I),I.N[e]));
+  if(T)P.push(dgPart('team',DG.wT,dgOwn(I,T,b),dgSee(T.own,b,I)));
+  if(O)P.push(dgPart('rival',DG.wT,dgAgainst(I,O,b),dgSee(O.ag,b,I)));
+  return {x:P.reduce((s,p)=>s+p.g,0),P}}
+const dgIds=(I,L)=>(L||[]).map(b=>I.id[mkey(b)]).filter(x=>x!==undefined);
+// enough sets to be suggested, and not a brawler that teams leave out on this map although they play it in the rest of the mode
+function dgKnown(I,b){const L=I.L,n=L[2].solo[b*6],m=L[1].solo[b*6],a=L[0].solo[b*6];if(n<6&&m<15&&a<40)return false;
+  const ex=L[1].t[0]?m/L[1].t[0]*L[2].t[0]:0;return !(ex>=8&&n<ex*.25)}
+// list for one box of one side, best first: {name, score (chance the brawler adds, 50% = nothing), x, parts}
+function sgScores(kind,team,opp,map,allies,enemies){
+  const I=dgIndex(map),um=drUsedMap(DR.cur),A=dgIds(I,allies),E=dgIds(I,enemies),T=dgTeam(I,team),O=dgTeam(I,opp),out=[];
+  if(kind==='pick'){for(let b=0;b<I.B;b++){if(um[mkey(I.N[b])]||!(dgKnown(I,b)||(T&&T.own[2][b*6]>=5)))continue;const r=dgPick(I,b,A,E,T,O);out.push({name:I.N[b],id:b,x:r.x,score:dsSig(r.x),parts:r.P})}
+    return out.sort((a,b)=>b.x-a.x)}
+  // bans: what the rival plays most and best here (map, then mode, then everything); without a rival, what is played most and best by everyone.
+  // A brawler your own team plays a lot is worth less as a ban.
+  const share=(X,t,b)=>{let q=(X[0][b*6]+.5)/(t[0]+50);q=(X[1][b*6]+20*q)/(t[1]+20);return (X[2][b*6]+12*q)/(t[2]+12)};
+  const all=dgLv(I,'solo'),tt=[0,1,2].map(l=>I.L[l].t[0]),Q=[];let mx=1e-9,mt=1e-9;
+  for(let b=0;b<I.B;b++){if(um[mkey(I.N[b])]||!(dgKnown(I,b)||(O&&O.own[2][b*6]>=3)))continue;const q=O?share(O.own,O.sets,b):share(all,tt,b),own=T?share(T.own,T.sets,b):0;mx=Math.max(mx,q);mt=Math.max(mt,own);Q.push({b,q,own})}
+  for(const o of Q){const s=dgSolo(I,o.b),t=O?dgOwn(I,O,o.b):0,g=.8*(o.q/mx)+2.5*s+t-(T?.4*o.own/mt:0),P=[];
+    if(O){const z=dgSee(O.own,o.b,I,3);P.push({k:'uses',g:.8*o.q/mx,n:z.n,r:z.r,src:z.src,few:z.few,b:opp})}
+    P.push(dgPart('solo',2.5,s,dgSee(all,o.b,I)));out.push({name:I.N[o.b],id:o.b,x:g,score:dsSig(g),parts:P})}
+  return out.sort((a,b)=>b.x-a.x)}
+// win chance of the blue side: the teams' level (Team Predictor) + what every pick adds with its mates and against the rival's picks
+function dsProb(){const base=wpTeamProb(DS.me,DS.opp,DS.map),b=base==null?.5:base;if(!DS.d||!DS.map)return {p:b,base:b};
+  const I=dgIndex(DS.map),A=dgIds(I,dsSide('me')),E=dgIds(I,dsSide('bot'));return {p:dsSig(dsLogit(b)+dgBoard(I,A,E,dgTeam(I,DS.me),dgTeam(I,DS.opp))),base:b}}
+function dgBoard(I,A,E,T,O){let x=0;const one=(L,s,t,o)=>{L.forEach((b,i)=>{x+=s*DG.wS*dgSolo(I,b);for(let j=0;j<i;j++)x+=s*DG.wP*dgDuo(I,b,L[j]);if(t)x+=s*DG.wT*dgOwn(I,t,b);if(o)x+=s*DG.wT*dgAgainst(I,o,b)})};
+  one(A,1,T,O);one(E,-1,O,T);for(const a of A)for(const e of E)x+=DG.wP*dgVs(I,a,e);return x}
+// ---- the reasons, in words
+const dgPc=r=>`<em style="color:${kxCol(Math.round(100*r))}">${Math.round(100*r)}%</em>`;
+const dgDir=r=>{const p=Math.round(100*r);return p>50?'up':p<50?'dn':''};
+function dgSay(p,team,opp){const T={solo:'on its own',syn:'next to '+esc(p.b),vs:'against '+esc(p.b),team:'for this team',rival:'against this rival',uses:esc(p.b)+' with it'};
+  return `${dgPc(p.r)} ${T[p.k]}<i>${plural(p.n,'set')}, ${p.src}</i>`}
+// a signal is shown only when it has enough sets and its real win rate says the same as the calculation
+const dgOk=p=>!p.few&&p.n>=DG.see&&(p.g>0?p.r>.5:p.r<.5)&&Math.abs(p.g)>=.004;
+// with an open board: the free brawler that goes best with it, the one it beats most (bans) or the one that beats it most (picks)
+function dgMore(x,ban,s){const I=dgIndex(DS.map),used=dbUsed(''),find=(k,f,sg)=>{const A=dgLv(I,k);let best=null;for(let o=0;o<I.B;o++){if(o===x.id||used[mkey(I.N[o])]||!dgKnown(I,o))continue;const g=f(I,x.id,o)*sg;if(g<=.02||(best&&g<=best.g))continue;const z=dgSee(A,x.id*I.B+o,I);if(z.few||(z.r-.5)*sg<=0)continue;best={g,z,o}}return best};
+  // a partner only when the side has another box to fill, a worst rival only when the rival has
+  const P=ban||dbFree(s).length>1?find('duo',dgDuo,1):null,V=ban||dbFree(s==='b'?'r':'b').length?find('vs',dgVs,ban?1:-1):null,out=[];
+  if(P)out.push({t:`${dgPc(P.z.r)} best with ${esc(I.N[P.o])}<i>${plural(P.z.n,'set')}, ${P.z.src}</i>`,c:'up'});
+  if(V)out.push({t:`${dgPc(V.z.r)} ${ban?'best':'worst'} against ${esc(I.N[V.o])}<i>${plural(V.z.n,'set')}, ${V.z.src}</i>`,c:ban?'up':'dn'});return out}
+// up to n lines: first the brawler itself, then what helps most on this board, and one warning when something clearly speaks against it
+function dgWhy(x,team,opp,n){const s=x.parts.find(p=>p.k==='solo'),rest=x.parts.filter(p=>p!==s&&dgOk(p)),good=rest.filter(p=>p.g>0).sort((a,b)=>b.g-a.g),bad=rest.filter(p=>p.g<0).sort((a,b)=>a.g-b.g)[0],out=[];
+  const top=good.slice(0,bad?n-2:n-1);out.push(...top.map(p=>({p,t:dgSay(p,team,opp),c:'up'})));
+  if(s&&s.n)out.push({p:s,t:dgSay(s,team,opp),c:dgDir(s.r)});if(bad)out.push({p:bad,t:dgSay(bad,team,opp),c:'dn'});return out.slice(0,n)}
+// the reason that weighs most: of a pick on its own, or of an option against the pick made (review and analysis at the end)
+function dsWhy(x,vs,team,opp){const V={};if(vs)for(const p of vs.parts)V[p.k+p.b]=p.g;
+  const o=x.parts.filter(p=>!p.few&&p.n>=DG.see&&p.r>.5).map(p=>({p,g:p.g-(V[p.k+p.b]||0)})).filter(o=>o.g>0).sort((a,b)=>b.g-a.g)[0];return o?dgSay(o.p,team,opp).replace('<i>',' · ').replace('</i>',''):''}
+// ---- the options of each side (drawn by 36-draft-lista)
+// Single or Duos: until it is chosen by hand, duos when the next turn of the side has two boxes
+DS.sm={b:'',r:''};DS.sty={b:'',r:''};
+// the free boxes of a side (still open or pending), the nearest first
+function dbOpen(s){const d=DS.d,L=[];for(let n=1;n<=6;n++)if(dbSideOf(n)===s&&(!d.picks[n-1]||DS.pend.has('pick:'+n)))L.push(n);return L}
+const dbFree=s=>dbOpen(s).filter(n=>!DS.d.picks[n-1]);
+const DB_TY=['DAMAGE DEALER','TANK','MARKSMAN','THROWER','CONTROLLER','ASSASIN','SUPPORT'];
+// options of one side with what is on the board now (pending brawlers count as picked)
+function dgSide(s){const me=s==='b',team=dbTeam(s),opp=dbTeam(me?'r':'b'),d=DS.d;
+  if(DS.phase==='bans'){const own=d.bans[s].filter(Boolean).map(mkey);return {ban:true,team,opp,L:dsScores('ban',team,opp,[],[],Object.assign({},d,{bans:{b:[],r:[]}})).filter(x=>!own.includes(mkey(x.name)))}}
+  let F=dbFree(s);if(!F.length){const o=dbOpen(s);if(o.length){const n=o[o.length-1],keep=d.picks[n-1];d.picks[n-1]='';try{const S=dgSide(s);S.on=keep;return S}finally{d.picks[n-1]=keep}}
+    const I=dgIndex(DS.map),A=dgIds(I,dsSide(me?'me':'bot')),E=dgIds(I,dsSide(me?'bot':'me'));return {team,opp,F,I,L:A.map(b=>({name:I.N[b],id:b,parts:dgPick(I,b,A.filter(x=>x!==b),E,dgTeam(I,team),dgTeam(I,opp)).P}))}}
+  const I=dgIndex(DS.map),mine=dsSide(me?'me':'bot'),th=dsSide(me?'bot':'me'),L=dsScores('pick',team,opp,mine,th);
+  const X=(me?1:-1)*dsLogit(dsProb().p);for(const x of L)x.p=Math.round(100*dsSig(X+x.x));return {team,opp,F,I,L,X,ans:dgAnswers(I,s,mine,th)}}
+// the first n that have at least one real number in their favour: what is suggested can always be explained
+function dgFirst(L,n,ok){const R=[];for(const x of L){if(ok(x))R.push(x);if(R.length>=n)break}return R}
+function dgDuos(S,ty,N){const I=S.I,up=x=>dgWhy(x,S.team,S.opp,3).some(q=>q.c==='up'),L=dgFirst(S.L,ty?1e3:40,up),out=[];
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(ty&&typeOf(a.name)!==ty&&typeOf(b.name)!==ty)continue;const g=DG.wP*dgDuo(I,a.id,b.id);out.push({a,b,g,x:a.x+b.x+g})}
+  out.sort((p,q)=>q.x-p.x);const use={},R=[];  // the same brawler in at most 2 of the duos shown
+  for(const o of out){if((use[o.a.id]||0)>=2||(use[o.b.id]||0)>=2)continue;use[o.a.id]=(use[o.a.id]||0)+1;use[o.b.id]=(use[o.b.id]||0)+1;o.p=Math.round(100*dsSig(S.X+o.x));o.see=dgPart('syn',DG.wP,0,dgSee(dgLv(I,'duo'),o.a.id*I.B+o.b.id,I),'');o.see.g=o.g;R.push(o);if(R.length>=(N||6))break}
+  return R}
+// put one or two suggested brawlers in the open boxes of the side, as pending
+function dgPut(s,names){const slots=(DS.phase==='bans'?[0,1,2].map(i=>'ban:'+s+':'+i):(dbTurn()||{L:[]}).L.map(n=>'pick:'+n)).filter(dbEditable);
+  for(const n of names){const x=slots.find(z=>!dbVal(z))||(names.length===1?slots.filter(z=>DS.pend.has(z)).pop():null);if(!x||dbUsed(x)[mkey(n)])continue;dbPut(x,n);DS.pend.add(x)}
+  DS.cell='';drRender()}
+document.addEventListener('click',e=>{if(view!=='draft'||!e.target.closest)return;let b;
+  if(b=e.target.closest('[data-sgb]')){if(!b.disabled&&!b.getAttribute('aria-disabled'))dgTake(b.dataset.sgp,b.dataset.sgb.split('|'));return}
+  if(b=e.target.closest('[data-sgm]')){if(b.disabled)return;DS.sm[b.dataset.sgm[0]]=b.dataset.sgm[1];drRender();return}
+  if(b=e.target.closest('[data-sgty]')){const [s,t]=b.dataset.sgty.split('|');DS.sty[s]=DS.sty[s]===t?'':t;drRender()}});
+// ===== Draft: ideas from other draft pages (Hugo, 24 Dec 2026) =====
+// what the rival answers, what is usually picked now, what the comp is missing, real sets like this one, keys 1 to 8
+// the rival's likely next picks (same model as the bot), each with what it adds against the board as it is
+function dgAnswers(I,s,mine,th){const o=s==='b'?'r':'b';if(!dbFree(o).length)return [];const E=dgIds(I,th),A=dgIds(I,mine),T=dgTeam(I,dbTeam(o)),O=dgTeam(I,dbTeam(s));
+  return dsImit(dbTeam(o),DS.map,th,dbUsed('')).slice(0,12).map(x=>I.id[mkey(x.name)]).filter(b=>b!==undefined).map(b=>({b,x:dgPick(I,b,E,A,T,O).x}))}
+// among the likely answers, the one that hurts this option most, and the win chance after it
+function dgAnswer(S,ids,x){let best=null;for(const a of S.ans||[]){if(ids.includes(a.b))continue;let g=a.x;for(const i of ids)g+=DG.wP*dgVs(S.I,a.b,i);if(!best||g>best.g)best={b:a.b,g}}
+  return best?{name:S.I.N[best.b],p:Math.round(100*dsSig(S.X+x-best.g))}:null}
+// how many comps have it: this map when it has enough comps, else its mode, else all maps
+function dgBase(I){for(let l=2;l>=0;l--)if(I.L[l].t[0]>=40&&(l!==1||I.md))return {X:I.L[l],src:l===2?'this map':l===1?I.md:'all maps'};return {X:I.L[0],src:'all maps'}}
+// types the comp has not got although most teams play one, and types it has twice although few teams do
+function dgGaps(I,mine){const {X,src}=dgBase(I),t=X.t[0]||1,c={},out=[],pc=q=>Math.round(100*q/t);for(const b of mine)c[I.ty[b]]=(c[I.ty[b]]||0)+1;
+  if(mine.length)for(const y of DB_TY){const n=c[y]||0,k=kxTy(y).toLowerCase();if(!n&&pc(X.has[y]||0)>=50)out.push({t:`No ${k} yet: ${pc(X.has[y])}% of teams play one<i>${src}</i>`,v:pc(X.has[y])});
+    if(n>1&&pc(X.two[y]||0)<=10)out.push({t:`${n} ${k}s: only ${pc(X.two[y]||0)}% of teams play two<i>${src}</i>`,v:100})}
+  return out.sort((a,b)=>b.v-a.v).slice(0,2)}
+function dgFoot(s,S,turn){const me=s==='b',I=S.I,mine=dsSide(me?'me':'bot'),B=dgBase(I),used=dbUsed('');
+  const U=S.F.length?dsImit(S.team,DS.map,mine,used).slice(0,6):[],G=dgGaps(I,dgIds(I,mine));
+  const u=U.map(x=>{const b=I.id[mkey(x.name)];return {x,q:b===undefined?0:Math.round(100*B.X.solo[b*6]/(B.X.t[0]||1))}}).sort((a,b)=>b.q-a.q).map(({x,q})=>{return `<button type="button" class="sg-u" data-sgp="${s}" data-sgb="${esc(x.name)}"${turn?'':' disabled'} title="${esc(x.name)}: in ${q}% of comps, ${esc(B.src)}">${bimg(x.name,'')}<small>${q}%</small></button>`}).join('');
+  return `<div class="sg-f">${u?`<div><span class="db-sh">Usually picked now</span><div class="sg-us">${u}</div></div>`:''}<div><span class="db-sh">Comp</span><ul class="sg-c">${G.length?G.map(g=>`<li>${g.t}</li>`).join(''):`<li>${mine.length?'No common type missing':'No picks yet'}</li>`}</ul></div></div>`}
+// ---- real sets with the most of these picks on the same sides
+function dgLike(){const d=DS.d;if(!d||!DS.map)return null;const I=dgIndex(DS.map),A=dgIds(I,dsSide('me')),E=dgIds(I,dsSide('bot')),tot=A.length+E.length;if(tot<2)return null;
+  const L=[],c=(u,v)=>{let n=0;for(const x of u)if(v.includes(x))n++;return n};
+  for(const m of I.M){if(m.a.length!==3||m.b.length!==3)continue;const p=c(A,m.a)+c(E,m.b),q=c(A,m.b)+c(E,m.a),n=Math.max(p,q);if(n>=2)L.push({m,n,flip:q>p,w:(q>p?1-m.y:m.y)===1})}
+  if(!L.length)return {L:[],tot};const by=k=>L.filter(x=>x.n>=k);let k=tot;while(k>2&&by(k).length<5)k--;const G=by(k);
+  L.sort((a,b)=>b.n-a.n||b.m.lv-a.m.lv||String(b.m.m.d).localeCompare(String(a.m.m.d)));return {L:L.slice(0,6),tot,k,n:G.length,w:G.filter(x=>x.w).length,I,A,E}}
+const dgTm=t=>t?esc(String(t).replace(/^ext:/,'')):'Other team';
+function dgLikeHTML(){const R=dgLike();if(!R)return '';const I=R.I,E=esc;
+  const comp=(ids,on)=>`<span class="lk-c">${ids.map(b=>`<span class="${on.includes(b)?'on':''}">${bimg(I.N[b],'')}</span>`).join('')}</span>`;
+  const row=x=>{const m=x.m,u=x.flip?m.b:m.a,v=x.flip?m.a:m.b,tu=x.flip?m.Bt:m.A,tv=x.flip?m.A:m.Bt;
+    return `<div class="lk-r"><span class="lk-t ${x.w?'w':''}">${dgTm(tu)}</span>${comp(u,R.A)}<b class="${x.w?'w':'l'}">${x.w?'WON':'LOST'}</b>${comp(v,R.E)}<span class="lk-t e ${x.w?'':'w'}">${dgTm(tv)}</span><small>${E(m.m.m)}<br>${fmtDate(String(m.m.d).slice(0,10))}</small></div>`};
+  return `<div class="lk"><div class="sg-h"><b>Real sets like this draft</b>${R.n?`<small>With ${R.k} or more of these picks: ${plural(R.n,'set')}, the blue side won ${dgPc(R.w/R.n)}</small>`:''}</div>${R.L.length?`<div class="lk-g">${R.L.map(row).join('')}</div>`:'<p class="sg-0">No set has two of these picks on the same sides.</p>'}</div>`}
+// ---- every brawler of the box from best to worst: {rank by name, countered by the rival's picks}
+function dgRank(slot){const p=slot.split(':'),ban=p[0]==='ban',s=ban?p[1]:dbSideOf(+p[1]),me=s==='b',team=dbTeam(s),opp=dbTeam(me?'r':'b'),d=DS.d,keep=dbVal(slot),o={};dbPut(slot,'');
+  try{const L=ban?dsScores('ban',team,opp,[],[],Object.assign({},d,{bans:{b:[],r:[]}})):dsScores('pick',team,opp,dsSide(me?'me':'bot'),dsSide(me?'bot':'me'));
+    L.forEach((x,i)=>{const v=x.parts.filter(q=>q.k==='vs');o[mkey(x.name)]={i:i+1,bad:v.reduce((a,q)=>a+q.g,0)<0&&v.some(q=>q.g<0&&dgOk(q))}});return o}finally{dbPut(slot,keep)}}
+// ---- keys 1 to 8: the suggestion with that number of the side that is choosing
+const dgKeySide=()=>{if(!DS.d||DS.busy)return '';if(DS.phase==='bans')return ['b','r'].find(s=>dbManual(s)&&DS.d.bans[s].some(b=>!b))||'';const T=dbTurn();return T&&dbManual(T.s)?T.s:''};
+document.addEventListener('keydown',e=>{if(view!=='draft'||DS.tabv==='nb'||DS.cell||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!/^[1-8]$/.test(e.key))return;const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable],[role=dialog]'))return;
+  const s=dgKeySide();if(!s)return;const b=document.querySelectorAll('#drmain .dm-ls:not(.wait) .dm-rows .sg-o')[+e.key-1];if(b&&b.dataset.sgp===s&&!b.getAttribute('aria-disabled')){e.preventDefault();dgTake(s,b.dataset.sgb.split('|'))}});
+// ===== Draft: map in the centre, picks at the sides and ONE ranked list on the right (Hugo, 24 Dec 2026, sketch approved) =====
+// The list follows the side that has to choose; Blue / Red shows the other side at any time. A click on a row (or its number) confirms it at once,
+// a brawler chosen in the box itself stays pending, so the rival's list can be looked at before confirming it.
+DS.look='';DS.ch=false;
+const DM={R:[],why:'',last:'',p:null,A:{},n:null,from:null,bg:'',rows:8,still:window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false}};
+function dgLook(){if(DS.look)return DS.look;if(DS.phase==='bans')return dgKeySide()||'b';const T=dbTurn();if(T&&dbManual(T.s))return T.s;return dbOpen('b').length?'b':'r'}
+// our best next brawler after the option and the rival's answer
+function dgThen(S,ids,ans){const a=ans&&S.I.id[mkey(ans.name)];let best=null;for(const o of S.L){if(ids.includes(o.id)||o.id===a)continue;let x=o.x;for(const i of ids)x+=DG.wP*dgDuo(S.I,o.id,i);if(a!==undefined)x+=DG.wP*dgVs(S.I,o.id,a);if(!best||x>best.x)best={x,name:o.name}}return best&&best.name}
+// the options of a side: names, two reasons, answer, next and win chance. vs = how each of them does against the rival's picks (only with enough sets)
+function dgRows(s,S,duo,ty){const I=S.I,N=DM.rows,up=x=>dgWhy(x,S.team,S.opp,3).some(q=>q.c==='up'),wide=x=>{const W=dgWhy(x,S.team,S.opp,4);return W.length<4?W.concat(dgMore(x,!!S.ban,s)).slice(0,4):W};
+  const vs=P=>{const V={};for(const x of P)for(const p of x.parts)if(p.k==='vs'){const v=V[mkey(p.b)]||(V[mkey(p.b)]={g:0});if(dgOk(p)){v.g+=p.g;v.t=`${Math.round(100*p.r)}%`}}return V};
+  if(S.ban)return S.L.filter(x=>!ty||typeOf(x.name)===ty).slice(0,N).map(x=>{const u=x.parts.find(p=>p.k==='uses'),so=x.parts.find(p=>p.k==='solo'),W=(so&&so.n?[{t:dgSay(so,S.team,S.opp),c:dgDir(so.r)}]:[]).concat(dgMore(x,true,s));
+    return {names:[x.name],W,c:u||so,vs:{}}});
+  if(duo)return dgDuos(S,ty,N).map(o=>{const W=[o.see.few?{t:`<i>${o.see.n?'only '+plural(o.see.n,'set'):'no sets'} together yet</i>`,c:''}:{t:dgSay(o.see,S.team,S.opp).replace(' next to <i>',' together<i>'),c:dgDir(o.see.r)}],one=[o.a,o.b].map(x=>dgWhy(x,S.team,S.opp,3).filter(q=>q.c==='up').map(q=>({t:`<b>${esc(x.name)}</b> `+q.t,c:q.c})));
+      for(let i=0;i<2;i++)for(const L of one)if(L[i])W.push(L[i]);const ids=[o.a.id,o.b.id],an=dgAnswer(S,ids,o.x);
+      return {names:[o.a.name,o.b.name],W:(o.see.few&&W.length>2?W.slice(1).concat(W[0]):W).slice(0,4),p:o.p,an,th:S.F.length>2?dgThen(S,ids,an):'',vs:vs([o.a,o.b])}});
+  return dgFirst(S.L.filter(x=>!ty||typeOf(x.name)===ty),N,up).map(x=>{const an=dgAnswer(S,[x.id],x.x);return {names:[x.name],on:x.name===S.on,W:wide(x),p:x.p,an,th:S.F.length>1?dgThen(S,[x.id],an):'',vs:vs([x])}})}
+const dgLi=L=>`<ul>${L.map(o=>`<li class="${o.c||''}"><span>${o.t}</span></li>`).join('')}</ul>`;
+const dgWhyHTML=r=>r?`<div class="dm-wi">${r.names.map(n=>bimg(n,'')).join('')}</div><div class="dm-wt"><b>${r.names.map(esc).join(' + ')}</b>${dgLi(r.W)}</div>`:'';
+function dgListHTML(){
+  if(DS.busy&&DM.last)return DM.last.replace('class="dm-ls','class="wait dm-ls'); // the bot is choosing: the list changes once, when it has finished
+  const s=dgLook(),S=dgSide(s),ty=DS.sty[s],who=esc(dbName(s)),T=dbTurn(),turn=S.ban?dbManual(s)&&dgKeySide()===s:!!T&&T.s===s&&dbManual(s),fin=!S.ban&&!S.F.length;
+  const two=!S.ban&&S.F.length>=2,duo=two&&(DS.sm[s]||(S.F[1]===S.F[0]+1?'2':'1'))==='2';
+  const R=DM.R=fin?S.L.map(x=>({names:[x.name],W:dgWhy(x,S.team,S.opp,4),vs:{}})):dgRows(s,S,duo,ty),th=R.some(r=>r.th),an=R.some(r=>r.an),live=turn&&(!duo||T.L.length>=2);
+  const cols=S.ban?[...(S.opp?['They play','They win']:['Sets','Win'])]:fin?[]:[...(an?['Answer']:[]),...(th?['Then']:[]),'Win'];
+  const ttl=S.ban?`${who}: bans`:fin?`${who}: its picks and why`:`${who}: ${duo?'picks '+S.F.slice(0,2).join(' and '):'pick '+S.F[0]}`;
+  const row=(r,i)=>`<button type="button" class="sg-o${r.names.length>1?' two':''}${r.on?' on':''}" data-i="${i}" data-sgp="${s}" data-sgb="${esc(r.names.join('|'))}"${live&&!fin?'':' aria-disabled="true"'}><span class="sg-n">${i+1}</span><span class="sg-w"><span class="sg-i">${r.names.map(n=>bimg(n,'')).join('')}</span><span class="sg-t"><b>${r.names.map(esc).join(' + ')}</b>${dgLi(r.W.slice(0,2))}</span></span>${
+    S.ban?`<span class="sg-k"><b>${r.c?plural(r.c.n,'set'):'–'}</b></span><span class="sg-k"><b class="p">${r.c&&r.c.n?dgPc(r.c.r):'–'}</b></span>`:fin?'':`${an?`<span class="sg-k">${r.an?`${bimg(r.an.name,'')}<small>${dgPc(r.an.p/100)}</small>`:''}</span>`:''}${th?`<span class="sg-k">${r.th?bimg(r.th,''):''}</span>`:''}<span class="sg-k"><b class="p">${dgPc(r.p/100)}</b><i class="dm-b"><u style="width:${r.p}%"></u></i></span>`}</button>`;
+  return DM.last=`<div class="dm-ls ${s}" data-key="${esc([s,DS.phase,duo,ty,R.map(r=>r.names.join()).join('|')].join('/'))}" style="--dmc:34px minmax(0,1fr)${cols.map(()=>' 86px').join('')}">
+    <div class="sg-h"><b>${ttl}</b><span class="db-seg"><button type="button" data-dmlook="b" aria-pressed="${s==='b'}">Blue</button><button type="button" data-dmlook="r" aria-pressed="${s==='r'}">Red</button></span><span class="db-seg"><button type="button" data-sgm="${s}1" aria-pressed="${!duo}">Single</button><button type="button" data-sgm="${s}2" aria-pressed="${duo}"${two?'':' disabled'}>Duos</button></span></div>
+    <div class="db-ty"><button type="button" class="${ty?'':'on'}" data-sgty="${s}|">All</button>${DB_TY.map(t=>`<button type="button" class="${ty===t?'on':''}" data-sgty="${s}|${t}">${esc(kxTy(t))}</button>`).join('')}</div>
+    <div class="dm-hd"><span>#</span><span>${S.ban?'Ban':duo?'Duo':'Pick'}</span>${cols.map(c=>`<span>${c}</span>`).join('')}</div>
+    <div class="dm-rows">${R.map(row).join('')||'<p class="sg-0">No brawler of this type with enough sets.</p>'}</div></div>`}
+// ---- the strip under the board: every reason of the row under the mouse + what is usually picked now + what the comp is missing
+function dgStrip(){const s=dgLook(),S=dgSide(s);return `<div class="dm-ft"><div class="dm-why">${dgWhyHTML(DM.R[0])}</div>${S.ban?'':dgFoot(s,S,(T=>!!T&&T.s===s&&dbManual(s))(dbTurn()))}</div>`}
+// ---- win chance and how it moved with every turn
+function dgWinHTML(){const d=DS.d,P=dsProb(),pa=Math.round(100*P.p),X=k=>20+k*160,Y=p=>32-(Math.max(.2,Math.min(.8,p))-.5)*90;let k=0;while(k<6&&d.picks[k])k++;
+  const L=[[0,P.base]];for(const n of [1,3,5,6])if(n<=k)L.push([n,nbChanceAt(n)]);if(L[L.length-1][0]<k)L.push([k,P.p]);
+  return `<div class="dm-win" title="Teams' results on this map and what each side's picks add"><b class="b"><span data-dmpa>${pa}</span>%</b><svg viewBox="0 0 1000 64" preserveAspectRatio="none" aria-hidden="true"><path class="mid" d="M20 32H980"/><polyline points="${L.map(([n,p])=>X(n)+','+Y(p).toFixed(1)).join(' ')}"/></svg><span class="dm-dots">${L.map(([n,p],i)=>`<i class="${!i?'':p>=L[i-1][1]?'b':'r'}" style="left:${X(n)/10}%;top:${(Y(p)/.64).toFixed(1)}%" title="${i?'After pick '+n:'Before the draft'}: ${Math.round(100*p)}%"></i>`).join('')}</span><b class="r"><span data-dmpb>${100-pa}</span>%</b></div>`}
+// ---- the end of the draft, in the place of the list
+function dgDuels(){const I=dgIndex(DS.map),A=dgIds(I,dsSide('me')),E=dgIds(I,dsSide('bot'));if(A.length!==3||E.length!==3)return [];const c=(a,e)=>{const see=dgSee(dgLv(I,'vs'),a*I.B+e,I),p=dsSig(dgSolo(I,a)-dgSolo(I,e)+dgVs(I,a,e));return {a:I.N[a],e:I.N[e],p,see,v:Math.abs(p-.5)}};
+  let best=null;for(const o of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){const L=A.map((a,i)=>c(a,E[o[i]])),v=L.reduce((s,x)=>s+x.v,0);if(!best||v>best.v)best={v,L}}return best.L.sort((x,y)=>y.v-x.v)}
+// what each thing moved, in points of the blue side's win chance
+function dgDecided(){const I=dgIndex(DS.map),A=dgIds(I,dsSide('me')),E=dgIds(I,dsSide('bot')),P=dsProb(),T=dgTeam(I,DS.me),O=dgTeam(I,DS.opp),t=dsLogit(P.p),G={solo:0,syn:0,vs:0,own:0};
+  const one=(L,s,t,o)=>L.forEach((b,i)=>{G.solo+=s*DG.wS*dgSolo(I,b);for(let j=0;j<i;j++)G.syn+=s*DG.wP*dgDuo(I,b,L[j]);if(t)G.own+=s*DG.wT*dgOwn(I,t,b);if(o)G.own+=s*DG.wT*dgAgainst(I,o,b)});one(A,1,T,O);one(E,-1,O,T);for(const a of A)for(const e of E)G.vs+=DG.wP*dgVs(I,a,e);
+  const pt=g=>Math.round(1000*(dsSig(t)-dsSig(t-g)))/10;return [['Level of the teams',pt(dsLogit(P.base))],['Brawlers on this map',pt(G.solo)],['Against each other',pt(G.vs)],['Playing together',pt(G.syn)],['Results of these teams with them',pt(G.own)]]}
+function dgEndHTML(){const P=dsProb(),pa=Math.round(100*P.p),D=dgDuels(),F=dgDecided(),mx=Math.max(5,...F.map(x=>Math.abs(x[1])));
+  return `<div class="dm-ls end" data-key="end"><div class="sg-h"><b>Draft finished</b></div>
+    <div class="dm-e dm-big"><b class="b"><span data-dmpa>${pa}</span>%</b><span>${pa===50?'Even':`<b>${esc(dbName(pa>50?'b':'r'))}</b> ahead`}<small>${Math.round(100*P.base)}% before the draft</small></span><b class="r"><span data-dmpb>${100-pa}</span>%</b></div>
+    <h4 class="dm-e">Key duels</h4>${D.map(x=>{const p=Math.round(100*x.p);return `<div class="dm-e dm-du">${bimg(x.a,'')}<b class="b">${p}%</b><div><span class="dm-tr"><u style="width:${p}%"></u></span><small>${x.see.n?plural(x.see.n,'set')+', '+x.see.src:'no sets between them yet'}</small></div><b class="r">${100-p}%</b>${bimg(x.e,'')}</div>`}).join('')}
+    <h4 class="dm-e">What moved the win chance</h4>${F.map(([l,v])=>`<div class="dm-e dm-fa"><span>${l}</span><span class="dm-tr c"><u class="${v<0?'r':'b'}" style="width:${50*Math.abs(v)/mx}%"></u></span><b class="${v<0?'r':v>0?'b':''}">${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(1)}</b></div>`).join('')}
+    <div class="dm-e">${dsReviewSum()}</div></div>`}
+// ---- choosing the map: every map of the rotation by mode; the chosen one grows into the board
+function dgMapsHTML(){const L=(MODELIST||[]).filter(x=>x[1].length),rot=new Set(L.flatMap(x=>x[1])),old=dsMaps().filter(m=>!rot.has(m)&&!isFunMap(m));
+  const card=m=>`<button type="button" class="dm-mc${m===DS.map?' on':''}" data-dmmap="${esc(m)}">${mimg(m,'')}<span>${esc(m)}</span></button>`;
+  return `<div class="dm-ch" style="--n:${L.length||1}">${L.map(([md,ms])=>`<div class="dm-mo"><h3>${IMGS['mode'+mkey(md)]?`<img src="${IMGS['mode'+mkey(md)]}" alt="">`:''}${esc(md)}</h3>${ms.map(card).join('')}</div>`).join('')}</div>${old.length?`<div class="dm-mo old"><h3>Out of rotation</h3><div>${old.map(card).join('')}</div></div>`:''}`}
+// ---- put an option in the boxes of the side and confirm it
+function dgTake(s,names){if(dgKeySide()!==s)return;const slots=(DS.phase==='bans'?[0,1,2].map(i=>'ban:'+s+':'+i):(dbTurn()||{L:[]}).L.map(n=>'pick:'+n)).filter(dbEditable);if(names.length>slots.length)return;
+  dbSnap();if(names.length>1||slots.every(dbVal))for(const z of slots.slice(names.length>1?0:-1)){dbPut(z,'');DS.pend.delete(z)}
+  const put=[];for(const n of names){const x=slots.find(z=>!dbVal(z));if(!x||dbUsed(x)[mkey(n)])continue;dbPut(x,n);DS.pend.add(x);put.push(x)}
+  if(put.length)dbOk(put,true);else{DS.hist.pop();drRender()}}
+document.addEventListener('click',e=>{if(view!=='draft'||!e.target.closest)return;let b;
+  if(b=e.target.closest('[data-dmlook]')){DS.look=b.dataset.dmlook;drRender();return}
+  if(e.target.closest('[data-dmch]')){DS.ch=!DS.ch;DS.cell='';drRender();return}
+  if(b=e.target.closest('[data-dmmap]')){const m=b.dataset.dmmap,r=b.getBoundingClientRect(),same=m===DS.map&&DS.d;DM.from=[r.left,r.top,r.width,r.height];DS.ch=false;DS.cell='';if(!same){DS.map=m;if(DS.d)DS.d.map=m;dsSave();dbSet()}else drRender()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='draft'&&DS.ch&&DS.d){DS.ch=false;drRender()}});
+// ---- the row under the mouse: its reasons, a preview in its box and the rival's picks it beats (green) or loses to (red)
+function dgHover(b){document.querySelectorAll('#drmain .dm-gh').forEach(x=>x.remove());document.querySelectorAll('#drmain [data-dmvs]').forEach(x=>x.removeAttribute('data-dmvs'));document.querySelectorAll('#drmain .sg-o.hv').forEach(x=>x.classList.remove('hv'));if(!b)return;
+  const r=DM.R[+b.dataset.i],w=document.querySelector('#drmain .dm-why'),s=b.dataset.sgp;if(!r)return;b.classList.add('hv');if(w)w.innerHTML=dgWhyHTML(r);
+  if(DS.phase==='picks')DS.d.picks.forEach((n,i)=>{const v=n&&r.vs[mkey(n)],c=v&&v.g&&document.querySelector(`#drmain [data-slot="pick:${i+1}"]`);if(c&&dbSideOf(i+1)!==s){c.dataset.dmvs=v.g>0?'w':'l'}});
+  if(b.getAttribute('aria-disabled'))return;const L=(DS.phase==='bans'?[0,1,2].map(i=>'ban:'+s+':'+i):dbTurn().L.map(n=>'pick:'+n)).filter(z=>!dbVal(z));
+  r.names.forEach((n,i)=>{const c=L[i]&&document.querySelector(`#drmain [data-slot="${L[i]}"]`);if(c)c.insertAdjacentHTML('beforeend',`<span class="dm-gh">${bimg(n,'')}</span>`)})}
+for(const t of ['mouseover','focusin'])document.addEventListener(t,e=>{if(view!=='draft'||!e.target.closest)return;const b=e.target.closest('#drmain .dm-rows .sg-o');if(b){if(!b.classList.contains('hv')&&!b.closest('.wait'))dgHover(b)}else if(t==='mouseover'&&document.querySelector('#drmain .sg-o.hv'))dgHover(null)});
+// ===== effects: short (under half a second), only when something really changed, and none with "reduce motion" on =====
+// Every draw writes the board again, so an effect is kept by name with its start time and goes on where it was after a new draw.
+function dmAdd(k,sel,kf,dur,delay,fill){DM.A[k]={sel,kf,dur,delay:delay||0,fill:fill||'backwards',t:performance.now()}}
+function dmPlay(){const now=performance.now();for(const k in DM.A){const a=DM.A[k],el=now-a.t;if(el>=a.dur+a.delay){delete DM.A[k];continue}const x=document.querySelector(a.sel);if(x)x.animate(a.kf,{duration:a.dur,delay:a.delay-el,easing:'cubic-bezier(.2,.75,.25,1)',fill:a.fill})}}
+function dmCount(){const n=DM.n;if(!n)return;const k=Math.min(1,(performance.now()-n.t)/420),v=Math.round(n.a+(n.b-n.a)*(1-Math.pow(1-k,3)));document.querySelectorAll('#drmain [data-dmpa]').forEach(x=>{x.textContent=v});document.querySelectorAll('#drmain [data-dmpb]').forEach(x=>{x.textContent=100-v});
+  if(k<1)requestAnimationFrame(()=>{if(DM.n===n)dmCount()});else DM.n=null}
+function dmFx(){const el=$('drmain');if(!el)return;const on=!!DS.d&&!DS.ch&&DS.tabv!=='nb'&&!!el.querySelector('.db-board'),o=DM.p;
+  // the page takes the colours of the map
+  let bg=document.getElementById('dmbg');if(!bg){bg=document.createElement('div');bg.id='dmbg';el.parentElement.prepend(bg)}const u=on?mapU(DS.map)||'':'',nw=u!==DM.bg;
+  if(nw){DM.bg=u;bg.innerHTML=u?`<img src="${u}" alt="">`:''}
+  if(DM.still.matches){DM.p=null;DM.from=null;return}
+  if(nw&&u)bg.firstChild.animate([{opacity:0,transform:'scale(1.25)'},{opacity:1,transform:'scale(1)'}],{duration:480,easing:'ease-out'});
+  if(!on){DM.p=null;DM.A={};DM.n=null;if(o||!DM.chOn)el.querySelectorAll('.dm-mo').forEach((x,i)=>x.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:240,delay:i*30,easing:'ease-out',fill:'backwards'}));DM.chOn=true;DM.from=null;return}
+  DM.chOn=false;const d=DS.d,V={};d.picks.forEach((b,i)=>{if(b&&!DS.pend.has('pick:'+(i+1)))V['pick:'+(i+1)]=b});for(const s of ['b','r'])if(!(s==='r'&&DS.ctl==='bot'&&DS.phase==='bans'))d.bans[s].forEach((b,i)=>{if(b&&!DS.pend.has('ban:'+s+':'+i))V['ban:'+s+':'+i]=b});
+  const T=dbTurn(),ls=el.querySelector('.dm-ls'),c={d,V,pa:Math.round(100*dsProb().p),turn:DS.phase==='bans'?dgKeySide():T?T.s:'',key:ls?ls.dataset.key:'',end:DS.phase==='done'},fresh=!o||o.d.map!==d.map;
+  if(DM.from){const q=el.querySelector('.db-mid .db-mi'),r=q&&q.getBoundingClientRect(),f=DM.from;DM.from=null;if(r&&r.width){dmAdd('map','#drmain .db-mid .db-mi',[{transformOrigin:'0 0',transform:`translate(${f[0]-r.left}px,${f[1]-r.top}px) scale(${f[2]/r.width},${f[3]/r.height})`},{transformOrigin:'0 0',transform:'none'}],440);
+      dmAdd('sb','#drmain .db-side.b',[{opacity:0,transform:'translateX(50px)'},{opacity:1,transform:'none'}],300,120);dmAdd('sr','#drmain .db-side.r',[{opacity:0,transform:'translateX(-50px)'},{opacity:1,transform:'none'}],300,120)}}
+  const add=o?Object.keys(V).filter(k=>o.V[k]!==V[k]):[];
+  if(o&&!fresh)add.forEach((k,i)=>{const s=`#drmain [data-slot="${k}"]`,b=k[0]==='p'?dbSideOf(+k.slice(5))==='b':k[4]==='b',w=Math.min(i*70,140);dmAdd('i'+k,s+' img',[{opacity:0,filter:'blur(12px)',transform:'scale(1.35)'},{opacity:1,filter:'blur(0)',transform:'scale(1)'}],300,w);
+    dmAdd('f'+k,s+' .dm-fl',[{opacity:.6},{opacity:0}],300,w,'none');if(k[0]==='b')dmAdd('x'+k,s+' .dm-x',[{transform:'rotate(-45deg) scaleX(0)'},{transform:'rotate(-45deg) scaleX(1)'}],180,w+110)});
+  if(o&&!fresh&&o.pa!==c.pa){DM.n={a:o.pa,b:c.pa,t:performance.now()};dmAdd('ln','#drmain .dm-dots i:last-child',[{opacity:0,scale:2.4},{opacity:1,scale:1}],260,160)}
+  if(c.turn&&(!o||o.turn!==c.turn))dmAdd('tn',`#drmain .db-side.${c.turn} .dm-sw`,[{opacity:.9,transform:'translateY(-100%)'},{opacity:0,transform:'translateY(100%)'}],460);
+  if(c.end&&o&&!o.end){el.querySelectorAll('.dm-e').forEach((x,i)=>{x.dataset.e=i;x.animate([{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],{duration:220,delay:60+i*22,easing:'ease-out',fill:'backwards'})});el.querySelectorAll('.dm-ls .dm-tr u').forEach((x,i)=>x.animate([{width:0},{}],{duration:260,delay:160+i*22,easing:'ease-out',fill:'backwards'}))}
+  else if(!c.end&&o&&o.key!==c.key||!o)for(let i=1;i<=DM.rows;i++)dmAdd('w'+i,`#drmain .dm-rows .sg-o:nth-child(${i})`,[{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],190,(DM.A.map?140:0)+(i-1)*22);
+  DM.p=c;dmPlay();dmCount()}
 })();
 </script>
 
@@ -16047,7 +16247,9 @@ html body .tw-scale:not(#_):not(#__) #tc-tw .wr-bx h4{margin:0!important}
       {opt:1,el:()=>$v('#h2hpanel'),t:'Head to head',d:'Every set between the two teams in the period, with players, bans and brawlers.'}],
     'Draft':[
       {el:()=>$v('#draftview .db-bar'),t:'One board',d:'Blue is your side. Red is played by the <b>Bot</b> (Easy, Normal or Hard) or by you (<b>Me</b>) to follow a real draft. Choose the teams, the map and who picks first here.'},
-      {el:()=>$v('#draftview .db-board')||$v('#draftview .db-empty'),t:'Choose in the box',d:'Click a ban or pick box: the best options for it appear there, with a search and every brawler. <b>✓</b> confirms it, <b>✕</b> removes it. A finished draft ends with a review of the picks and an analysis: what changed the win chance and what to learn.'},
+      {el:()=>$v('#draftview .db-board')||$v('#draftview .db-empty'),t:'The board',d:'Your picks are on the left, the rival\'s on the right, and the line above shows how the win chance moved with every turn. Click a box to search among every brawler, from best to worst for that box (red border: their picks beat it): it waits there until <b>✓</b>. Both sides can ban the same one. A finished draft ends with a review of the picks and an analysis: what changed the win chance and what to learn.'},
+      {opt:1,el:()=>$v('#draftview .dm-ls'),t:'Suggestions',d:'The best bans, then the best picks for the side that chooses; <b>Blue</b> and <b>Red</b> show the other side. <b>Single</b> or <b>Duos</b>, by type. Each one says why, with its sets and where they come from, the answer of the rival that hurts most and what would go next. Click one, or press <b>1</b> to <b>8</b>, to choose it; ↶ takes it back. With the mouse over it, the rival\'s picks it beats turn green and the ones that beat it turn red.'},
+      {opt:1,el:()=>$v('#draftview .lk'),t:'Real sets like this draft',d:'Sets already played with the most of these picks on the same sides, and who won them.'},
       {el:()=>$v('#draftview .nb-tabs'),t:'Notebook',d:'<b>Save to notebook</b> keeps a finished draft with its analysis, your note and a tag. The Notebook lists them by map and rival, opens them again on the board and makes a PDF of one or all.'}],
     'Rosters':[
       {el:()=>$v('#detail .rsb-kp'),t:'Four lists',d:'<b>Trios playing</b>, <b>New trios</b>, <b>Roster changes</b> and <b>Players discovered</b>. Click a box to see its list.'},
@@ -19245,69 +19447,38 @@ html body .db-dd i,html body .db-map i{font-style:normal;font-size:10px;color:#a
 html body .db-map{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #2c2a3a;background:#13121b;color:#e5e3f0;font:inherit;cursor:pointer;margin-left:6px}
 html body .db-map img{width:18px;height:18px}html body .db-map b{white-space:nowrap}
 html body .db-map small{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8;font-weight:600}
-html body .db-map.big{height:44px;font-size:16px;padding:0 18px}
-html body .db-l{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#77738a;font-weight:700;margin-left:6px}
+html body .db-l{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8f8ba0;font-weight:700;margin-left:6px}
 html body .db-seg{display:inline-flex;border:1px solid #2c2a3a;height:30px}
 html body .db-seg button{background:none;border:0;color:#a8a4c8;font:inherit;font-size:12px;font-weight:600;padding:0 9px;cursor:pointer}
 html body .db-seg button[aria-pressed="true"]{background:#a855f7;color:#fff}
 html body .db-steps{flex:1;display:flex;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;letter-spacing:.06em;min-width:0}
-html body .db-steps span{padding:4px 6px;color:#5d5a70;white-space:nowrap}html body .db-steps span.dn{color:#a8a4c8}html body .db-steps span.on{background:#a855f7;color:#fff}
+html body .db-steps span{padding:4px 6px;color:#8f8ba0;white-space:nowrap}html body .db-steps span.dn{color:#e5e3f0}html body .db-steps span.on{background:#a855f7;color:#fff}
 html body .db-bar .btn{height:30px;padding:0 10px}html body .db-ic{font-size:15px}
-html body .db-empty{padding:60px 0;text-align:center}
 html body .db-wrap{position:relative;margin-top:10px}
 html body .db-wrap.pop{padding-bottom:var(--dbpad,0px)}
-html body .db-board{display:grid;grid-template-columns:1fr 250px 1fr;gap:10px;align-items:start}
-html body .db-side{display:grid;gap:8px;padding:10px;border:1px solid #24222f;min-width:0}
-html body .db-side.b{grid-template-columns:78px repeat(3,minmax(0,1fr));background:linear-gradient(180deg,#38bdf81c,transparent 70%);border-color:#38bdf855}
-html body .db-side.r{grid-template-columns:repeat(3,minmax(0,1fr)) 78px;background:linear-gradient(180deg,#ff4d5e1c,transparent 70%);border-color:#ff4d5e55}
-html body .db-bans{display:flex;flex-direction:column;gap:8px}
-html body .db-c{position:relative;border:1px dashed #3a3650;background:#13121b88;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#5d5a70;min-width:0}
+html body .db-c{position:relative;border:1px dashed #3a3650;background:rgba(255,255,255,.03);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#5d5a70;min-width:0}
 html body .db-c.db-ed{cursor:pointer;color:#a8a4c8}html body .db-c.db-ed:hover,html body .db-c.db-ed:focus-visible,html body .db-c.db-op{border:2px solid #a855f7;outline:0}
-html body .db-c.db-ban{height:82px}html body .db-c.db-ban>span{font-size:22px;font-weight:700;line-height:1}html body .db-c.db-ban>small{font-size:9.5px;letter-spacing:.08em;margin-top:4px}
-html body .db-c.db-ban.db-f{border:1px solid #7f1d1d;overflow:hidden}html body .db-c.db-ban.db-f img{width:60px;height:60px;filter:grayscale(.45) brightness(.85)}
-html body .db-c.db-ban.db-f::after{content:'';position:absolute;left:10px;right:10px;top:50%;height:3px;background:#ef4444;transform:rotate(-45deg);pointer-events:none}
-html body .db-c.db-pick{min-height:276px;padding:30px 8px 12px;justify-content:flex-start;text-align:center}
 html body .db-c.db-pick.db-sb{border-top:3px solid #38bdf8}html body .db-c.db-pick.db-sr{border-top:3px solid #ff4d5e}
 html body .db-c.db-pick.db-f{border-style:solid;border-color:#2c2a3a;background:#13121b}html body .db-c.db-pick.db-f.db-sb{border-top-color:#38bdf8}html body .db-c.db-pick.db-f.db-sr{border-top-color:#ff4d5e}
 html body .db-c.db-pick.db-cur:not(.db-ed){border-color:#a855f766}
 html body .db-n{position:absolute;top:7px;left:9px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#a8a4c8}
-html body .db-plus{font-size:30px;line-height:1;margin-top:70px;color:#c084fc}html body .db-cl{font-size:11px;font-weight:700;letter-spacing:.08em;margin-top:8px;color:#c084fc}
-html body .db-cl.bot{margin-top:100px;color:#a8a4c8}
-html body .db-im{width:min(120px,100%);aspect-ratio:1}html body .db-im img{width:100%;height:100%;object-fit:contain;display:block}
-html body .db-c.db-pick b{display:block;margin-top:8px;font-size:15px;color:#e5e3f0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html body .db-c.db-pick small{display:block;margin-top:5px;font-size:12px;color:#a8a4c8;line-height:1.35}html body .db-c.db-pick small em{font-style:normal;font-weight:700}
-html body .db-c.db-pick small.db-us{margin-top:2px;font-size:11px;color:#77738a}
 html body .db-c.db-pe{border:2px solid #4ade80!important;cursor:pointer}
 html body .db-ok,html body .db-no{position:absolute;top:4px;z-index:1;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:#0d0c12;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 html body .db-ok{right:4px;color:#4ade80;border:1px solid #4ade8077}html body .db-no{right:34px;color:#f87171;border:1px solid #f8717177}
 html body .db-ok:hover{background:#4ade80;color:#0d0c12}html body .db-no:hover{background:#f87171;color:#0d0c12}
 html body .db-c.db-ban .db-ok,html body .db-c.db-ban .db-no{top:2px;width:22px;height:22px;font-size:12px}html body .db-c.db-ban .db-ok{right:2px}html body .db-c.db-ban .db-no{right:26px}
-html body .db-mid{border:1px solid #24222f;background:#13121b;display:flex;flex-direction:column;min-width:0}
-html body .db-mid img.db-mi{width:100%;height:190px;object-fit:cover;display:block}
-html body .db-mn{display:flex;align-items:center;gap:6px;padding:8px 10px 0}html body .db-mn img{width:18px;height:18px}html body .db-mn b{font-size:15px;color:#e5e3f0}
-html body .db-wp{padding:6px 10px}html body .db-pp{display:flex;justify-content:space-between;font-weight:700;font-size:22px}
-html body .db-pp .b{color:#38bdf8}html body .db-pp .r{color:#ff4d5e}
-html body .db-pb{display:flex;height:8px;margin-top:4px}html body .db-pb i:first-child{background:#38bdf8}html body .db-pb i:last-child{flex:1;background:#ff4d5e}
-html body .db-wp small{display:block;font-size:11px;color:#77738a;margin-top:6px}
-html body .db-msg{padding:4px 10px 10px;font-size:12.5px;color:#e5e3f0;font-weight:600}html body .db-msg .btn{margin-top:6px;height:28px}
 html body .db-pop{position:absolute;z-index:40;width:560px;max-width:100%;background:#121119;border:1px solid #4a4760;box-shadow:0 18px 40px rgba(0,0,0,.6);padding:12px}
 html body .db-ph{display:flex;align-items:center;gap:8px}html body .db-ph b{white-space:nowrap;color:#e5e3f0}html body .db-ph .dr-input{flex:1;min-width:100px}
 html body .db-sh{display:block;margin:12px 0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8;font-weight:700}
-html body .db-sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-html body .db-so{display:flex;gap:8px;align-items:center;text-align:left;padding:6px;background:#17161f;border:1px solid #2c2a3a;color:#e5e3f0;font:inherit;cursor:pointer;min-width:0}
-html body .db-so:hover,html body .db-so.on{border-color:#a855f7}html body .db-so.top{border-color:#a855f799}
-html body .db-so img{width:42px;height:42px;flex:none}html body .db-so span{min-width:0}html body .db-so b{display:block;font-size:13px}
-html body .db-so small{display:block;font-size:11px;color:#a8a4c8;line-height:1.3;overflow:hidden;text-overflow:ellipsis}html body .db-so small em{font-style:normal;font-weight:700}
-html body .db-ans{display:flex;align-items:center;gap:6px;flex-wrap:wrap}html body .db-ans .db-sh{width:100%;margin-bottom:2px}html body .db-ans img{width:34px;height:34px;border:1px solid #ff4d5e55}
 html body .db-ty{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
 html body .db-ty button{background:none;border:1px solid #2c2a3a;color:#a8a4c8;font:inherit;font-size:11px;padding:3px 8px;cursor:pointer}html body .db-ty button.on{border-color:#a855f7;color:#e5e3f0}
-html body .db-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px;margin-top:8px;max-height:260px;overflow:auto}
+html body .db-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px;margin-top:8px;max-height:420px;overflow:auto}
 html body .db-b{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px;background:#17161f;border:1px solid #24222f;color:#a8a4c8;font:inherit;font-size:9px;cursor:pointer;min-width:0}
 html body .db-b img{width:40px;height:40px}html body .db-b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html body .db-b:hover,html body .db-b.on{border-color:#a855f7;color:#e5e3f0}html body .db-b:disabled{opacity:.25;cursor:not-allowed}html body .db-b[hidden]{display:none}
 html body .db-rv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 html body .db .kx-prep,html body .db .kx-plan{margin-top:10px}
-@media (max-width:1100px){html body .db-board{grid-template-columns:1fr}html body .db-mid{order:-1}html body .db-rv{grid-template-columns:1fr}html body .db-steps{order:9;flex-basis:100%}}
+@media (max-width:1100px){html body .db-rv{grid-template-columns:1fr}html body .db-steps{order:9;flex-basis:100%}}
 </style><style id="maintrio">/* main trio against other lineups: Team Stats summary and Next match */
 .kx-mtr{display:grid;gap:3px;margin-top:8px;border-top:1px solid #24222f;padding-top:8px}
 .kx-mtr>*{display:grid;grid-template-columns:1fr 44px 58px;gap:8px;align-items:baseline;font:inherit;font-size:13px;color:#cfcbe0;background:none;border:0;padding:0;text-align:left;border-radius:0!important}
@@ -19571,4 +19742,92 @@ html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sq i.fun{
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sq i.fun.v{box-shadow:inset 0 0 0 1.5px #4ade80}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .mse .msx-m .msx-sq i.fun.d{box-shadow:inset 0 0 0 1.5px #f87171}
 html body #detail:not(#_a):not(#_b):not(#_c):not(#_d) .msf .mtr .msf-fun{flex:none;border:1px solid #3a3852;padding:0 5px;font-size:10px;font-weight:600;line-height:1.5;color:#a8a4c8}
+</style><style id="dsuger">/* Draft: map in the centre, picks at the sides, one ranked list on the right (Hugo, 24 Dec 2026) */
+#draftview{position:relative;isolation:isolate}
+#dmbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}#dmbg img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;object-fit:cover;filter:blur(70px) brightness(.8)}
+#dmbg:not(:empty)::after{content:'';position:absolute;inset:0;background:rgba(13,12,18,.26)}
+html body #draftview:not(#_a):not(#_b):not(#_c) .panel.db{background:rgba(18,17,24,.7)!important}
+html body .db-empty{padding:12px 0 0}
+html body .dm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,740px);gap:10px;align-items:stretch}
+html body .dm-bd,html body .dm-ls{border:1px solid #24222f;background:rgba(19,18,27,.45);min-width:0}html body .dm-bd{display:flex;flex-direction:column}
+html body :is(.dm,.dm-ft,.dm-win) b.b{color:#38bdf8}html body :is(.dm,.dm-ft,.dm-win) b.r{color:#ff4d5e}html body .dm em{font-style:normal;font-weight:700}
+/* win chance */
+html body .dm-win{display:grid;grid-template-columns:96px 1fr 96px;align-items:center;gap:16px;padding:6px 16px}html body .dm-win>b{font-size:34px;line-height:1}html body .dm-win>b.r{text-align:right}
+html body .dm-win{position:relative}html body .dm-win svg,html body .dm-dots{grid-column:2;grid-row:1;width:100%;height:52px;display:block;overflow:visible}html body .dm-dots{position:relative}
+html body .dm-win>b.b{grid-column:1;grid-row:1}html body .dm-win>b.r{grid-column:3;grid-row:1}
+html body .dm-win polyline{fill:none;stroke:#e5e3f0;stroke-width:2.5;vector-effect:non-scaling-stroke}html body .dm-win .mid{stroke:#8f8ba0;stroke-width:1;stroke-dasharray:4 5;opacity:.5;vector-effect:non-scaling-stroke}
+html body .dm-dots i{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;background:#a8a4c8}html body .dm-dots i.b{background:#38bdf8}html body .dm-dots i.r{background:#ff4d5e}
+/* board */
+html body .db-board{display:grid;grid-template-columns:minmax(0,1fr) 346px minmax(0,1fr);gap:12px;padding:0 12px 12px;align-items:stretch}
+html body .db-side{position:relative;display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid transparent;min-width:0;overflow:hidden}
+html body .db-side.b{background:linear-gradient(180deg,#38bdf81c,transparent 70%);border-color:#38bdf844}html body .db-side.r{background:linear-gradient(180deg,#ff4d5e1c,transparent 70%);border-color:#ff4d5e44}
+html body .db-side.b.won{background:#38bdf82e;border-color:#38bdf8}html body .db-side.r.won{background:#ff4d5e2e;border-color:#ff4d5e}
+html body .dm-sw{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:2}html body .db-side.b .dm-sw{background:linear-gradient(180deg,transparent,#38bdf877,transparent)}html body .db-side.r .dm-sw{background:linear-gradient(180deg,transparent,#ff4d5e77,transparent)}
+html body .db-c.db-pick{height:154px;padding:6px 8px;justify-content:flex-start;text-align:center;overflow:hidden}
+html body .db-im{width:86px;height:86px;flex:none}html body .db-im img{width:100%;height:100%;object-fit:contain;display:block}
+html body .db-c.db-pick b{display:block;margin-top:5px;font-size:15px;line-height:1.2;color:#e5e3f0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .db-c.db-pick small{display:block;margin-top:2px;font-size:12px;color:#a8a4c8;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html body .db-c.db-pick small.db-us{margin-top:0;font-size:11.5px}
+html body .db-plus{font-size:30px;line-height:1;margin-top:40px;color:#c084fc}html body .db-cl.bot{margin-top:62px;color:#a8a4c8}
+html body .db-bans{display:flex;gap:8px;justify-content:center}
+html body .db-c.db-ban{width:76px;height:76px}html body .db-c.db-ban>span{font-size:20px;font-weight:700;line-height:1}html body .db-c.db-ban>small{font-size:9.5px;letter-spacing:.08em;margin-top:4px}
+html body .db-c.db-ban.db-f{border:1px solid #7f1d1d;overflow:hidden}html body .db-c.db-ban.db-f>img{width:60px;height:60px;filter:grayscale(.45) brightness(.85)}
+html body .dm-x{position:absolute;left:8px;right:8px;top:calc(50% - 1px);height:3px;background:#ef4444;transform:rotate(-45deg);pointer-events:none}html body .db-pe .dm-x{display:none}
+html body .dm-fl{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:1;background:#ff4d5e}html body .db-side.b .dm-fl{background:#38bdf8}
+html body .dm-gh{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;background:rgba(19,18,27,.93);pointer-events:none;animation:dmgh .16s ease-out}html body .dm-gh img{width:86px;height:86px;opacity:.65}html body .db-ban .dm-gh img{width:60px;height:60px}@keyframes dmgh{from{opacity:0}}
+html body .db-c[data-dmvs]{transition:box-shadow .16s}html body .db-c[data-dmvs="w"]{box-shadow:inset 0 0 0 2px #4ade80,inset 0 0 40px #4ade8055}html body .db-c[data-dmvs="l"]{box-shadow:inset 0 0 0 2px #f87171,inset 0 0 40px #f8717166}
+html body .db-mid{display:flex;flex-direction:column;min-width:0}html body .db-mid img.db-mi{width:346px;height:526px;object-fit:cover;display:block;position:relative;z-index:3}
+html body .db-mn{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 0 0}html body .db-mn img{width:18px;height:18px}html body .db-mn b{font-size:15px;color:#e5e3f0}
+html body .db-msg{padding:3px 0 0;font-size:12.5px;color:#a8a4c8;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;height:32px}html body .db-msg .btn{height:28px;padding:0 10px;line-height:1}
+/* strip under the board */
+html body .dm-ft{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;border-top:1px solid #24222f;padding:10px 14px;min-height:112px;align-items:start}
+html body .dm-why{display:flex;gap:12px;min-width:0}html body .dm-wi{display:flex;gap:4px}html body .dm-wi img{width:58px;height:58px}html body .dm-wt{min-width:0}html body .dm-wt>b{font-size:15px;color:#e5e3f0}
+html body :is(.dm-wt,.sg-t) ul{list-style:none;margin:3px 0 0;padding:0;display:grid;gap:2px}
+html body :is(.dm-wt,.sg-t) li{position:relative;padding-left:13px;font-size:12.5px;line-height:1.35;color:#e5e3f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body :is(.dm-wt,.sg-t) li::before{content:'';position:absolute;left:0;top:5px;border:4px solid transparent}
+html body :is(.dm-wt,.sg-t) li:not(.up):not(.dn)::before{border:0;width:8px;height:2px;top:8px;background:#8f8ba0}
+html body :is(.dm-wt,.sg-t) li.up::before{border-bottom:6px solid #4ade80;border-top:0}html body :is(.dm-wt,.sg-t) li.dn::before{border-top:6px solid #f87171;border-bottom:0}
+html body :is(.dm-wt,.sg-t) li i{font-style:normal;color:#a8a4c8;margin-left:6px}html body :is(.dm-wt,.sg-t) li i:first-child{margin-left:0}
+html body .sg-f{display:grid;grid-template-columns:auto 190px;gap:20px}html body .sg-f .db-sh{margin:0 0 6px;text-align:center}html body .sg-us{display:flex;gap:4px;min-height:62px}
+html body .sg-u{padding:2px;background:none;border:1px solid #2c2a3a;color:#a8a4c8;font:inherit;cursor:pointer;text-align:center}html body .sg-u img{width:38px;height:38px;display:block}html body .sg-u small{font-size:11px}html body .sg-u:not(:disabled):hover{border-color:#a855f7}html body .sg-u:disabled{cursor:default;opacity:1;color:#a8a4c8}
+html body .sg-c{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12.5px;color:#e5e3f0;text-align:center}html body .sg-c i{font-style:normal;color:#a8a4c8;margin-left:6px}
+/* list */
+html body .dm-ls{padding:10px 12px;display:flex;flex-direction:column;border-top:3px solid #38bdf8;transition:opacity .15s;--dms:#38bdf8}html body .dm-ls.r{border-top-color:#ff4d5e;--dms:#ff4d5e}html body .dm-ls.end{border-top-color:#a855f7}html body .dm-ls.wait{opacity:.45;pointer-events:none}
+html body .sg-h{display:flex;align-items:center;gap:10px;min-height:32px}html body .sg-h>b{flex:1;font-size:17px;color:#e5e3f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html body .sg-h .db-seg button:disabled{opacity:.35;cursor:default}
+html body .dm-ls .db-ty{margin-top:8px}html body .dm-ls .db-ty button{font-size:12px;padding:4px 9px}
+html body .dm-hd,html body .dm-rows .sg-o{display:grid;grid-template-columns:var(--dmc);align-items:stretch;text-align:center}
+html body .dm-hd{margin-top:8px;border-bottom:1px solid #2c2a3a;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#a8a4c8;white-space:nowrap}html body .dm-hd span{padding:6px 2px}
+html body .dm-hd span+span,html body .dm-rows .sg-o>span+span{border-left:1px solid #2c2a3a}
+html body .dm-rows{flex:1;display:grid;grid-template-rows:repeat(8,minmax(74px,1fr))}
+html body .dm-rows .sg-o{padding:0;border:0;border-bottom:1px solid #2c2a3a;background:none;color:#e5e3f0;font:inherit;cursor:pointer;min-width:0;outline:0}html body .dm-rows .sg-o[aria-disabled]{cursor:default}
+html body .dm-rows .sg-o.hv,html body .dm-rows .sg-o:focus-visible{background:rgba(255,255,255,.07);box-shadow:inset 3px 0 0 var(--dms)}html body .dm-rows .sg-o.on{box-shadow:inset 3px 0 0 #4ade80}
+html body .dm-rows .sg-o>span{display:flex;align-items:center;justify-content:center;min-width:0}html body .sg-n{font-weight:700;color:#a8a4c8;font-size:13px}
+html body .dm-rows .sg-o>.sg-w{justify-content:flex-start;gap:10px;padding:0 8px;text-align:left}html body .sg-i{display:flex;gap:3px;flex:none}html body .sg-i img{width:54px;height:54px;display:block}html body .sg-o.two .sg-i img{width:48px;height:48px}
+html body .sg-t{min-width:0;flex:1}html body .sg-t>b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .dm-rows .sg-o>.sg-k{flex-direction:column;gap:3px}html body .sg-k img{width:40px;height:40px}html body .sg-k small{font-size:12px}html body .sg-k b{font-size:14px}html body .sg-k b.p{font-size:19px}
+html body .dm-b{display:block;width:56px;height:4px;background:rgba(255,255,255,.12)}html body .dm-b u{display:block;height:100%;background:var(--dms)}
+html body .sg-0{margin:0;padding:30px 0;text-align:center;color:#a8a4c8}
+/* end of the draft */
+html body .dm-ls.end h4{margin:14px 0 6px;text-align:center;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#a8a4c8}
+html body .dm-big{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border:1px solid #2c2a3a;padding:12px 18px;margin-top:8px;text-align:center;font-size:15px;color:#e5e3f0}html body .dm-big>b{font-size:38px;line-height:1;text-align:left}html body .dm-big>b.r{text-align:right}html body .dm-big small{display:block;margin-top:3px;font-size:12.5px;color:#a8a4c8}
+html body .dm-du{display:grid;grid-template-columns:48px 60px 1fr 60px 48px;align-items:center;text-align:center;padding:5px 0;border-bottom:1px solid #2c2a3a}html body .dm-du img{width:48px;height:48px}html body .dm-du small{font-size:12px;color:#a8a4c8}
+html body .dm-tr{display:block;height:8px;background:#ff4d5e;margin:4px 0}html body .dm-tr u{display:block;height:100%;background:#38bdf8}html body .dm-tr.c{position:relative;background:rgba(255,255,255,.1)}html body .dm-tr.c u{position:absolute;left:50%}html body .dm-tr.c u.r{left:auto;right:50%;background:#ff4d5e}
+html body .dm-fa{display:grid;grid-template-columns:230px 1fr 60px;align-items:center;text-align:center;height:28px;font-size:13px;color:#e5e3f0}
+/* choosing the map */
+html body .dm-ch{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px}html body .dm-mo{border:1px solid #24222f;padding:10px;display:flex;flex-direction:column;gap:10px}
+html body .dm-mo h3{margin:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:#e5e3f0}html body .dm-mo h3 img{width:22px;height:22px}
+html body .dm-mc{position:relative;height:248px;padding:0;border:1px solid #2c2a3a;background:#0d0c12;overflow:hidden;cursor:pointer;font:inherit}html body .dm-mc img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}html body .dm-mc:is(:hover,:focus-visible) img{transform:scale(1.05)}
+html body .dm-mc:is(:hover,:focus-visible){border-color:#a855f7;outline:2px solid #a855f7}html body .dm-mc.on{border-color:#a855f7}
+html body .dm-mc span{position:absolute;left:0;right:0;bottom:0;padding:30px 6px 9px;background:linear-gradient(transparent,#000d);font-weight:700;font-size:15px;color:snow;text-align:center}
+html body .dm-mo.old{margin-top:12px}html body .dm-mo.old>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}html body .dm-mo.old .dm-mc{height:150px}html body .dm-mo.old .dm-mc span{font-size:13px}
+@media (prefers-reduced-motion:reduce){html body .dm-gh{animation:none}html body .dm-mc img{transition:none}}
+@media (max-width:1100px){html body .dm{grid-template-columns:1fr}html body .dm-ft{grid-template-columns:1fr}html body .db-board{grid-template-columns:1fr}html body .db-mid{order:-1;align-items:center}html body .dm-ch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html body .db-b{position:relative}html body .db-b>i{position:absolute;left:0;top:0;min-width:15px;padding:0 2px;font-style:normal;font-size:10px;font-weight:700;line-height:15px;background:#0d0c12;color:#e5e3f0}html body .db-b.bad{border-color:#ff4d5e}
+/* real sets like this draft */
+html body .lk{border:1px solid #24222f;padding:10px;margin-top:10px}html body .lk .sg-h small{font-size:12.5px;color:#a8a4c8}html body .lk em{font-style:normal;font-weight:700}
+html body .lk-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+html body .lk-r{display:grid;grid-template-columns:minmax(0,1fr) auto 48px auto minmax(0,1fr) 120px;gap:8px;align-items:center;padding:6px 8px;background:rgba(255,255,255,.03);border:1px solid #2c2a3a;font-size:12.5px}
+html body .lk-t{text-align:right;color:#a8a4c8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html body .lk-t.e{text-align:left}html body .lk-t.w{color:#e5e3f0;font-weight:700}
+html body .lk-r>b{text-align:center;font-size:12px}html body .lk-r>b.w{color:#4ade80}html body .lk-r>b.l{color:#f87171}html body .lk-r>small{text-align:center;color:#8f8ba0;font-size:11.5px;line-height:1.3}
+html body .lk-c{display:flex;gap:3px}html body .lk-c span{border:2px solid transparent;opacity:.45}html body .lk-c span.on{opacity:1;border-color:#a855f7}html body .lk-c img{width:36px;height:36px;display:block}
+@media (max-width:1100px){html body .lk-g{grid-template-columns:1fr}}
 </style>
