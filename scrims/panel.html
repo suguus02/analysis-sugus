@@ -3,7 +3,7 @@
 <title>Scrims, panel</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims panel"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest-panel.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 <style>
 #app{max-width:1320px;margin:0 auto;padding:22px 28px 60px}
 .top{display:flex;align-items:center;gap:22px;margin-bottom:26px}.top .cr{height:104px;width:auto}.top h1{font-size:clamp(44px,6.4vw,92px);line-height:.86;flex:1;min-width:0;overflow-wrap:anywhere}
@@ -27,7 +27,7 @@
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:16px}.login h1{font-size:72px}
 @media (max-width:900px){#app{padding:16px 16px 60px}.top{flex-wrap:wrap;gap:14px;margin-bottom:18px}.top .cr{height:64px}.teams{order:-1;width:100%}.teams button{flex:1}.ctl .wk{width:calc(100% + 20px);margin-right:-10px}.ctl .wk b{flex:1}.ctl .st{margin-left:0;text-align:left;width:100%}.ctl .btn{width:100%}.below{grid-template-columns:minmax(0,1fr);gap:32px}}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="common.js?v=5"></script><script>
+<script src="common.js?v=6"></script><script>
 theme(store.get('coachColor'));
 const app = $('#app'), dlg = $('#dlg');
 const S = { ses: store.get('session'), team: store.get('coachTeam') || 'na', week: null, d: null, ps: null };
@@ -72,7 +72,7 @@ function split(t, date, m) {
   const l = squad(t); return { yes: l.filter(ok), no: hs.length ? l.filter((p) => p.slots && !ok(p)) : [], un: hs.length ? l.filter((p) => !p.slots) : [] };
 }
 const MOB = matchMedia('(max-width:900px)'); MOB.addEventListener('change', () => render());
-const link = (t) => new URL('./?team=' + t.code, location.href).href;
+const link = () => new URL('./?team=' + S.d.code, location.href).href;
 
 function render() {
   if (!S.ses) return paint(app, `<form class="login" id="lf"><h1>Scrims</h1><p class="muted">Entra con tu cuenta de ANALYSIS SUGUS</p><label class="field">Usuario<input name="u" autocomplete="username" autocapitalize="none" required></label><label class="field">Contraseña<input name="p" type="password" autocomplete="current-password" required></label>${S.err ? `<p class="bad">${S.err}</p>` : ''}<button class="btn main">Entrar</button></form>`);
@@ -157,12 +157,11 @@ async function shrink(file) {
   c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/png');
 }
 function share() {
-  const t = T();
-  open(`<div class="stack"><h2>Enlace de ${esc(t.name)}</h2><input class="txt" readonly value="${esc(link(t))}"><p class="small muted">Código: <b style="color:var(--fg)">${t.code}</b></p><div class="row"><button class="btn main grow" data-copy>Copiar enlace</button>${canc}</div><button class="btn danger" data-code>Crear un enlace nuevo y anular este</button></div>`);
+  open(`<div class="stack"><h2>Enlace de jugadores</h2><input class="txt" readonly value="${esc(link())}"><p class="small muted">El mismo para ${S.d.teams.map((x) => esc(x.name)).join(' y ')}: cada uno elige su equipo al entrar. Código: <b style="color:var(--fg)">${S.d.code}</b></p><div class="row"><button class="btn main grow" data-copy>Copiar enlace</button>${canc}</div><button class="btn danger" data-code>Crear un enlace nuevo y anular este</button></div>`);
 }
 function whatsapp() {
   const t = T(), by = {}; for (const s of t.scrims) (by[parts(s.at, t.tz).date] ??= []).push(s);
-  return `*${t.name} scrims, ${weekLabel(t.week, 'en')}* (${zoneName(t.tz, toUTC(t.week, 12, 0, t.tz))})\n\n` + Object.entries(by).map(([d, l]) => `*${fmtDay(d, 'en-US', { weekday: 'long' })} ${+d.slice(8)}*\n${l.map((s) => `${clock(s.at, t.tz)}${s.rival ? ' vs ' + s.rival : ''}`).join('\n')}`).join('\n\n') + `\n\n${link(t)}`;
+  return `*${t.name} scrims, ${weekLabel(t.week, 'en')}* (${zoneName(t.tz, toUTC(t.week, 12, 0, t.tz))})\n\n` + Object.entries(by).map(([d, l]) => `*${fmtDay(d, 'en-US', { weekday: 'long' })} ${+d.slice(8)}*\n${l.map((s) => `${clock(s.at, t.tz)}${s.rival ? ' vs ' + s.rival : ''}`).join('\n')}`).join('\n\n') + `\n\n${link()}`;
 }
 async function copy(s, msg) { try { await navigator.clipboard.writeText(s); toast(msg); } catch { toast('No se pudo copiar', true); } }
 async function run(b, body, msg) {
@@ -219,7 +218,7 @@ dlg.addEventListener('click', async (e) => {
   if ('x' in x) dlg.close();
   if ('del' in x && sure(b, 'Sí, quitarla')) run(b, { action: 'a_delete', id: +f.dataset.id }, 'Scrim quitada');
   if ('delp' in x && sure(b, 'Sí, quitarlo (se borra su disponibilidad)')) run(b, { action: 'a_player', id: +f.dataset.id, remove: true }, 'Jugador quitado');
-  if ('copy' in x) copy(link(T()), 'Enlace copiado');
+  if ('copy' in x) copy(link(), 'Enlace copiado');
   if ('code' in x && sure(b, 'Sí, anular el enlace actual') && await run(b, { action: 'a_code' }, 'Enlace nuevo creado')) share();
   if ('out' in x) { dlg.close(); out(); }
   if ('pon' in x) { b.disabled = true; try { const s = await push.subscribe(S.d.vapid); await act({ action: 'a_subscribe', sub: s }); store.set('coachPush', 1); dlg.close(); } catch { toast('No se pudieron activar', true); b.disabled = false; } }

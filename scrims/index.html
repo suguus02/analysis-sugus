@@ -3,7 +3,7 @@
 <title>Scrims</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 <style>
 #app{max-width:640px;margin:0 auto;padding:18px 16px 120px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{height:58px;width:auto}header h1{font-size:34px;flex:1;min-width:0}
@@ -22,25 +22,33 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{he
 .c[aria-pressed=true]::after{content:"";position:absolute;inset:0;margin:auto;width:9px;height:16px;border:solid var(--on);border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}
 .save{position:fixed;left:0;right:0;bottom:0;background:var(--bg);padding:12px 16px calc(14px + env(safe-area-inset-bottom))}.save .btn{display:block;width:100%;max-width:608px;margin:0 auto;min-height:54px;font-size:17px}
 .pick{display:grid;gap:8px}.pick .btn{min-height:68px;font:800 32px/1 var(--disp);text-align:left;background:var(--surface);border-left:5px solid var(--team)}
+.both{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-bottom:18px}.both button{min-height:46px;border-radius:4px;font-weight:600;color:var(--muted);background:var(--surface)}.both button[aria-pressed=true]{background:var(--team);color:var(--on)}
+.pick .tm{min-height:104px;font-size:42px;display:flex;align-items:center;gap:18px}.gate .tm img{height:64px}
 .gate{padding-top:8vh;display:grid;gap:20px}.gate h2{font-size:52px}.gate img{height:110px;justify-self:start}
 </style></head><body><main id="app"></main><div id="toast" role="status"></div>
-<script src="common.js?v=5"></script><script>
-const S = { code: new URLSearchParams(location.search).get('team') || store.get('code'), player: null, tab: 'schedule', week: null, d: null, draft: null, ps: null };
+<script src="common.js?v=6"></script><script>
+// joined: en qué equipos está este móvil y con qué nombre ({ na: 12, sa: 11 })
+const S = { code: new URLSearchParams(location.search).get('team') || store.get('code'), team: store.get('team'), joined: store.get('joined') || {}, ds: {}, tab: 'schedule', week: null, d: null, draft: null, ps: null };
 const app = $('#app'); theme(store.get('color'));
-if (S.code) S.player = store.get('player:' + S.code);
+Object.defineProperty(S, 'player', { get: () => S.joined[S.team] ?? null });
 readView(location.hash.slice(1));
-function readView(v) { if (!v) return; const [t, w] = v.split(':'); if (t === 'availability' || t === 'schedule') { S.tab = t; if (/^\d{4}-\d\d-\d\d$/.test(w || '')) S.week = w; } }
+function readView(v) { if (!v) return; const [x, tm] = v.split('@'), [t, w] = x.split(':'); if (tm && S.joined[tm]) S.team = tm; if (t === 'availability' || t === 'schedule') { S.tab = t; if (/^\d{4}-\d\d-\d\d$/.test(w || '')) S.week = w; } }
 
 let seq = 0;
 async function load() {
   if (!S.code) return render();
+  S.team ??= Object.keys(S.joined)[0] ?? null;
   const n = ++seq;
   try {
-    const r = await call({ action: 'load', code: S.code, player: S.player, week: S.week });
+    const r = await call({ action: 'load', code: S.code, team: S.team, player: S.player, week: S.week });
     if (n !== seq) return;
     if (!r.ok) { if (r.error === 'bad_code') { S.badCode = true; S.code = null; store.set('code', null); return render(); } throw 0; }
-    store.set('code', S.code); S.d = r; if (new URLSearchParams(location.search).get('team') !== S.code) history.replaceState(null, '', '?team=' + S.code); S.off = false; S.week ??= null;
-    if (S.player && !r.players.some((p) => p.id === S.player)) { S.player = null; store.set('player:' + S.code, null); }
+    store.set('code', S.code); S.off = false;
+    if (r.choose) { S.team = null; S.teams = r.teams; S.d = null; return render(); }
+    S.team = r.team.id; store.set('team', S.team); S.teams = r.teams; S.d = S.ds[S.team] = r; if (new URLSearchParams(location.search).get('team') !== S.code) history.replaceState(null, '', '?team=' + S.code);
+    if (S.player && !r.players.some((p) => p.id === S.player)) delete S.joined[S.team];
+    if (S.player) Object.assign(S.joined, r.twins || {});
+    store.set('joined', S.joined);
   } catch { if (n !== seq) return; S.off = true; if (S.d) toast('No connection. Showing the last version.', true); }
   render();
 }
@@ -48,7 +56,7 @@ async function syncPush() {
   S.ps = await push.state().catch(() => 'none');
   if (S.ps === 'on' && S.player && S.d) {
     const s = await push.current();
-    if (s) call({ action: 'subscribe', code: S.code, player: S.player, sub: s }).catch(() => {});
+    if (s) for (const [team, player] of Object.entries(S.joined)) call({ action: 'subscribe', code: S.code, team, player, sub: s }).catch(() => {});
   }
   render();
 }
@@ -100,22 +108,39 @@ function availability(d) {
   return bar(d) + `<div class="row" style="justify-content:space-between;margin-bottom:8px;min-height:44px"><p class="muted small">Mark every hour you're free. ${zoneName(tz, noon)}${other ? ', your time below' : ''}</p>${d.lastSlots?.length ? '<button class="link small" data-a="last">Same as last time</button>' : ''}</div>
   <div class="grid">${g}</div><div class="save"><button class="btn main" data-a="save" ${S.draft || !d.slots ? '' : 'disabled'}>${S.draft || !d.slots ? (sel.size ? 'Save availability' : "I can't scrim this week") : 'Saved'}</button></div>`;
 }
+const cancel = () => S.pick ? '<button class="link" data-a="cancel">Cancel</button>' : '';
+function choose() {
+  return `<div class="gate"><h2>Choose your team</h2><div class="pick">${S.teams.map((t) => `<button class="btn tm" data-ct="${t.id}" style="border-color:${esc(t.color)}">${crest(t, '')}${esc(t.name)}</button>`).join('')}</div>${cancel()}</div>`;
+}
+function setTeam(id) { S.team = id; S.draft = null; S.week = null; S.d = S.ds[id] || null; }
+// al elegir nombre, este móvil deja de recibir los avisos de los equipos en los que ya no está
+async function join(id) {
+  const old = Object.keys(S.joined); S.joined = { [S.team]: id }; S.pick = null; S.draft = null; S.tab = 'schedule';
+  await load();
+  const gone = old.filter((t) => !S.joined[t]), s = gone.length && await push.current().catch(() => null);
+  if (s) for (const team of gone) call({ action: 'leave', code: S.code, team, endpoint: s.endpoint }).catch(() => {});
+  syncPush();
+}
 function render() {
   const d = S.d;
+  if (S.code && S.teams && (S.pick === 'team' || !d)) return paint(app, choose());
   if (!S.code || !d) return paint(app, gate());
   theme(d.team.color); store.set('color', d.team.color);
   const me = d.players.find((p) => p.id === S.player);
-  if (!me) return paint(app, `<div class="gate">${crest(d.team, '')}<h2>Who are you?</h2>${d.players.length ? `<div class="pick">${d.players.map((p) => `<button class="btn" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="muted">The players haven\'t been added yet.</p><button class="btn" data-a="retry">Check again</button>'}</div>`);
+  if (!me || S.pick) return paint(app, `<div class="gate">${crest(d.team, '')}<h2>Who are you?</h2>${d.players.length ? `<div class="pick">${d.players.map((p) => `<button class="btn" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="muted">The players haven\'t been added yet.</p><button class="btn" data-a="retry">Check again</button>'}${S.teams ? '<button class="link" data-a="team">Choose another team</button>' : ''}${cancel()}</div>`);
   if (!me.plays) S.tab = 'schedule';
-  paint(app, `<header>${crest(d.team, '')}<h1>${esc(d.team.name)}</h1><button class="link" data-a="who" aria-label="Change player">${esc(me.name)}</button></header>${S.tab === 'schedule' ? hero(d) : ''}${note()}
+  const both = (S.teams || []).filter((t) => S.joined[t.id]);
+  paint(app, `${both.length > 1 ? `<div class="both" role="group" aria-label="Team">${both.map((t) => `<button data-team="${t.id}" aria-pressed="${t.id === S.team}">${esc(t.name)}</button>`).join('')}</div>` : ''}<header>${crest(d.team, '')}<h1>${esc(d.team.name)}</h1><button class="link" data-a="who" aria-label="Change player">${esc(me.name)}</button></header>${S.tab === 'schedule' ? hero(d) : ''}${note()}
   <div class="tabs"><button data-t="schedule" aria-pressed="${S.tab === 'schedule'}">Schedule</button>${me.plays ? `<button data-t="availability" aria-pressed="${S.tab === 'availability'}">Availability</button>` : ''}</div>${S.tab === 'schedule' ? schedule(d) : availability(d)}`);
 }
 const edit = () => (S.draft ??= new Set(S.d.slots || []));
 function go(n) { S.week = addDays(S.d.week, n * 7); S.draft = null; load(); }
-app.addEventListener('submit', (e) => { e.preventDefault(); let v = $('#ci').value.trim(); const m = v.match(/team=([^&#\s]+)/); if (m) v = m[1]; if (!v) return; S.code = v.toLowerCase(); S.badCode = false; S.player = store.get('player:' + S.code); load().then(syncPush); });
+app.addEventListener('submit', (e) => { e.preventDefault(); let v = $('#ci').value.trim(); const m = v.match(/team=([^&#\s]+)/); if (m) v = m[1]; if (!v) return; S.code = v.toLowerCase(); S.badCode = false; load().then(syncPush); });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const x = b.dataset;
-  if (x.p) { S.player = +x.p; store.set('player:' + S.code, S.player); S.draft = null; await load(); return syncPush(); }
+  if (x.p) { b.disabled = true; return join(+x.p); }
+  if (x.ct) { b.disabled = true; setTeam(x.ct); if (S.pick) S.pick = 'name'; else S.pick = null; await load(); b.disabled = false; return; }
+  if (x.team) { if (x.team === S.team) return; setTeam(x.team); if (S.d) render(); return load(); }
   if (x.t) { S.tab = x.t; return render(); }
   if (x.s) { const s = edit(), k = +x.s; s.has(k) ? s.delete(k) : s.add(k); return render(); }
   if (x.day || x.hour) {
@@ -124,16 +149,18 @@ app.addEventListener('click', async (e) => {
   }
   if (x.a === 'prev') go(-1); if (x.a === 'next') go(1);
   if (x.a === 'retry') load().then(syncPush);
-  if (x.a === 'who') { S.player = null; S.draft = null; render(); }
+  if (x.a === 'who') { S.back = S.team; S.pick = S.teams ? 'team' : 'name'; return render(); }
+  if (x.a === 'team') { S.back ??= S.team; S.pick = S.player ? 'team' : null; if (!S.pick) { S.team = null; S.d = null; } return render(); }
+  if (x.a === 'cancel') { S.pick = null; setTeam(S.back); render(); return load(); }
   if (x.a === 'last') { S.draft = new Set(S.d.lastSlots); render(); }
   if (x.a === 'save') {
     b.disabled = true; const slots = [...(S.draft ?? [])];
-    try { const r = await call({ action: 'availability', code: S.code, player: S.player, week: S.d.week, slots }); if (!r.ok) throw 0; S.d.slots = slots; S.draft = null; toast('Availability saved'); } catch { toast("Couldn't save. Try again.", true); b.disabled = false; }
+    try { const r = await call({ action: 'availability', code: S.code, team: S.team, player: S.player, week: S.d.week, slots }); if (!r.ok) throw 0; S.d.slots = slots; S.draft = null; toast('Availability saved'); } catch { toast("Couldn't save. Try again.", true); b.disabled = false; }
     render();
   }
   if (x.a === 'push') {
     b.disabled = true;
-    try { const s = await push.subscribe(S.d.vapid); const r = await call({ action: 'subscribe', code: S.code, player: S.player, sub: s, hello: true }); if (!r.ok) throw 0; }
+    try { const s = await push.subscribe(S.d.vapid); const r = await call({ action: 'subscribe', code: S.code, team: S.team, player: S.player, sub: s, hello: true }); if (!r.ok) throw 0; }
     catch (err) { if (err?.message !== 'denied') toast("Couldn't turn them on. Try again.", true); b.disabled = false; }
     syncPush();
   }

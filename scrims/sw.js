@@ -8,11 +8,11 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const d = e.notification.data || {};
-  const url = new URL(d.admin ? 'panel.html' : './?team=' + encodeURIComponent(d.code || '') + '#' + (d.view || ''), self.registration.scope).href;
+  const url = new URL(d.admin ? 'panel.html' : './?team=' + encodeURIComponent(d.code || '') + '#' + (d.view || '') + '@' + (d.team || ''), self.registration.scope).href;
   e.waitUntil((async () => {
     const page = d.admin ? /(panel|coach)\.html/ : /\/(index\.html)?(\?|#|$)/;
     for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
-      if (c.url.startsWith(self.registration.scope) && page.test(c.url)) { await c.focus(); c.postMessage({ view: d.view }); return; }
+      if (c.url.startsWith(self.registration.scope) && page.test(c.url)) { await c.focus(); c.postMessage({ view: (d.view || '') + '@' + (d.team || '') }); return; }
     }
     await self.clients.openWindow(url);
   })());
