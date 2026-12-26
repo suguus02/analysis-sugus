@@ -3,7 +3,7 @@
 <title>Scrims</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=5">
 <style>
 #app{max-width:640px;margin:0 auto;padding:18px 16px 120px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{height:58px;width:auto}header h1{font-size:34px;flex:1;min-width:0}
@@ -24,7 +24,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{he
 .pick{display:grid;gap:8px}.pick .btn{min-height:68px;font:800 32px/1 var(--disp);text-align:left;background:var(--surface);border-left:5px solid var(--team)}
 .gate{padding-top:8vh;display:grid;gap:20px}.gate h2{font-size:52px}.gate img{height:110px;justify-self:start}
 </style></head><body><main id="app"></main><div id="toast" role="status"></div>
-<script src="common.js"></script><script>
+<script src="common.js?v=5"></script><script>
 const S = { code: new URLSearchParams(location.search).get('team') || store.get('code'), player: null, tab: 'schedule', week: null, d: null, draft: null, ps: null };
 const app = $('#app'); theme(store.get('color'));
 if (S.code) S.player = store.get('player:' + S.code);

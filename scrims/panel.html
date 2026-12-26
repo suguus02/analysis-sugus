@@ -3,7 +3,7 @@
 <title>Scrims, panel</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims panel"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest-panel.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=5">
 <style>
 #app{max-width:1320px;margin:0 auto;padding:22px 28px 60px}
 .top{display:flex;align-items:center;gap:22px;margin-bottom:26px}.top .cr{height:104px;width:auto}.top h1{font-size:clamp(44px,6.4vw,92px);line-height:.86;flex:1;min-width:0;overflow-wrap:anywhere}
@@ -27,7 +27,7 @@
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:16px}.login h1{font-size:72px}
 @media (max-width:900px){#app{padding:16px 16px 60px}.top{flex-wrap:wrap;gap:14px;margin-bottom:18px}.top .cr{height:64px}.teams{order:-1;width:100%}.teams button{flex:1}.ctl .wk{width:calc(100% + 20px);margin-right:-10px}.ctl .wk b{flex:1}.ctl .st{margin-left:0;text-align:left;width:100%}.ctl .btn{width:100%}.below{grid-template-columns:minmax(0,1fr);gap:32px}}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="common.js"></script><script>
+<script src="common.js?v=5"></script><script>
 theme(store.get('coachColor'));
 const app = $('#app'), dlg = $('#dlg');
 const S = { ses: store.get('session'), team: store.get('coachTeam') || 'na', week: null, d: null, ps: null };
