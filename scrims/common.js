@@ -30,6 +30,9 @@ function toUTC(date, h, m, tz) {
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const dayIndex = (d) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;
 const fmtDay = (d, lang, o) => new Intl.DateTimeFormat(lang, { timeZone: 'UTC', ...o }).format(new Date(d + 'T00:00:00Z'));
+// los días de la semana, en brasileño para SA y en inglés para NA
+const PT = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+const wday = (d, team, short) => team === 'sa' ? (short ? PT[dayIndex(d)].slice(0, 3) : PT[dayIndex(d)]) : fmtDay(d, 'en-US', { weekday: short ? 'short' : 'long' });
 const hhmm = (h, m, h12) => h12 ? `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h % 24 < 12 ? 'AM' : 'PM'}` : `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 const clock = (at, tz, h12 = US.test(tz)) => { const p = parts(at, tz); return hhmm(p.h, p.m, h12); };
 function zoneName(tz, at) {

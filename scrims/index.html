@@ -3,7 +3,7 @@
 <title>Scrims</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 <style>
 #app{max-width:640px;margin:0 auto;padding:18px 16px 120px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{height:58px;width:auto}header h1{font-size:34px;flex:1;min-width:0}
@@ -26,7 +26,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{he
 .pick .tm{min-height:104px;font-size:42px;display:flex;align-items:center;gap:18px}.gate .tm img{height:64px}
 .gate{padding-top:8vh;display:grid;gap:20px}.gate h2{font-size:52px}.gate img{height:110px;justify-self:start}
 </style></head><body><main id="app"></main><div id="toast" role="status"></div>
-<script src="common.js?v=6"></script><script>
+<script src="common.js?v=7"></script><script>
 // joined: en qué equipos está este móvil y con qué nombre ({ na: 12, sa: 11 })
 const S = { code: new URLSearchParams(location.search).get('team') || store.get('code'), team: store.get('team'), joined: store.get('joined') || {}, ds: {}, tab: 'schedule', week: null, d: null, draft: null, ps: null };
 const app = $('#app'); theme(store.get('color'));
@@ -78,10 +78,10 @@ function until(at) {
   const m = Math.ceil((new Date(at) - Date.now()) / 6e4), h = Math.floor(m / 60), d = Math.floor(h / 24);
   return m <= 0 ? 'Now' : d ? `In ${d}d ${h % 24}h` : h ? `In ${h}h ${m % 60}m` : `In ${m} min`;
 }
-function mine(at, tz) { return sameClock(tz, DEVICE_TZ, at) ? '' : `${parts(at, tz).date === parts(at, DEVICE_TZ).date ? '' : new Date(at).toLocaleDateString('en-US', { weekday: 'short' }) + ' '}${range(at, DEVICE_TZ, US.test(tz))} your time`; }
+function mine(at, tz) { return sameClock(tz, DEVICE_TZ, at) ? '' : `${parts(at, tz).date === parts(at, DEVICE_TZ).date ? '' : wday(parts(at, DEVICE_TZ).date, S.team, true) + ' '}${range(at, DEVICE_TZ, US.test(tz))} your time`; }
 function hero(d) {
   const tz = d.team.tz, today = parts(Date.now(), tz).date, n = d.next; if (!n) return '';
-  const p = parts(n.at, tz), day = p.date === today ? 'Today' : p.date === addDays(today, 1) ? 'Tomorrow' : fmtDay(p.date, 'en-US', { weekday: 'long' });
+  const p = parts(n.at, tz), day = p.date === today ? 'Today' : p.date === addDays(today, 1) ? 'Tomorrow' : wday(p.date, S.team);
   return `<section class="next"><p>${until(n.at)}</p><h2>${n.rival ? 'vs ' + esc(n.rival) : 'Scrim'}</h2><p class="t">${day}, ${range(n.at, tz)} ${zoneName(tz, n.at)}</p>${mine(n.at, tz) ? `<p>${mine(n.at, tz)}</p>` : ''}</section>`;
 }
 function schedule(d) {
@@ -91,18 +91,18 @@ function schedule(d) {
   if (d.status === 'changing') h += '<p style="padding-bottom:14px">This week is being changed.</p>';
   if (!d.scrims.length) return h + msg('No scrims this week.');
   const by = {}; for (const s of d.scrims) (by[parts(s.at, tz).date] ??= []).push(s);
-  for (const [day, l] of Object.entries(by)) h += `<section class="day ${day === today ? 'today' : ''}"><h3>${+day.slice(8)}<span>${fmtDay(day, 'en-US', { weekday: 'short' })}</span></h3><div>${l.map((s) => `<div class="sc ${plus(s.at, DUR) < Date.now() ? 'past' : ''}"><h4>${s.rival ? 'vs ' + esc(s.rival) : 'Scrim'}</h4><p>${range(s.at, tz)} ${zoneName(tz, s.at)}</p>${mine(s.at, tz) ? `<small>${mine(s.at, tz)}</small>` : ''}</div>`).join('')}</div></section>`;
+  for (const [day, l] of Object.entries(by)) h += `<section class="day ${day === today ? 'today' : ''}"><h3>${+day.slice(8)}<span>${wday(day, S.team, true)}</span></h3><div>${l.map((s) => `<div class="sc ${plus(s.at, DUR) < Date.now() ? 'past' : ''}"><h4>${s.rival ? 'vs ' + esc(s.rival) : 'Scrim'}</h4><p>${range(s.at, tz)} ${zoneName(tz, s.at)}</p>${mine(s.at, tz) ? `<small>${mine(s.at, tz)}</small>` : ''}</div>`).join('')}</div></section>`;
   return h;
 }
 const bar = (d) => `<div class="bar"><button class="arrow" data-a="prev" aria-label="Previous week" ${d.week <= d.thisWeek ? 'disabled' : ''}></button><b>${weekLabel(d.week, 'en')}</b><button class="arrow r" data-a="next" aria-label="Next week" ${d.week >= addDays(d.thisWeek, 56) ? 'disabled' : ''}></button></div>`;
 function availability(d) {
   const tz = d.team.tz, h12 = US.test(tz), sel = S.draft ?? new Set(d.slots || []), today = parts(Date.now(), tz).date, short = (t) => t.replace(':00', '');
   let g = '<span></span>';
-  for (let i = 0; i < 7; i++) { const x = addDays(d.week, i); g += `<button class="d ${x === today ? 'today' : ''}" data-day="${i}" aria-label="All ${fmtDay(x, 'en-US', { weekday: 'long' })}"><b>${+x.slice(8)}</b>${fmtDay(x, 'en-US', { weekday: 'short' })}</button>`; }
+  for (let i = 0; i < 7; i++) { const x = addDays(d.week, i); g += `<button class="d ${x === today ? 'today' : ''}" data-day="${i}" aria-label="All ${wday(x, S.team)}"><b>${+x.slice(8)}</b>${wday(x, S.team, true)}</button>`; }
   for (const h of blocks(d.team)) {
     const u = toUTC(d.week, h, 0, tz), t = (z) => { const c = clock(u, z, h12); return h12 ? short(c) : c; };
     g += `<button class="h" data-hour="${h}" aria-label="All days at ${hhmm(h, 0, h12)}">${t(tz)}${sameClock(tz, DEVICE_TZ, u) ? '' : `<i>${t(DEVICE_TZ)}</i>`}</button>`;
-    for (let i = 0; i < 7; i++) { const s = i * 24 + h; g += `<button class="c" data-s="${s}" aria-pressed="${sel.has(s)}" aria-label="${fmtDay(addDays(d.week, i), 'en-US', { weekday: 'long' })} ${hhmm(h, 0, h12)}"></button>`; }
+    for (let i = 0; i < 7; i++) { const s = i * 24 + h; g += `<button class="c" data-s="${s}" aria-pressed="${sel.has(s)}" aria-label="${wday(addDays(d.week, i), S.team)} ${hhmm(h, 0, h12)}"></button>`; }
   }
   const noon = toUTC(d.week, 12, 0, tz), other = !sameClock(tz, DEVICE_TZ, noon);
   return bar(d) + `<div class="row" style="justify-content:space-between;margin-bottom:8px;min-height:44px"><p class="muted small">Mark every hour you're free. ${zoneName(tz, noon)}${other ? ', your time below' : ''}</p>${d.lastSlots?.length ? '<button class="link small" data-a="last">Same as last time</button>' : ''}</div>
