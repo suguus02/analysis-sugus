@@ -1,4 +1,4 @@
-// SCRIMS · piezas comunes de la página de jugadores (index.html) y la del coach (coach.html)
+// SCRIMS · piezas comunes de la página de jugadores (index.html) y la del coach (panel.html)
 const SB = 'https://bwwboxtbmpfkwzathwrk.supabase.co', SBK = 'sb_publishable_BO-RohlieDUKF4y3jX-Mqw_v0hIqjq6';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
