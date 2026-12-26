@@ -44,8 +44,8 @@ function weekLabel(w, lang) {
     : `${fmtDay(w, 'en-US', { month: 'short', day: 'numeric' })} – ${fmtDay(e, 'en-US', same ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`;
 }
 
-// ── scrims de 1:30 h en huecos de 2 h ──
-const DUR = 90, STEP = 2;
+// ── scrims de 1:30 h, cuadrícula hora a hora, 2 h entre inicios ──
+const DUR = 90, GAP = 120, STEP = 1;
 const blocks = (t) => { const r = []; for (let h = t.from; h < t.to; h += STEP) r.push(h); return r; };
 // huecos que pisa una scrim que empieza en el minuto m del día
 const hits = (t, m) => blocks(t).filter((h) => h * 60 < m + DUR && (h + STEP) * 60 > m);

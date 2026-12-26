@@ -12,18 +12,18 @@
 .ctl .st{margin-left:auto;text-align:right;line-height:1.25}.ctl .st b{display:block;font-weight:600}.ctl .st span{color:var(--muted);font-size:14px}
 .board{display:grid;grid-template-columns:58px repeat(7,minmax(0,1fr));gap:6px}
 .board .d{padding:4px 0 8px;font:800 44px/.9 var(--disp)}.board .d span{display:block;font:500 14px/1.4 var(--body);color:var(--muted)}.board .d.today{color:var(--ink)}
-.board .h{font:700 23px/1 var(--disp);padding-top:10px}.board .h i{display:block;font:400 13px/1.4 var(--body);color:var(--muted)}
-.cell{display:flex;flex-direction:column;gap:4px;min-height:84px;min-width:0}
-.free{flex:1;width:100%;background:var(--surface);border-radius:3px;padding:11px 12px;display:flex;align-items:flex-end;min-height:36px}.free:hover{background:var(--raise)}
+.board .h{font:700 21px/1 var(--disp);padding-top:4px}.board .h i{display:block;font:400 12.5px/1.35 var(--body);color:var(--muted)}
+.board{grid-template-rows:auto;grid-auto-rows:46px;gap:4px 6px}.board .hr{height:62px}.board .d{align-self:end}
+.free{flex:1;width:100%;background:var(--surface);border-radius:3px;padding:0 12px;display:flex;align-items:center;min-width:0}.free:hover{background:var(--raise)}
 .dots{display:flex;gap:5px}.dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid #5b5b64}.dots i.y{background:#8d8d97;border-color:#8d8d97}.all .dots i{background:var(--ink);border-color:var(--ink)}
-.ev{flex:1;width:100%;background:var(--team);color:var(--on);clip-path:var(--cut);padding:10px 12px 12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:84px}.ev:hover{filter:brightness(1.12)}.ev:focus-visible{outline:3px solid var(--on);outline-offset:-6px}.ev.past{opacity:.45}
+.ev{flex:1;width:100%;background:var(--team);color:var(--on);clip-path:var(--cut);padding:10px 12px 12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;min-height:0;z-index:1;overflow:hidden}.ev:hover{filter:brightness(1.12)}.ev:focus-visible{outline:3px solid var(--on);outline-offset:-6px}.ev.past{opacity:.45}
 .ev b{font:800 26px/1.12 var(--disp);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ev span{font-size:13px;font-weight:600;line-height:1.25}
 .below{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px;margin-top:40px}.below h2{font-size:32px}.hd{display:flex;align-items:center;gap:16px;margin-bottom:10px;min-height:46px}.hd .link{margin-left:auto}
 .pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}.pl button{background:var(--surface);border-radius:3px;padding:14px 16px;text-align:left;font-size:14px;color:var(--muted);line-height:1.4}.pl button:hover{background:var(--raise)}.pl b{display:block;font:800 27px/1.05 var(--disp);color:var(--fg);margin-bottom:4px;overflow-wrap:anywhere}
 .no{display:block;font-size:14px;color:var(--muted);padding:9px 0;border-top:1px solid var(--line)}.no b{display:block;font-weight:500;color:var(--fg)}
 .who{display:grid;gap:4px;font-size:15px}.who b{font-weight:600}
 .mday{padding:14px 0;border-top:1px solid var(--line)}.mday h3{font-size:30px;margin-bottom:10px}.mday h3 span{font:500 15px var(--body);color:var(--muted);margin-left:8px}.mday.today h3{color:var(--ink)}.mday .ev{margin-bottom:6px;min-height:76px}
-.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.chips .free{flex-direction:column;align-items:flex-start;gap:7px;padding:10px 12px;font:700 20px/1 var(--disp)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.chips .free{flex-direction:column;align-items:flex-start;gap:7px;padding:10px 12px;font:700 20px/1 var(--disp)}
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:16px}.login h1{font-size:72px}
 @media (max-width:900px){#app{padding:16px 16px 60px}.top{flex-wrap:wrap;gap:14px;margin-bottom:18px}.top .cr{height:64px}.teams{order:-1;width:100%}.teams button{flex:1}.ctl .wk{width:calc(100% + 20px);margin-right:-10px}.ctl .wk b{flex:1}.ctl .st{margin-left:0;text-align:left;width:100%}.ctl .btn{width:100%}.below{grid-template-columns:minmax(0,1fr);gap:32px}}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
@@ -63,12 +63,13 @@ async function act(body) {
 }
 const load = () => act({ action: 'a_load' }).catch((e) => { if (S.ses) { S.off = true; if (S.d) toast('Sin conexión', true); render(); } });
 const T = () => S.d.teams.find((t) => t.id === S.team);
+const squad = (t) => t.players.filter((p) => p.plays);
 const names = (l) => l.map((p) => esc(p.name)).join(', ');
 const mins = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
 // quién puede jugar una scrim de 1:30 h que empieza ese día a ese minuto
 function split(t, date, m) {
   const hs = hits(t, m).map((h) => dayIndex(date) * 24 + h), ok = (p) => p.slots && hs.length && hs.every((s) => p.slots.includes(s));
-  return { yes: t.players.filter(ok), no: hs.length ? t.players.filter((p) => p.slots && !ok(p)) : [], un: hs.length ? t.players.filter((p) => !p.slots) : [] };
+  const l = squad(t); return { yes: l.filter(ok), no: hs.length ? l.filter((p) => p.slots && !ok(p)) : [], un: hs.length ? l.filter((p) => !p.slots) : [] };
 }
 const MOB = matchMedia('(max-width:900px)'); MOB.addEventListener('change', () => render());
 const link = (t) => new URL('./?team=' + t.code, location.href).href;
@@ -79,31 +80,38 @@ function render() {
   const t = T(), tz = t.tz, now = Date.now(), today = parts(now, tz).date, noon = toUTC(t.week, 12, 0, tz), bl = blocks(t), days = [...Array(7)].map((_, i) => addDays(t.week, i));
   theme(t.color); store.set('coachColor', t.color);
   const ev = t.scrims.map((s) => ({ ...s, p: parts(s.at, tz) }));
-  const early = ev.some((e) => e.p.h < bl[0]);
-  // cada scrim va en la fila del hueco donde empieza; las de antes del primer hueco, en una fila propia
-  const rowOf = (e) => { const r = bl.filter((h) => h <= e.p.h).pop(); return r ?? -1; };
-  const evH = (e, full) => { const q = split(t, e.p.date, mins(e.p.time)); return `<button class="ev ${plus(e.at, DUR) < now ? 'past' : ''}" data-ev="${e.id}"><b>${esc(e.rival) || 'Sin rival'}</b><span>${e.p.time} – ${clock(plus(e.at, DUR), tz, false)}${full && !sameClock(tz, DEVICE_TZ, e.at) ? ` (tú ${clock(e.at, DEVICE_TZ, false)})` : ''}${q.no.length ? `<br>No puede ${names(q.no)}` : ''}</span></button>`; };
-  const freeH = (d, h, label) => { const q = split(t, d, h * 60), n = t.players.length; return `<button class="free ${n && q.yes.length === n ? 'all' : ''}" data-new="${d} ${h}" aria-label="${fmtDay(d, 'es', { weekday: 'long' })} ${hhmm(h, 0)}, pueden ${q.yes.length} de ${n}">${label ? hhmm(h, 0) : ''}<span class="dots">${t.players.map((p) => `<i class="${q.yes.includes(p) ? 'y' : ''}"></i>`).join('')}</span></button>`; };
+  // si hay una scrim fuera del horario del equipo, la cuadrícula se alarga para que se vea
+  const h0 = Math.min(t.from, ...ev.map((e) => e.p.h)), h1 = Math.max(t.to, ...ev.map((e) => e.p.h + 1)), hs = [...Array(h1 - h0)].map((_, i) => h0 + i), ROW = 46, G = 4;
+  const covers = (e, h) => { const m = mins(e.p.time); return h * 60 < m + GAP && (h + 1) * 60 > m; };
+  const evH = (e, full, css = '') => { const q = split(t, e.p.date, mins(e.p.time)); return `<button class="ev ${plus(e.at, DUR) < now ? 'past' : ''}" style="${css}" data-ev="${e.id}"><b>${esc(e.rival) || 'Sin rival'}</b><span>${e.p.time} – ${clock(plus(e.at, DUR), tz, false)}${full && !sameClock(tz, DEVICE_TZ, e.at) ? ` (tú ${clock(e.at, DEVICE_TZ, false)})` : ''}${q.no.length ? `<br>No puede ${names(q.no)}` : ''}</span></button>`; };
+  const freeH = (d, h, label, css = '') => { const q = split(t, d, h * 60), n = squad(t).length; return `<button class="free ${n && q.yes.length === n ? 'all' : ''}" style="${css}" data-new="${d} ${h}" aria-label="${fmtDay(d, 'es', { weekday: 'long' })} ${hhmm(h, 0)}, pueden ${q.yes.length} de ${n}">${label ? hhmm(h, 0) : ''}<span class="dots">${squad(t).map((p) => `<i class="${q.yes.includes(p) ? 'y' : ''}"></i>`).join('')}</span></button>`; };
   let g;
-  if (MOB.matches) g = days.map((d) => { const l = ev.filter((e) => e.p.date === d), used = new Set(l.flatMap((e) => hits(t, mins(e.p.time)))), fr = bl.filter((h) => !used.has(h)); return `<section class="mday ${d === today ? 'today' : ''}"><h3>${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span></h3>${l.map((e) => evH(e, true)).join('')}<div class="chips">${fr.map((h) => freeH(d, h, true)).join('')}</div></section>`; }).join('');
+  if (MOB.matches) g = days.map((d) => { const l = ev.filter((e) => e.p.date === d), fr = bl.filter((h) => !l.some((e) => covers(e, h))); return `<section class="mday ${d === today ? 'today' : ''}"><h3>${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span></h3>${l.map((e) => evH(e, true)).join('')}<div class="chips">${fr.map((h) => freeH(d, h, true)).join('')}</div></section>`; }).join('');
   else {
-    g = '<span></span>' + days.map((d) => `<div class="d ${d === today ? 'today' : ''}">${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span></div>`).join('');
-    for (const h of early ? [-1, ...bl] : bl) {
-      const u = h < 0 ? 0 : toUTC(t.week, h, 0, tz);
-      g += h < 0 ? '<span></span>' : `<div class="h">${hhmm(h, 0)}${sameClock(tz, DEVICE_TZ, u) ? '' : `<i>${clock(u, DEVICE_TZ, false)}</i>`}</div>`;
-      for (const d of days) { const l = ev.filter((e) => e.p.date === d && rowOf(e) === h); g += `<div class="cell">${l.map((e) => evH(e)).join('')}${l.length || h < 0 ? '' : freeH(d, h)}</div>`; }
-    }
+    // fila 1: días; luego una fila por hora. Cada scrim ocupa sus 2 horas (jugar y descanso)
+    const at = (col, row, span = 1) => `grid-column:${col};grid-row:${row}/span ${span};`;
+    g = days.map((d, i) => `<div class="d ${d === today ? 'today' : ''}" style="${at(i + 2, 1)}">${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span></div>`).join('');
+    hs.forEach((h, r) => { const u = toUTC(t.week, h, 0, tz); g += `<div class="h" style="${at(1, r + 2)}">${hhmm(h, 0)}${sameClock(tz, DEVICE_TZ, u) ? '' : `<i>${clock(u, DEVICE_TZ, false)}</i>`}</div>`; });
+    days.forEach((d, i) => {
+      const l = ev.filter((e) => e.p.date === d);
+      hs.forEach((h, r) => { if (!l.some((e) => covers(e, h))) g += freeH(d, h, false, at(i + 2, r + 2)); });
+      l.forEach((e, k) => {
+        const r = e.p.h - h0, off = e.p.m / 60 * (ROW + G), span = Math.min(e.p.m ? 3 : 2, hs.length - r), near = k && new Date(e.at) - new Date(l[k - 1].at) < GAP * 6e4;
+        const tall = Math.min(2 * ROW + G, span * (ROW + G) - G - off);
+        g += evH(e, false, at(i + 2, r + 2, span) + `margin-top:${off}px;height:${tall}px;${near ? 'margin-left:30%;width:70%;z-index:2;box-shadow:-3px 0 0 var(--bg);' : ''}`);
+      });
+    });
     g = `<div class="board">${g}</div>`;
   }
   const st = { draft: ['Borrador', 'Los jugadores aún no lo ven'], changing: ['Con cambios', t.pending ? 'El aviso de cambio sale en un minuto' : 'Aviso de cambio enviado'], published: ['Completo', 'Los jugadores ya lo tienen'] }[t.status];
-  const miss = t.players.filter((p) => !p.slots);
+  const miss = squad(t).filter((p) => !p.slots);
   paint(app, `<div class="top">${crest(t, 'cr')}<h1>${esc(t.name)}</h1><div class="teams" role="group" aria-label="Equipo">${S.d.teams.map((x) => `<button data-team="${x.id}" aria-pressed="${x.id === S.team}">${esc(x.name)}</button>`).join('')}</div></div>
   <div class="ctl"><div class="wk"><button class="arrow" data-a="prev" aria-label="Semana anterior"></button><b>${weekLabel(t.week, 'es')}</b><button class="arrow r" data-a="next" aria-label="Semana siguiente"></button></div>
     ${t.week !== t.thisWeek ? '<button class="link" data-a="today">Esta semana</button>' : ''}<p class="muted small">Hora ${zoneName(tz, noon)}${sameClock(tz, DEVICE_TZ, noon) || MOB.matches ? '' : ', debajo la tuya'}</p>
     <div class="st"><b>${st[0]}</b><span>${st[1]}</span></div><button class="btn main" data-a="complete" ${t.status === 'published' || (t.status === 'draft' && !ev.length) ? 'disabled' : ''}>Calendario completo</button></div>
   ${g}
   <div class="below"><section><div class="hd"><h2>Jugadores</h2><button class="btn" data-a="player">Añadir</button>${miss.some((p) => p.push) ? '<button class="link" data-a="ask">Pedir disponibilidad</button>' : ''}</div>
-    ${t.players.length ? `<div class="pl">${t.players.map((p) => `<button data-pl="${p.id}"><b>${esc(p.name)}</b>${p.slots ? (p.slots.length ? 'Disponibilidad puesta' : 'No puede esta semana') : '<span class="bad">Falta su disponibilidad</span>'}<br>${p.push ? 'Avisos activados' : '<span class="bad">Avisos sin activar</span>'}</button>`).join('')}</div>` : '<p class="muted">Ninguno todavía</p>'}</section>
+    ${t.players.length ? `<div class="pl">${t.players.map((p) => `<button data-pl="${p.id}"><b>${esc(p.name)}</b>${!p.plays ? 'Solo ve las scrims' : p.slots ? (p.slots.length ? 'Disponibilidad puesta' : 'No puede esta semana') : '<span class="bad">Falta su disponibilidad</span>'}<br>${p.push ? 'Avisos activados' : '<span class="bad">Avisos sin activar</span>'}</button>`).join('')}</div>` : '<p class="muted">Ninguno todavía</p>'}</section>
   <section><div class="hd"><h2>Compartir</h2></div><div class="row" style="flex-wrap:wrap"><button class="btn" data-a="share">Enlace de jugadores</button><button class="btn" data-a="wa" ${ev.length ? '' : 'disabled'}>Copiar para WhatsApp</button><button class="btn" data-a="settings">Ajustes del equipo</button></div>
   ${t.notices.length ? `<div class="hd" style="margin-top:26px"><h2>Últimos avisos</h2></div>${t.notices.map((n) => `<div class="no"><b>${esc(n.title)}</b>${new Date(n.created_at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, ${!n.delivered ? 'no llegó a ningún móvil' : n.delivered === 1 ? 'llegó a 1 móvil' : `llegó a ${n.delivered} móviles`}${n.failed ? `, falló en ${n.failed}` : ''}</div>`).join('')}` : ''}</section></div>`);
 }
@@ -121,7 +129,7 @@ function scrimDlg(e, date, time) {
   const f = $('form', dlg), upd = () => {
     if (!f.time.value) return paint($('#who'), '');
     const m = mins(f.time.value), q = split(t, f.date.value, m), u = toUTC(f.date.value, Math.floor(m / 60), m % 60, t.tz);
-    const near = t.scrims.filter((s) => s.id !== e?.id && Math.abs(new Date(s.at) - u) < STEP * 36e5);
+    const near = t.scrims.filter((s) => s.id !== e?.id && Math.abs(new Date(s.at) - u) < GAP * 6e4);
     paint($('#who'), `<span class="muted">Termina a las ${clock(plus(u, DUR), t.tz, false)}${sameClock(t.tz, DEVICE_TZ, u) ? '' : `. Para ti, ${new Date(u).toLocaleDateString('es', { weekday: 'long' })} de ${clock(u, DEVICE_TZ, false)} a ${clock(plus(u, DUR), DEVICE_TZ, false)}`}</span>`
       + near.map((s) => `<span class="bad">A menos de 2 horas de la scrim de las ${clock(s.at, t.tz, false)}${s.rival ? ` (${esc(s.rival)})` : ''}</span>`).join('')
       + (q.yes.length ? `<span>Pueden: <b>${names(q.yes)}</b></span>` : '') + (q.no.length ? `<span class="bad">No pueden: <b>${names(q.no)}</b></span>` : '') + (q.un.length ? `<span class="muted">Sin responder: ${names(q.un)}</span>` : ''));
@@ -129,21 +137,19 @@ function scrimDlg(e, date, time) {
   f.addEventListener('input', upd); upd(); f.rival.focus();
 }
 function playerDlg(p) {
-  open(`<form data-f="player" ${p ? `data-id="${p.id}"` : ''}><h2>${p ? 'Jugador' : 'Añadir jugador'}</h2><label class="field">Nombre<input name="name" maxlength="30" required autocomplete="off" value="${esc(p?.name)}"></label><div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${p ? '<button type="button" class="btn danger" data-delp>Quitar del equipo</button>' : ''}</form>`); $('input', dlg).focus();
+  open(`<form data-f="player" ${p ? `data-id="${p.id}"` : ''}><h2>${p ? 'Jugador' : 'Añadir jugador'}</h2><label class="field">Nombre<input name="name" maxlength="30" required autocomplete="off" value="${esc(p?.name)}"></label><label class="row"><input type="checkbox" name="view" ${p && !p.plays ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--team)"> Solo ve las scrims, no juega</label><div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${p ? '<button type="button" class="btn danger" data-delp>Quitar del equipo</button>' : ''}</form>`); $('input', dlg).focus();
 }
 async function settings() {
   const t = T(), tzs = [['America/New_York', 'Este de EE. UU. (EST)'], ['America/Sao_Paulo', 'Brasil (BRT)'], ['America/Argentina/Buenos_Aires', 'Argentina (ART)'], ['America/Santiago', 'Chile (CLT)'], ['America/Bogota', 'Colombia (COT)'], ['America/Lima', 'Perú (PET)']];
-  const nb = blocks(t).length, op = (v, l, sel) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${l}</option>`;
+  const op = (v, l, sel) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${l}</option>`;
   S.ps = await push.state().catch(() => 'none');
   if (S.ps === 'on' && !store.get('coachPush')) S.ps = 'off';
   const ps = { on: '<button type="button" class="btn" data-poff>Desactivar avisos en este dispositivo</button>', off: '<button type="button" class="btn" data-pon>Recibir yo también los avisos aquí</button>', install: '<p class="small muted">Para recibir tú los avisos en el iPhone: Compartir, Añadir a pantalla de inicio, y abre Scrims panel desde ahí.</p>', denied: '<p class="small muted">Los avisos están bloqueados en este navegador.</p>', none: '' }[S.ps];
   open(`<form data-f="team"><h2>Ajustes de ${esc(t.name)}</h2><label class="field">Nombre del equipo<input name="name" maxlength="30" required value="${esc(t.name)}"></label>
    <label class="field">Zona horaria<select name="tz">${tzs.map(([v, n]) => `<option value="${v}" ${v === t.tz ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-   <div class="row"><label class="field grow">Primera scrim<select name="from">${[...Array(23)].map((_, i) => op(i, hhmm(i, 0), t.from)).join('')}</select></label><label class="field grow">Huecos al día<select name="n">${[...Array(12)].map((_, i) => op(i + 1, i + 1, nb)).join('')}</select></label></div><p class="small muted" id="hrs"></p>
+   <div class="row"><label class="field grow">Desde<select name="from">${[...Array(24)].map((_, i) => op(i, hhmm(i, 0), t.from)).join('')}</select></label><label class="field grow">Hasta<select name="to">${[...Array(24)].map((_, i) => op(i + 1, i === 23 ? '24:00' : hhmm(i + 1, 0), t.to)).join('')}</select></label></div>
    <div class="row"><label class="field" style="width:90px">Color<input name="color" type="color" value="${t.color}"></label><label class="field grow">Logo (PNG)<input name="logo" type="file" accept="image/png,image/webp,image/jpeg" style="padding:10px"></label></div>${t.logo ? '<label class="row small muted"><input type="checkbox" name="nologo"> Quitar el logo actual</label>' : ''}
    <div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${ps}<button type="button" class="btn danger" data-out>Cerrar sesión</button></form>`);
-  const f = $('form', dlg), upd = () => { const l = blocks({ from: +f.from.value, to: Math.min(24, +f.from.value + STEP * +f.n.value) }); $('#hrs').textContent = l.map((h) => hhmm(h, 0)).join(', '); };
-  f.addEventListener('input', upd); upd();
 }
 // el logo se guarda pequeño (256 px)
 async function shrink(file) {
@@ -197,9 +203,10 @@ app.addEventListener('click', (e) => {
 dlg.addEventListener('submit', (e) => {
   e.preventDefault(); const f = e.target, id = f.dataset.id ? +f.dataset.id : null, b = e.submitter || $('.main', f);
   if (f.dataset.f === 'scrim') run(b, { action: 'a_save', id, date: f.date.value, time: f.time.value, rival: f.rival.value }, 'Guardada');
-  if (f.dataset.f === 'player') run(b, { action: 'a_player', id, name: f.elements.name.value }, 'Guardado');
+  if (f.dataset.f === 'player') run(b, { action: 'a_player', id, name: f.elements.name.value, plays: !f.view.checked }, 'Guardado');
   if (f.dataset.f === 'team') (async () => {
-    const o = { action: 'a_team', name: f.elements.name.value, tz: f.tz.value, from: +f.from.value, to: Math.min(24, +f.from.value + STEP * +f.n.value), color: f.color.value };
+    if (+f.to.value <= +f.from.value) return toast('«Hasta» tiene que ser después de «Desde»', true);
+    const o = { action: 'a_team', name: f.elements.name.value, tz: f.tz.value, from: +f.from.value, to: +f.to.value, color: f.color.value };
     if (f.logo.files[0]) { try { o.logo = await shrink(f.logo.files[0]); } catch { return toast('No se pudo leer esa imagen', true); } } else if (f.nologo?.checked) o.logo = null;
     run(b, o, 'Guardado');
   })();

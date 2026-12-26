@@ -18,8 +18,8 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{he
 .grid{display:grid;grid-template-columns:62px repeat(7,minmax(0,1fr));gap:4px;user-select:none;-webkit-user-select:none}
 .grid .d{font-size:13px;color:var(--muted);padding:6px 0;border-radius:4px}.grid .d b{display:block;font:800 26px/1 var(--disp);color:var(--fg)}.grid .d.today b{color:var(--ink)}
 .grid .h{text-align:left;font-weight:600;font-size:14.5px;line-height:1.25;border-radius:4px;white-space:nowrap;font-variant-numeric:tabular-nums}.grid .h i{display:block;font-style:normal;font-weight:400;color:var(--muted);font-size:12px}
-.grid .c{min-height:58px;background:var(--surface);border-radius:3px;position:relative}.grid .c[aria-pressed=true]{background:var(--team)}
-.c[aria-pressed=true]::after{content:"";position:absolute;inset:0;margin:auto;width:10px;height:19px;border:solid var(--on);border-width:0 3.5px 3.5px 0;transform:translateY(-3px) rotate(45deg)}
+.grid .c{min-height:44px;background:var(--surface);border-radius:3px;position:relative}.grid .c[aria-pressed=true]{background:var(--team)}
+.c[aria-pressed=true]::after{content:"";position:absolute;inset:0;margin:auto;width:9px;height:16px;border:solid var(--on);border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}
 .save{position:fixed;left:0;right:0;bottom:0;background:var(--bg);padding:12px 16px calc(14px + env(safe-area-inset-bottom))}.save .btn{display:block;width:100%;max-width:608px;margin:0 auto;min-height:54px;font-size:17px}
 .pick{display:grid;gap:8px}.pick .btn{min-height:68px;font:800 32px/1 var(--disp);text-align:left;background:var(--surface);border-left:5px solid var(--team)}
 .gate{padding-top:8vh;display:grid;gap:20px}.gate h2{font-size:52px}.gate img{height:110px;justify-self:start}
@@ -97,7 +97,7 @@ function availability(d) {
     for (let i = 0; i < 7; i++) { const s = i * 24 + h; g += `<button class="c" data-s="${s}" aria-pressed="${sel.has(s)}" aria-label="${fmtDay(addDays(d.week, i), 'en-US', { weekday: 'long' })} ${hhmm(h, 0, h12)}"></button>`; }
   }
   const noon = toUTC(d.week, 12, 0, tz), other = !sameClock(tz, DEVICE_TZ, noon);
-  return bar(d) + `<div class="row" style="justify-content:space-between;margin-bottom:8px;min-height:44px"><p class="muted small">Start times in ${zoneName(tz, noon)}${other ? ', yours below' : ''}</p>${d.lastSlots?.length ? '<button class="link small" data-a="last">Same as last time</button>' : ''}</div>
+  return bar(d) + `<div class="row" style="justify-content:space-between;margin-bottom:8px;min-height:44px"><p class="muted small">Mark every hour you're free. ${zoneName(tz, noon)}${other ? ', your time below' : ''}</p>${d.lastSlots?.length ? '<button class="link small" data-a="last">Same as last time</button>' : ''}</div>
   <div class="grid">${g}</div><div class="save"><button class="btn main" data-a="save" ${S.draft || !d.slots ? '' : 'disabled'}>${S.draft || !d.slots ? (sel.size ? 'Save availability' : "I can't scrim this week") : 'Saved'}</button></div>`;
 }
 function render() {
@@ -106,8 +106,9 @@ function render() {
   theme(d.team.color); store.set('color', d.team.color);
   const me = d.players.find((p) => p.id === S.player);
   if (!me) return paint(app, `<div class="gate">${crest(d.team, '')}<h2>Who are you?</h2>${d.players.length ? `<div class="pick">${d.players.map((p) => `<button class="btn" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="muted">The players haven\'t been added yet.</p><button class="btn" data-a="retry">Check again</button>'}</div>`);
+  if (!me.plays) S.tab = 'schedule';
   paint(app, `<header>${crest(d.team, '')}<h1>${esc(d.team.name)}</h1><button class="link" data-a="who" aria-label="Change player">${esc(me.name)}</button></header>${S.tab === 'schedule' ? hero(d) : ''}${note()}
-  <div class="tabs"><button data-t="schedule" aria-pressed="${S.tab === 'schedule'}">Schedule</button><button data-t="availability" aria-pressed="${S.tab === 'availability'}">Availability</button></div>${S.tab === 'schedule' ? schedule(d) : availability(d)}`);
+  <div class="tabs"><button data-t="schedule" aria-pressed="${S.tab === 'schedule'}">Schedule</button>${me.plays ? `<button data-t="availability" aria-pressed="${S.tab === 'availability'}">Availability</button>` : ''}</div>${S.tab === 'schedule' ? schedule(d) : availability(d)}`);
 }
 const edit = () => (S.draft ??= new Set(S.d.slots || []));
 function go(n) { S.week = addDays(S.d.week, n * 7); S.draft = null; load(); }
