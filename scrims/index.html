@@ -56,8 +56,8 @@ async function syncPush() {
 function gate() {
   const url = S.off ? `<div class="gate"><h2>No connection</h2><button class="btn main" data-a="retry">Try again</button></div>` : null;
   if (url) return url;
-  return `<form class="gate" id="cf"><h2>Enter your team code</h2><label class="field">Code from your coach's link<input id="ci" autocapitalize="none" autocomplete="off" spellcheck="false" value=""></label>
-  ${S.badCode ? '<p class="bad">That code doesn\'t work. Ask your coach for the new link.</p>' : ''}<button class="btn main">Continue</button></form>`;
+  return `<form class="gate" id="cf"><h2>Enter your team code</h2><label class="field">Code from your team link<input id="ci" autocapitalize="none" autocomplete="off" spellcheck="false" value=""></label>
+  ${S.badCode ? '<p class="bad">That code doesn\'t work. Ask your team for the new link.</p>' : ''}<button class="btn main">Continue</button></form>`;
 }
 function note() {
   if (S.ps === 'off') return `<section class="note"><h2>Get a reminder 10 minutes before each scrim</h2><button class="btn main" data-a="push">Turn on notifications</button></section>`;
@@ -80,7 +80,7 @@ function schedule(d) {
   const tz = d.team.tz, today = parts(Date.now(), tz).date, msg = (t) => `<p class="muted" style="padding:12px 0">${t}</p>`;
   let h = bar(d);
   if (d.status === 'draft') return h + msg("This week's schedule isn't ready yet.");
-  if (d.status === 'changing') h += '<p style="padding-bottom:14px">Your coach is changing this week.</p>';
+  if (d.status === 'changing') h += '<p style="padding-bottom:14px">This week is being changed.</p>';
   if (!d.scrims.length) return h + msg('No scrims this week.');
   const by = {}; for (const s of d.scrims) (by[parts(s.at, tz).date] ??= []).push(s);
   for (const [day, l] of Object.entries(by)) h += `<section class="day ${day === today ? 'today' : ''}"><h3>${+day.slice(8)}<span>${fmtDay(day, 'en-US', { weekday: 'short' })}</span></h3><div>${l.map((s) => `<div class="sc ${plus(s.at, DUR) < Date.now() ? 'past' : ''}"><h4>${s.rival ? 'vs ' + esc(s.rival) : 'Scrim'}</h4><p>${range(s.at, tz)} ${zoneName(tz, s.at)}</p>${mine(s.at, tz) ? `<small>${mine(s.at, tz)}</small>` : ''}</div>`).join('')}</div></section>`;
@@ -105,7 +105,7 @@ function render() {
   if (!S.code || !d) return paint(app, gate());
   theme(d.team.color); store.set('color', d.team.color);
   const me = d.players.find((p) => p.id === S.player);
-  if (!me) return paint(app, `<div class="gate">${crest(d.team, '')}<h2>Who are you?</h2>${d.players.length ? `<div class="pick">${d.players.map((p) => `<button class="btn" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="muted">Your coach hasn\'t added the players yet.</p><button class="btn" data-a="retry">Check again</button>'}</div>`);
+  if (!me) return paint(app, `<div class="gate">${crest(d.team, '')}<h2>Who are you?</h2>${d.players.length ? `<div class="pick">${d.players.map((p) => `<button class="btn" data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '<p class="muted">The players haven\'t been added yet.</p><button class="btn" data-a="retry">Check again</button>'}</div>`);
   paint(app, `<header>${crest(d.team, '')}<h1>${esc(d.team.name)}</h1><button class="link" data-a="who" aria-label="Change player">${esc(me.name)}</button></header>${S.tab === 'schedule' ? hero(d) : ''}${note()}
   <div class="tabs"><button data-t="schedule" aria-pressed="${S.tab === 'schedule'}">Schedule</button><button data-t="availability" aria-pressed="${S.tab === 'availability'}">Availability</button></div>${S.tab === 'schedule' ? schedule(d) : availability(d)}`);
 }
