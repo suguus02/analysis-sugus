@@ -3,7 +3,7 @@
 <title>Scrims, panel</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims panel"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest-panel.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 <style>
 #app{max-width:1320px;margin:0 auto;padding:22px 28px 60px}
 .top{display:flex;align-items:center;gap:22px;margin-bottom:26px}.top .cr{height:104px;width:auto}.top h1{font-size:clamp(44px,6.4vw,92px);line-height:.86;flex:1;min-width:0;overflow-wrap:anywhere}
@@ -11,7 +11,7 @@
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:16px}.ctl .wk{display:flex;align-items:center;margin-left:-10px}.ctl .wk b{font:800 32px/1 var(--disp);min-width:176px;text-align:center}
 .ctl .st{margin-left:auto;text-align:right;line-height:1.25}.ctl .st b{display:block;font-weight:600}.ctl .st span{color:var(--muted);font-size:14px}
 .board{display:grid;grid-template-columns:58px repeat(7,minmax(0,1fr));gap:6px}
-.board .d{padding:4px 0 8px;font:800 44px/.9 var(--disp)}.board .d span{display:block;font:500 14px/1.4 var(--body);color:var(--muted)}.board .d.today{color:var(--ink)}
+.board .d{padding:4px 0 8px;font:800 44px/.9 var(--disp)}.board .d span{display:block;font:500 14px/1.4 var(--body);color:var(--muted)}.board .d.today{color:var(--ink)}.board .d .br,.mday h3 .br{color:var(--ink)}.mday h3 .br{display:block;margin:5px 0 0}
 .board .h{font:700 21px/1 var(--disp);padding-top:4px}.board .h i{display:block;font:400 12.5px/1.35 var(--body);color:var(--muted)}
 .board{grid-template-rows:auto;grid-auto-rows:46px;gap:4px 6px}.board .hr{height:62px}.board .d{align-self:end}
 .free{flex:1;width:100%;background:var(--surface);border-radius:3px;padding:0 12px;display:flex;align-items:center;min-width:0}.free:hover{background:var(--raise)}
@@ -27,7 +27,7 @@
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:16px}.login h1{font-size:72px}
 @media (max-width:900px){#app{padding:16px 16px 60px}.top{flex-wrap:wrap;gap:14px;margin-bottom:18px}.top .cr{height:64px}.teams{order:-1;width:100%}.teams button{flex:1}.ctl .wk{width:calc(100% + 20px);margin-right:-10px}.ctl .wk b{flex:1}.ctl .st{margin-left:0;text-align:left;width:100%}.ctl .btn{width:100%}.below{grid-template-columns:minmax(0,1fr);gap:32px}}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="common.js?v=7"></script><script>
+<script src="common.js?v=8"></script><script>
 theme(store.get('coachColor'));
 const app = $('#app'), dlg = $('#dlg');
 const S = { ses: store.get('session'), team: store.get('coachTeam') || 'na', week: null, d: null, ps: null };
@@ -79,6 +79,7 @@ function render() {
   if (!S.d) return paint(app, S.off ? '<div class="login"><h1>Sin conexión</h1><button class="btn main" data-a="retry">Reintentar</button></div>' : '');
   const t = T(), tz = t.tz, now = Date.now(), today = parts(now, tz).date, noon = toUTC(t.week, 12, 0, tz), bl = blocks(t), days = [...Array(7)].map((_, i) => addDays(t.week, i));
   theme(t.color); store.set('coachColor', t.color);
+  const br = (d) => t.id === 'sa' ? `<span class="br" lang="pt-BR">${wday(d, 'sa')}</span>` : '';   // en SA, el día también en brasileño
   const ev = t.scrims.map((s) => ({ ...s, p: parts(s.at, tz) }));
   // si hay una scrim fuera del horario del equipo, la cuadrícula se alarga para que se vea
   const h0 = Math.min(t.from, ...ev.map((e) => e.p.h)), h1 = Math.max(t.to, ...ev.map((e) => e.p.h + 1)), hs = [...Array(h1 - h0)].map((_, i) => h0 + i), ROW = 46, G = 4;
@@ -86,11 +87,11 @@ function render() {
   const evH = (e, full, css = '') => { const q = split(t, e.p.date, mins(e.p.time)); return `<button class="ev ${plus(e.at, DUR) < now ? 'past' : ''}" style="${css}" data-ev="${e.id}"><b>${esc(e.rival) || 'Sin rival'}</b><span>${e.p.time} – ${clock(plus(e.at, DUR), tz, false)}${full && !sameClock(tz, DEVICE_TZ, e.at) ? ` (tú ${clock(e.at, DEVICE_TZ, false)})` : ''}${q.no.length ? `<br>No puede ${names(q.no)}` : ''}</span></button>`; };
   const freeH = (d, h, label, css = '') => { const q = split(t, d, h * 60), n = squad(t).length; return `<button class="free ${n && q.yes.length === n ? 'all' : ''}" style="${css}" data-new="${d} ${h}" aria-label="${fmtDay(d, 'es', { weekday: 'long' })} ${hhmm(h, 0)}, pueden ${q.yes.length} de ${n}">${label ? hhmm(h, 0) : ''}<span class="dots">${squad(t).map((p) => `<i class="${q.yes.includes(p) ? 'y' : ''}"></i>`).join('')}</span></button>`; };
   let g;
-  if (MOB.matches) g = days.map((d) => { const l = ev.filter((e) => e.p.date === d), fr = bl.filter((h) => !l.some((e) => covers(e, h))); return `<section class="mday ${d === today ? 'today' : ''}"><h3>${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span></h3>${l.map((e) => evH(e, true)).join('')}<div class="chips">${fr.map((h) => freeH(d, h, true)).join('')}</div></section>`; }).join('');
+  if (MOB.matches) g = days.map((d) => { const l = ev.filter((e) => e.p.date === d), fr = bl.filter((h) => !l.some((e) => covers(e, h))); return `<section class="mday ${d === today ? 'today' : ''}"><h3>${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span>${br(d)}</h3>${l.map((e) => evH(e, true)).join('')}<div class="chips">${fr.map((h) => freeH(d, h, true)).join('')}</div></section>`; }).join('');
   else {
     // fila 1: días; luego una fila por hora. Cada scrim ocupa sus 2 horas (jugar y descanso)
     const at = (col, row, span = 1) => `grid-column:${col};grid-row:${row}/span ${span};`;
-    g = days.map((d, i) => `<div class="d ${d === today ? 'today' : ''}" style="${at(i + 2, 1)}">${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span></div>`).join('');
+    g = days.map((d, i) => `<div class="d ${d === today ? 'today' : ''}" style="${at(i + 2, 1)}">${+d.slice(8)}<span>${fmtDay(d, 'es', { weekday: 'long' })}</span>${br(d)}</div>`).join('');
     hs.forEach((h, r) => { const u = toUTC(t.week, h, 0, tz); g += `<div class="h" style="${at(1, r + 2)}">${hhmm(h, 0)}${sameClock(tz, DEVICE_TZ, u) ? '' : `<i>${clock(u, DEVICE_TZ, false)}</i>`}</div>`; });
     days.forEach((d, i) => {
       const l = ev.filter((e) => e.p.date === d);
@@ -123,7 +124,7 @@ function scrimDlg(e, date, time) {
   const t = T(), days = [...Array(7)].map((_, i) => addDays(t.week, i));
   open(`<form data-f="scrim" ${e ? `data-id="${e.id}"` : ''}><h2>${e ? 'Editar scrim' : 'Nueva scrim'}</h2>
    <label class="field">Rival<input name="rival" maxlength="60" autocomplete="off" value="${esc(e?.rival)}"></label>
-   <div class="row"><label class="field grow">Día<select name="date">${days.map((d) => `<option value="${d}" ${d === date ? 'selected' : ''}>${fmtDay(d, 'es', { weekday: 'long', day: 'numeric' })}</option>`).join('')}</select></label>
+   <div class="row"><label class="field grow">Día<select name="date">${days.map((d) => `<option value="${d}" ${d === date ? 'selected' : ''}>${fmtDay(d, 'es', { weekday: 'long', day: 'numeric' })}${t.id === 'sa' ? ` (${wday(d, 'sa')})` : ''}</option>`).join('')}</select></label>
    <label class="field grow">Hora de ${esc(t.name)}<input name="time" type="time" required value="${time}"></label></div>
    <div class="who" id="who"></div><div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${e ? '<button type="button" class="btn danger" data-del>Quitar esta scrim</button>' : ''}</form>`);
   const f = $('form', dlg), upd = () => {
