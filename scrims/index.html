@@ -3,7 +3,7 @@
 <title>Scrims</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=9">
 <style>
 #app{max-width:640px;margin:0 auto;padding:18px 16px 120px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{height:58px;width:auto}header h1{font-size:34px;flex:1;min-width:0}
@@ -26,7 +26,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{he
 .pick .tm{min-height:104px;font-size:42px;display:flex;align-items:center;gap:18px}.gate .tm img{height:64px}
 .gate{padding-top:8vh;display:grid;gap:20px}.gate h2{font-size:52px}.gate img{height:110px;justify-self:start}
 </style></head><body><main id="app"></main><div id="toast" role="status"></div>
-<script src="common.js?v=7"></script><script>
+<script src="common.js?v=9"></script><script>
 // joined: en qué equipos está este móvil y con qué nombre ({ na: 12, sa: 11 })
 const S = { code: new URLSearchParams(location.search).get('team') || store.get('code'), team: store.get('team'), joined: store.get('joined') || {}, ds: {}, tab: 'schedule', week: null, d: null, draft: null, ps: null };
 const app = $('#app'); theme(store.get('color'));
@@ -87,7 +87,8 @@ function hero(d) {
 function schedule(d) {
   const tz = d.team.tz, today = parts(Date.now(), tz).date, msg = (t) => `<p class="muted" style="padding:12px 0">${t}</p>`;
   let h = bar(d);
-  if (d.status === 'draft') return h + msg("This week's schedule isn't ready yet.");
+  if (d.status === 'draft' && !d.scrims.length) return h + msg("This week's schedule isn't ready yet.");
+  if (d.status === 'draft') h += '<p style="background:var(--surface);border-radius:4px;padding:12px 16px;margin-bottom:16px;font-weight:500">Not complete yet. Times can still change without a notification.</p>';
   if (d.status === 'changing') h += '<p style="padding-bottom:14px">This week is being changed.</p>';
   if (!d.scrims.length) return h + msg('No scrims this week.');
   const by = {}; for (const s of d.scrims) (by[parts(s.at, tz).date] ??= []).push(s);
