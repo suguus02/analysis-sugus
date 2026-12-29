@@ -3,7 +3,7 @@
 <title>Scrims, panel</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scrims panel"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest-panel.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 <style>
 #app{max-width:1320px;margin:0 auto;padding:22px 28px 60px}
 .top{display:flex;align-items:center;gap:22px;margin-bottom:26px}.top .cr{height:104px;width:auto}.top h1{font-size:clamp(44px,6.4vw,92px);line-height:.86;flex:1;min-width:0;overflow-wrap:anywhere}
@@ -21,13 +21,22 @@
 .below{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px;margin-top:40px}.below h2{font-size:32px}.hd{display:flex;align-items:center;gap:16px;margin-bottom:10px;min-height:46px}.hd .link{margin-left:auto}
 .pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}.pl button{background:var(--surface);border-radius:3px;padding:14px 16px;text-align:left;font-size:14px;color:var(--muted);line-height:1.4}.pl button:hover{background:var(--raise)}.pl b{display:block;font:800 27px/1.05 var(--disp);color:var(--fg);margin-bottom:4px;overflow-wrap:anywhere}
 .no{display:block;font-size:14px;color:var(--muted);padding:9px 0;border-top:1px solid var(--line)}.no b{display:block;font-weight:500;color:var(--fg)}
+.goals{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;align-items:stretch}
+.goal{background:var(--surface);border-radius:3px;padding:12px 16px;text-align:left;min-width:210px;max-width:100%;display:grid;gap:7px;align-content:start}.goal:hover{background:var(--raise)}
+.goal b{font:800 25px/1.05 var(--disp);overflow-wrap:anywhere}.goal .s{font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px;color:var(--muted)}.goal .s::before{content:"";width:11px;height:11px;border-radius:50%;border:2px solid #7d7d88;flex:none}
+.goal.ok .s{color:var(--good)}.goal.ok .s::before{background:var(--good);border-color:var(--good)}.goal.no .s{color:var(--bad)}.goal.no .s::before{background:var(--bad);border-color:var(--bad)}
+.ps{display:flex;flex-wrap:wrap;gap:4px}.ps i{font:500 13px/1 var(--body);padding:5px 7px;border-radius:3px;background:var(--raise);color:var(--muted);white-space:nowrap}.goal:hover .ps i{background:var(--line)}.ps i.ok{background:#1d4530;color:#a5efc0}.ps i.no{background:#53261d;color:#ffc2b5}
+.goals>.btn{min-height:44px;align-self:center}
+.ct{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}.ct>div{background:var(--surface);border-radius:3px;padding:14px 16px}.ct .nm{text-align:left;width:100%;min-height:44px}.ct .nm b{display:block;font:800 27px/1.05 var(--disp);overflow-wrap:anywhere}.ct .nm span{font-size:14px;color:var(--muted)}.ct .nm:hover b{text-decoration:underline;text-decoration-thickness:2px}
+.lk{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.lk a{min-height:44px;padding:0 14px;border-radius:4px;background:var(--raise);color:var(--fg);font-weight:600;font-size:15px;display:inline-flex;align-items:center;text-decoration:none}.lk a:hover{background:var(--line)}dialog .lk{margin:0}
+.dd{display:flex;flex-wrap:wrap;gap:6px}.dd label{position:relative}.dd input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}.dd span{display:grid;place-items:center;min-width:46px;min-height:44px;padding:0 8px;border-radius:4px;background:var(--raise);font-weight:600;font-size:14px}.dd input:checked+span{background:var(--team);color:var(--on)}.dd input:focus-visible+span{outline:2px solid var(--fg);outline-offset:2px}
 .who{display:grid;gap:4px;font-size:15px}.who b{font-weight:600}
 .mday{padding:14px 0;border-top:1px solid var(--line)}.mday h3{font-size:30px;margin-bottom:10px}.mday h3 span{font:500 15px var(--body);color:var(--muted);margin-left:8px}.mday.today h3{color:var(--ink)}.mday .ev{margin-bottom:6px;min-height:76px}
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.chips .free{flex-direction:column;align-items:flex-start;gap:7px;padding:10px 12px;font:700 20px/1 var(--disp)}
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:16px}.login h1{font-size:72px}
 @media (max-width:900px){#app{padding:16px 16px 60px}.top{flex-wrap:wrap;gap:14px;margin-bottom:18px}.top .cr{height:64px}.teams{order:-1;width:100%}.teams button{flex:1}.ctl .wk{width:calc(100% + 20px);margin-right:-10px}.ctl .wk b{flex:1}.ctl .st{margin-left:0;text-align:left;width:100%}.ctl .btn{width:100%}.below{grid-template-columns:minmax(0,1fr);gap:32px}}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="common.js?v=9"></script><script>
+<script src="common.js?v=10"></script><script>
 theme(store.get('coachColor'));
 const app = $('#app'), dlg = $('#dlg');
 const S = { ses: store.get('session'), team: store.get('coachTeam') || 'na', week: null, d: null, ps: null };
@@ -72,6 +81,29 @@ function split(t, date, m) {
   const l = squad(t); return { yes: l.filter(ok), no: hs.length ? l.filter((p) => p.slots && !ok(p)) : [], un: hs.length ? l.filter((p) => !p.slots) : [] };
 }
 const MOB = matchMedia('(max-width:900px)'); MOB.addEventListener('change', () => render());
+// ── objetivos de la semana ──
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+const DS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+// cada parte: ok (hecho), no (el momento ya pasó) o '' (a tiempo). El objetivo entero: rojo si una parte ya no se puede cumplir
+function goalState(t, g) {
+  const ev = t.scrims.map((s) => ({ ...s, p: parts(s.at, t.tz) })), now = Date.now(), today = parts(now, t.tz).date, d = g.data; let title, ps;
+  if (g.kind === 'daily') {
+    title = d.n === 1 ? '1 scrim al día' : `${d.n} scrims al día`;
+    ps = d.days.map((i) => { const x = addDays(t.week, i), c = ev.filter((e) => e.p.date === x).length; return { l: `${DS[i]} ${c}/${d.n}`, s: c >= d.n ? 'ok' : x < today ? 'no' : '' }; });
+  } else if (g.kind === 'slots') {
+    const x = addDays(t.week, d.day); title = `${fmtDay(x, 'es', { weekday: 'long', day: 'numeric' }).replace(/^./, (c) => c.toUpperCase())}`;
+    ps = d.times.map((h) => ({ l: h, s: ev.some((e) => e.p.date === x && e.p.time === h) ? 'ok' : toUTC(x, +h.slice(0, 2), +h.slice(3), t.tz) < now ? 'no' : '' }));
+  } else {
+    const c = ev.filter((e) => norm(e.rival) === norm(d.rival)).length; title = `${d.n} contra ${d.rival}`;
+    ps = [{ l: `${c}/${d.n}`, s: c >= d.n ? 'ok' : addDays(t.week, 6) < today ? 'no' : '' }];
+  }
+  const s = ps.every((q) => q.s === 'ok') ? 'ok' : ps.some((q) => q.s === 'no') ? 'no' : '';
+  return { title, ps, s };
+}
+const goalH = (t, g) => { const q = goalState(t, g); return `<button class="goal ${q.s}" data-goal="${g.id}"><b>${esc(q.title)}</b><span class="ps">${q.ps.map((x) => `<i class="${x.s}">${esc(x.l)}</i>`).join('')}</span><span class="s">${{ ok: 'Cumplido', no: 'No cumplido' }[q.s] || 'Pendiente'}</span></button>`; };
+// ── contactos ──
+const links = (c, msg) => [c.whatsapp && ['WhatsApp', `https://wa.me/${c.whatsapp}${msg ? '?text=' + encodeURIComponent(msg) : ''}`], c.discord && ['Discord', c.discord], c.x && ['X', c.x], c.other && ['Otro enlace', c.other]].filter(Boolean)
+  .map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('');
 const link = () => new URL('./?team=' + S.d.code, location.href).href;
 
 function render() {
@@ -110,9 +142,12 @@ function render() {
   <div class="ctl"><div class="wk"><button class="arrow" data-a="prev" aria-label="Semana anterior"></button><b>${weekLabel(t.week, 'es')}</b><button class="arrow r" data-a="next" aria-label="Semana siguiente"></button></div>
     ${t.week !== t.thisWeek ? '<button class="link" data-a="today">Esta semana</button>' : ''}<p class="muted small">Hora ${zoneName(tz, noon)}${sameClock(tz, DEVICE_TZ, noon) || MOB.matches ? '' : ', debajo la tuya'}</p>
     <div class="st"><b>${st[0]}</b><span>${st[1]}</span></div><button class="btn main" data-a="complete" ${t.status === 'published' || (t.status === 'draft' && !ev.length) ? 'disabled' : ''}>Calendario completo</button></div>
+  <div class="goals">${t.goals.map((x) => goalH(t, x)).join('')}<button class="btn" data-a="goal">Añadir objetivo</button></div>
   ${g}
   <div class="below"><section><div class="hd"><h2>Jugadores</h2><button class="btn" data-a="player">Añadir</button>${miss.some((p) => p.push) ? '<button class="link" data-a="ask">Pedir disponibilidad</button>' : ''}</div>
-    ${t.players.length ? `<div class="pl">${t.players.map((p) => `<button data-pl="${p.id}"><b>${esc(p.name)}</b>${!p.plays ? 'Solo ve las scrims' : p.slots ? (p.slots.length ? 'Disponibilidad puesta' : 'No puede esta semana') : '<span class="bad">Falta su disponibilidad</span>'}<br>${p.push ? 'Avisos activados' : '<span class="bad">Avisos sin activar</span>'}</button>`).join('')}</div>` : '<p class="muted">Ninguno todavía</p>'}</section>
+    ${t.players.length ? `<div class="pl">${t.players.map((p) => `<button data-pl="${p.id}"><b>${esc(p.name)}</b>${!p.plays ? 'Solo ve las scrims' : p.slots ? (p.slots.length ? 'Disponibilidad puesta' : 'No puede esta semana') : '<span class="bad">Falta su disponibilidad</span>'}<br>${p.push ? 'Avisos activados' : '<span class="bad">Avisos sin activar</span>'}</button>`).join('')}</div>` : '<p class="muted">Ninguno todavía</p>'}
+    <div class="hd" style="margin-top:34px"><h2>Contactos</h2><button class="btn" data-a="contact">Añadir</button></div>
+    ${t.contacts.length ? `<div class="ct">${t.contacts.map((c) => { const l = links(c); return `<div><button class="nm" data-ct="${c.id}" aria-label="Editar ${esc(c.name)}"><b>${esc(c.name)}</b>${c.manager ? `<span>${esc(c.manager)}</span>` : ''}</button>${l ? `<div class="lk">${l}</div>` : ''}</div>`; }).join('')}</div>` : '<p class="muted">Ninguno todavía</p>'}</section>
   <section><div class="hd"><h2>Compartir</h2></div><div class="row" style="flex-wrap:wrap"><button class="btn" data-a="share">Enlace de jugadores</button><button class="btn" data-a="wa" ${ev.length ? '' : 'disabled'}>Copiar para WhatsApp</button><button class="btn" data-a="settings">Ajustes del equipo</button></div>
   ${t.notices.length ? `<div class="hd" style="margin-top:26px"><h2>Últimos avisos</h2></div>${t.notices.map((n) => `<div class="no"><b>${esc(n.title)}</b>${new Date(n.created_at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, ${!n.delivered ? 'no llegó a ningún móvil' : n.delivered === 1 ? 'llegó a 1 móvil' : `llegó a ${n.delivered} móviles`}${n.failed ? `, falló en ${n.failed}` : ''}</div>`).join('')}` : ''}</section></div>`);
 }
@@ -123,11 +158,14 @@ const canc = '<button type="button" class="btn" data-x>Cerrar</button>';
 function scrimDlg(e, date, time) {
   const t = T(), days = [...Array(7)].map((_, i) => addDays(t.week, i));
   open(`<form data-f="scrim" ${e ? `data-id="${e.id}"` : ''}><h2>${e ? 'Editar scrim' : 'Nueva scrim'}</h2>
-   <label class="field">Rival<input name="rival" maxlength="60" autocomplete="off" value="${esc(e?.rival)}"></label>
+   <label class="field">Rival<input name="rival" maxlength="60" autocomplete="off" list="rv" value="${esc(e?.rival)}"></label>${rivals(t)}
    <div class="row"><label class="field grow">Día<select name="date">${days.map((d) => `<option value="${d}" ${d === date ? 'selected' : ''}>${fmtDay(d, 'es', { weekday: 'long', day: 'numeric' })}${t.id === 'sa' ? ` (${wday(d, 'sa')})` : ''}</option>`).join('')}</select></label>
    <label class="field grow">Hora de ${esc(t.name)}<input name="time" type="time" required value="${time}"></label></div>
-   <div class="who" id="who"></div><div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${e ? '<button type="button" class="btn danger" data-del>Quitar esta scrim</button>' : ''}</form>`);
+   <div class="who" id="who"></div><div id="ctl"></div><div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${e ? '<button type="button" class="btn danger" data-del>Quitar esta scrim</button>' : ''}</form>`);
   const f = $('form', dlg), upd = () => {
+    const c = t.contacts.find((x) => norm(x.name) === norm(f.rival.value)), d = f.date.value, h = f.time.value;
+    const msg = !h ? '' : t.id === 'sa' ? `Oi! Scrim ${wday(d, 'sa').toLowerCase()} (${+d.slice(8)}) às ${h} ${zoneName(t.tz, noonOf(d, t.tz))}?` : `Hey! Scrim ${wday(d, t.id)} ${+d.slice(8)} at ${hhmm(+h.slice(0, 2), +h.slice(3), US.test(t.tz))} ${zoneName(t.tz, noonOf(d, t.tz))}?`;
+    const l = c ? links(c, msg) : ''; paint($('#ctl'), l ? `<p class="small muted" style="margin-bottom:6px">Escribir a ${esc(c.manager || c.name)}</p><div class="lk">${l}</div>` : '');
     if (!f.time.value) return paint($('#who'), '');
     const m = mins(f.time.value), q = split(t, f.date.value, m), u = toUTC(f.date.value, Math.floor(m / 60), m % 60, t.tz);
     const near = t.scrims.filter((s) => s.id !== e?.id && Math.abs(new Date(s.at) - u) < GAP * 6e4);
@@ -136,6 +174,44 @@ function scrimDlg(e, date, time) {
       + (q.yes.length ? `<span>Pueden: <b>${names(q.yes)}</b></span>` : '') + (q.no.length ? `<span class="bad">No pueden: <b>${names(q.no)}</b></span>` : '') + (q.un.length ? `<span class="muted">Sin responder: ${names(q.un)}</span>` : ''));
   };
   f.addEventListener('input', upd); upd(); f.rival.focus();
+}
+const noonOf = (d, tz) => toUTC(d, 12, 0, tz);
+const rivals = (t) => `<datalist id="rv">${[...new Map([...t.contacts.map((c) => c.name), ...t.rivals].map((n) => [norm(n), n])).values()].sort().map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+function goalDlg(g) {
+  const t = T(), today = parts(Date.now(), t.tz).date, d = g?.data || {}, kind = g?.kind || 'daily', days = [...Array(7)].map((_, i) => addDays(t.week, i));
+  const day = (x) => `${fmtDay(x, 'es', { weekday: 'long', day: 'numeric' })}${t.id === 'sa' ? ` (${wday(x, 'sa')})` : ''}`, on = (i) => kind === 'daily' && d.days ? d.days.includes(i) : days[i] >= today || days[6] < today;
+  open(`<form data-f="goal" ${g ? `data-id="${g.id}"` : ''}><h2>${g ? 'Editar objetivo' : 'Nuevo objetivo'}</h2>
+   <label class="field">Tipo<select name="kind"><option value="daily">Scrims al día</option><option value="slots">Un día a unas horas</option><option value="rival">Contra un rival</option></select></label>
+   <div class="stack" data-k="daily"><label class="field">Cuántas al día<input name="dn" type="number" min="1" max="12" value="${kind === 'daily' && d.n || 3}"></label><fieldset class="field" style="border:0;padding:0;margin:0"><legend style="padding:0 0 6px">Qué días</legend><div class="dd">${days.map((x, i) => `<label><input type="checkbox" name="dd" value="${i}" ${on(i) ? 'checked' : ''} aria-label="${day(x)}"><span>${DS[i]} ${+x.slice(8)}</span></label>`).join('')}</div></fieldset></div>
+   <div class="stack" data-k="slots"><label class="field">Día<select name="sd">${days.map((x, i) => `<option value="${i}" ${(kind === 'slots' ? d.day === i : x === today) ? 'selected' : ''}>${day(x)}</option>`).join('')}</select></label><fieldset class="field" style="border:0;padding:0;margin:0"><legend style="padding:0 0 6px">Horas de ${esc(t.name)}</legend><div id="tm" class="stack" style="gap:8px"></div></fieldset><button type="button" class="link" data-addt style="justify-self:start">Añadir otra hora</button></div>
+   <div class="stack" data-k="rival"><label class="field">Rival<input name="rv" maxlength="60" autocomplete="off" list="rv" value="${esc(kind === 'rival' ? d.rival : '')}"></label>${rivals(t)}<label class="field">Cuántas esta semana<input name="rn" type="number" min="1" max="50" value="${kind === 'rival' && d.n || 2}"></label></div>
+   <div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${g ? '<button type="button" class="btn danger" data-delg>Quitar objetivo</button>' : ''}</form>`);
+  const f = $('form', dlg), vis = () => $$('[data-k]', f).forEach((x) => { x.hidden = x.dataset.k !== f.kind.value; });
+  (kind === 'slots' ? d.times : ['']).forEach(addTime); f.kind.value = kind; f.kind.addEventListener('change', vis); vis();
+}
+function addTime(v = '') { const i = document.createElement('input'); i.type = 'time'; i.name = 'st'; i.value = v; i.className = 'txt'; i.setAttribute('aria-label', 'Hora'); $('#tm').append(i); return i; }
+function goalData(f) {
+  if (f.kind.value === 'daily') { const days = $$('[name=dd]:checked', f).map((x) => +x.value); return days.length ? { n: +f.dn.value, days } : 'Elige al menos un día'; }
+  if (f.kind.value === 'slots') { const times = $$('[name=st]', f).map((x) => x.value).filter(Boolean); return times.length ? { day: +f.sd.value, times } : 'Pon al menos una hora'; }
+  return f.rv.value.trim() ? { rival: f.rv.value.trim(), n: +f.rn.value } : 'Escribe el rival';
+}
+function contactDlg(c) {
+  open(`<form data-f="contact" ${c ? `data-id="${c.id}"` : ''}><h2>${c ? 'Editar contacto' : 'Nuevo contacto'}</h2>
+   <label class="field">Equipo<input name="name" maxlength="60" required autocomplete="off" list="rv" value="${esc(c?.name)}"></label>${rivals(T())}
+   <label class="field">Manager<input name="manager" maxlength="60" autocomplete="off" value="${esc(c?.manager)}"></label>
+   <label class="field">WhatsApp, con el prefijo del país<input name="whatsapp" type="tel" autocomplete="off" placeholder="+55 11 91234 5678" value="${c?.whatsapp ? '+' + c.whatsapp : ''}"></label>
+   <label class="field">Enlace de Discord<input name="discord" inputmode="url" autocomplete="off" placeholder="https://discord.com/channels/@me/…" value="${esc(c?.discord)}"></label>
+   <label class="field">X (usuario o enlace)<input name="x" autocomplete="off" placeholder="@usuario" value="${esc(c?.x)}"></label>
+   <label class="field">Otro enlace<input name="other" inputmode="url" autocomplete="off" placeholder="https://…" value="${esc(c?.other)}"></label>
+   <div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${c ? '<button type="button" class="btn danger" data-delc>Quitar contacto</button>' : ''}</form>`);
+}
+function contactData(f) {
+  const e = f.elements, url = (v) => { v = v.trim(); return !v || /^https:\/\//i.test(v) ? v : 'https://' + v.replace(/^http:\/\//i, ''); };
+  let x = e.x.value.trim(); if (/^@?\w{1,15}$/.test(x)) x = 'https://x.com/' + x.replace('@', ''); else x = url(x);
+  const wa = e.whatsapp.value.replace(/\D/g, '').replace(/^00/, ''), dc = e.discord.value.trim();
+  if (wa && !/^\d{8,15}$/.test(wa)) return 'Revisa el número de WhatsApp';
+  if (dc && !/^(https?:\/\/)?((www|ptb|canary)\.)?(discord\.(com|gg)|discordapp\.com)\//i.test(dc)) return 'En Discord hace falta el enlace, no el nombre';
+  return { name: e.name.value, manager: e.manager.value, whatsapp: wa, discord: url(dc), x, other: url(e.other.value) };
 }
 function playerDlg(p) {
   open(`<form data-f="player" ${p ? `data-id="${p.id}"` : ''}><h2>${p ? 'Jugador' : 'Añadir jugador'}</h2><label class="field">Nombre<input name="name" maxlength="30" required autocomplete="off" value="${esc(p?.name)}"></label><label class="row"><input type="checkbox" name="view" ${p && !p.plays ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--team)"> Solo ve las scrims, no juega</label><div class="row"><button class="btn main grow">Guardar</button>${canc}</div>${p ? '<button type="button" class="btn danger" data-delp>Quitar del equipo</button>' : ''}</form>`); $('input', dlg).focus();
@@ -188,7 +264,11 @@ app.addEventListener('click', (e) => {
   if (x.new) { const [d, h] = x.new.split(' '); return scrimDlg(null, d, hhmm(+h, 0)); }
   if (x.ev) { const s = t.scrims.find((q) => q.id === +x.ev), p = parts(s.at, t.tz); return scrimDlg(s, p.date, p.time); }
   if (x.pl) return playerDlg(t.players.find((p) => p.id === +x.pl));
+  if (x.goal) return goalDlg(t.goals.find((g) => g.id === +x.goal));
+  if (x.ct) return contactDlg(t.contacts.find((c) => c.id === +x.ct));
   switch (x.a) {
+    case 'goal': goalDlg(); break;
+    case 'contact': contactDlg(); break;
     case 'prev': S.week = addDays(t.week, -7); load(); break;
     case 'next': S.week = addDays(t.week, 7); load(); break;
     case 'today': S.week = null; load(); break;
@@ -204,6 +284,8 @@ dlg.addEventListener('submit', (e) => {
   e.preventDefault(); const f = e.target, id = f.dataset.id ? +f.dataset.id : null, b = e.submitter || $('.main', f);
   if (f.dataset.f === 'scrim') run(b, { action: 'a_save', id, date: f.date.value, time: f.time.value, rival: f.rival.value }, 'Guardada');
   if (f.dataset.f === 'player') run(b, { action: 'a_player', id, name: f.elements.name.value, plays: !f.view.checked }, 'Guardado');
+  if (f.dataset.f === 'goal') { const d = goalData(f); if (typeof d === 'string') return toast(d, true); run(b, { action: 'a_goal', week: T().week, id, kind: f.kind.value, data: d }, 'Objetivo guardado'); }
+  if (f.dataset.f === 'contact') { const d = contactData(f); if (typeof d === 'string') return toast(d, true); run(b, { action: 'a_contact', id, ...d }, 'Contacto guardado'); }
   if (f.dataset.f === 'team') (async () => {
     if (+f.to.value <= +f.from.value) return toast('«Hasta» tiene que ser después de «Desde»', true);
     const o = { action: 'a_team', name: f.elements.name.value, tz: f.tz.value, from: +f.from.value, to: +f.to.value, color: f.color.value };
@@ -219,6 +301,9 @@ dlg.addEventListener('click', async (e) => {
   if ('x' in x) dlg.close();
   if ('del' in x && sure(b, 'Sí, quitarla')) run(b, { action: 'a_delete', id: +f.dataset.id }, 'Scrim quitada');
   if ('delp' in x && sure(b, 'Sí, quitarlo (se borra su disponibilidad)')) run(b, { action: 'a_player', id: +f.dataset.id, remove: true }, 'Jugador quitado');
+  if ('addt' in x) addTime().focus();
+  if ('delg' in x && sure(b, 'Sí, quitarlo')) run(b, { action: 'a_goal', id: +f.dataset.id, remove: true }, 'Objetivo quitado');
+  if ('delc' in x && sure(b, 'Sí, quitarlo')) run(b, { action: 'a_contact', id: +f.dataset.id, remove: true }, 'Contacto quitado');
   if ('copy' in x) copy(link(), 'Enlace copiado');
   if ('code' in x && sure(b, 'Sí, anular el enlace actual') && await run(b, { action: 'a_code' }, 'Enlace nuevo creado')) share();
   if ('out' in x) { dlg.close(); out(); }
