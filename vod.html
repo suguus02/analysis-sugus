@@ -377,7 +377,7 @@ function formReview(r){
    <div class="full"><span class="lbl">VIDEO</span><div class="seg" style="margin-top:5px"><button type="button" data-src="file" class="${r.src!=='yt'?'on':''}">Video file (screen recording)</button><button type="button" data-src="yt" class="${r.src==='yt'?'on':''}">YouTube link</button></div></div>
    <div class="full" id="fFileW"><input type="file" id="fFile" accept="video/*"><p class="msg" style="margin:6px 0 0">The video is <b>not uploaded</b>: it stays on your computer. Teammates open the same file on theirs (same file name) and see all the marks.${r.file?`<br>Current file: <b>${esc(r.file.name)}</b>`:''}</p></div>
    <label class="full hidden" id="fYtW"><input type="url" id="fYt" value="${esc(r.yt?'https://youtu.be/'+r.yt:'')}" placeholder="https://www.youtube.com/watch?v=… (unlisted videos work)"></label>
-   <label><span class="lbl">OUR TEAM</span><input type="text" id="fTe" value="${esc(r.team||'')}" placeholder="TRIBE GAMING"></label>
+   <label><span class="lbl">TEAM</span><input type="text" id="fTe" value="${esc(r.team||'')}" placeholder="TRIBE GAMING"></label>
    <label><span class="lbl">RIVAL</span><input type="text" id="fOp" value="${esc(r.opp||'')}" placeholder="ZETA DIVISION"></label>
    <label><span class="lbl">MAP</span><input type="text" id="fMa" value="${esc(r.map||'')}" placeholder="Hard Rock Mine"></label>
    <label><span class="lbl">DATE</span><input type="date" id="fDa" value="${esc(r.date||'')}"></label>
@@ -480,7 +480,7 @@ function renderSide(focus){
     ${on?`<div class="ed"><div class="chips">${TYPES.map(x=>`<button class="${m.ty===x[0]?'on':''}" data-sty="${x[0]}"><i style="background:${x[3]}"></i>${x[1]}</button>`).join('')}</div>
       ${pls.length||true?`<div class="chips"><button class="${m.pl?'':'on'}" data-spl="">Team</button>${(r.players||[]).map(p=>`<button class="${m.pl===p?'on':''}" data-spl="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
       <div class="chips"><span class="lbl" style="align-self:center;margin-right:4px">ON SCREEN</span>${DURS.map(x=>`<button class="${mdur(m)===x?'on':''}" data-sdur="${x}">${x}s</button>`).join('')}</div>
-      <textarea id="mnote" placeholder="What happened? What should we do instead?">${esc(m.note||'')}</textarea>
+      <textarea id="mnote" placeholder="What happened? What to do instead?">${esc(m.note||'')}</textarea>
       <div class="row"><button class="btn sm" data-mt="-1">−1s</button><button class="btn sm" data-mt="now" title="Move the mark to the current moment of the video">Set to now</button><button class="btn sm" data-mt="1">+1s</button><span class="sp"></span><button class="btn sm dan" data-mdel="1">Delete</button><button class="btn sm" data-mclose="1">Done</button></div>
       <small>Draw on the video with the tools on the right of the image: the drawing belongs to this mark.</small></div>`:''}</div>`}).join(''):`<p class="msg">${all.length?'No marks with these filters.':'No marks yet. Play the video and press <b>P</b>, <b>E</b>, <b>R</b>, <b>G</b>, <b>D</b>, <b>B</b> or <b>N</b> at each moment you want to talk about.'}</p>`;
   if(focus){const e=$('#ml .mk.on');if(e){e.scrollIntoView({block:'nearest'});const ta=$('#mnote');if(ta&&!ta.value)ta.focus()}}}
